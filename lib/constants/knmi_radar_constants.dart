@@ -24,8 +24,12 @@ abstract final class KnmiRadarConstants {
   /// Half-width of the WMS GetFeatureInfo bbox in degrees (point query around the pin).
   static const double gfiBoundingBoxHalfDeltaDegrees = 0.01;
 
+  /// Request timeout for KNMI API calls (capabilities, GFI queries).
+  static const Duration requestTimeout = Duration(seconds: 8);
+
   /// Background dashboard poll: metadata, frame list, and weather. Kept near KNMI radar
   /// product refresh cadence (~15 min) so we do not re-query capabilities every few minutes
   /// when new tiles are not expected yet. Pull-to-refresh / toolbar refresh still forces reload.
   static const Duration dashboardBackgroundPollInterval = Duration(minutes: 15);
 }
+

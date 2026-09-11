@@ -103,7 +103,16 @@ class KnmiApiClient {
     final targetUri = _applyFallbackUri(uri);
     final targetHeaders = _applyFallbackHeaders(headers);
 
-    final response = await http.get(targetUri, headers: targetHeaders);
+    final http.Response response;
+    try {
+      response = await http
+          .get(targetUri, headers: targetHeaders)
+          .timeout(const Duration(seconds: 8));
+    } on TimeoutException {
+      return KnmiError(408, 'Request timed out');
+    } catch (e) {
+      return KnmiError(500, e.toString());
+    }
 
     // Detect quota exhaustion from the server
     if (_isQuotaExceededResponse(response)) {
@@ -113,7 +122,16 @@ class KnmiApiClient {
       // If we just switched to fallback, retry the request once on the anonymous endpoint
       final retryUri = _applyFallbackUri(uri);
       final retryHeaders = _applyFallbackHeaders(headers);
-      final retryResponse = await http.get(retryUri, headers: retryHeaders);
+      final http.Response retryResponse;
+      try {
+        retryResponse = await http
+            .get(retryUri, headers: retryHeaders)
+            .timeout(const Duration(seconds: 8));
+      } on TimeoutException {
+        return KnmiError(408, 'Retry request timed out');
+      } catch (e) {
+        return KnmiError(500, e.toString());
+      }
       
       if (retryResponse.statusCode != 200) {
         return KnmiError(retryResponse.statusCode, retryResponse.body);

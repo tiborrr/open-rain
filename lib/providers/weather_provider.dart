@@ -6,11 +6,12 @@ import '../utils/result.dart';
 /// Implementations fetch upstream weather data, analyze severe weather alerts,
 /// and parse responses into complete [WeatherData] instances before returning.
 abstract class WeatherProvider {
-  Future<Result<WeatherData>> fetchWeather({
+  Stream<Result<WeatherData>> fetchWeather({
     required double lat,
     required double lon,
     DateTime? startTime,
     DateTime? endTime,
+    bool forceRefresh = false,
   });
 
   /// Fetches 15-minute resolution precipitation forecast data for [lat]/[lon].

@@ -79,79 +79,93 @@ class PrecipitationNowcastService {
         final framesFuture = preloadedFrames != null
             ? Future.value(preloadedFrames)
             : getRadarFrames(forceRefresh: forceRefresh);
-        final weatherFuture = _weatherProvider.fetchWeather(
+        final weatherStream = _weatherProvider.fetchWeather(
           lat: lat,
           lon: lon,
+          forceRefresh: forceRefresh,
         );
 
-        final results = await Future.wait([framesFuture, weatherFuture]);
+        final allFrames = await framesFuture;
         if (isCanceled) return;
 
-        final allFrames = results[0] as List<RadarFrame>;
-        final weatherResult = results[1] as Result<WeatherData>;
-
-        if (weatherResult is! Ok<WeatherData>) {
-          final error = (weatherResult as Err<WeatherData>).error;
-          if (!isCanceled && !controller.isClosed) {
-            controller.addError(error);
-            await controller.close();
-          }
-          return;
-        }
-
-        final initialWeather = weatherResult.value;
-        final effectiveFallback = fallback ?? initialWeather.minutely;
-
-        final centerSeries = await _resolveCenterSeries(
-          lat: lat,
-          lon: lon,
-          frames: allFrames,
-          fallback: effectiveFallback,
-        );
-        if (isCanceled) return;
-
-        final alignedFrames = _alignFramesToMinutely(allFrames, centerSeries);
-
-        var currentWeather = initialWeather.copyWith(
-          minutely: centerSeries,
-        );
-
-        var nowcast = PrecipitationNowcast(
-          weather: currentWeather,
-          frames: alignedFrames,
-        );
-
-        controller.add(nowcast);
-
-        if (alignedFrames.isEmpty || isCanceled) {
-          if (!isCanceled) await controller.close();
-          return;
-        }
-
-        final neighborPoints = computeNeighborPoints(lat, lon);
+        WeatherData? latestWeather;
+        List<RadarFrame> alignedFrames = allFrames;
         final currentNeighbors = <LatLng, MinutelyForecast>{};
+        var hasEmitted = false;
 
-        for (final point in neighborPoints) {
-          if (isCanceled) return;
+        await for (final weatherResult in weatherStream) {
+          if (isCanceled) break;
 
-          final result = await _radarProvider.fetchPrecipitationSeries(
-            lat: point.latitude,
-            lon: point.longitude,
+          if (weatherResult is! Ok<WeatherData>) {
+            final error = (weatherResult as Err<WeatherData>).error;
+            if (!hasEmitted && !isCanceled && !controller.isClosed) {
+              controller.addError(error);
+              await controller.close();
+            }
+            return;
+          }
+
+          final initialWeather = weatherResult.value;
+          final effectiveFallback = fallback ?? initialWeather.minutely;
+
+          final centerSeries = await _resolveCenterSeries(
+            lat: lat,
+            lon: lon,
+            frames: allFrames,
+            fallback: effectiveFallback,
+          );
+          if (isCanceled) break;
+
+          alignedFrames = _alignFramesToMinutely(allFrames, centerSeries);
+
+          latestWeather = initialWeather.copyWith(
+            minutely: centerSeries,
+            neighbors: Map.unmodifiable(currentNeighbors),
+          );
+
+          final nowcast = PrecipitationNowcast(
+            weather: latestWeather,
             frames: alignedFrames,
           );
-          if (isCanceled) return;
 
-          if (result is Ok<MinutelyForecast?> && result.value != null) {
-            currentNeighbors[point] = result.value!;
-            currentWeather = currentWeather.copyWith(
-              neighbors: Map.unmodifiable(currentNeighbors),
-            );
-            nowcast = nowcast.copyWith(weather: currentWeather);
+          if (!isCanceled && !controller.isClosed) {
             controller.add(nowcast);
+            hasEmitted = true;
           }
         }
 
-        if (!isCanceled) {
+        if (isCanceled || controller.isClosed) return;
+
+        if (hasEmitted && alignedFrames.isNotEmpty) {
+          final neighborPoints = computeNeighborPoints(lat, lon);
+          for (final point in neighborPoints) {
+            if (isCanceled) return;
+
+            final result = await _radarProvider.fetchPrecipitationSeries(
+              lat: point.latitude,
+              lon: point.longitude,
+              frames: alignedFrames,
+            );
+            if (isCanceled) return;
+
+            if (result is Ok<MinutelyForecast?> && result.value != null) {
+              currentNeighbors[point] = result.value!;
+              if (latestWeather != null && !controller.isClosed && !isCanceled) {
+                latestWeather = latestWeather.copyWith(
+                  neighbors: Map.unmodifiable(currentNeighbors),
+                );
+                controller.add(
+                  PrecipitationNowcast(
+                    weather: latestWeather,
+                    frames: alignedFrames,
+                  ),
+                );
+              }
+            }
+          }
+        }
+
+        if (!isCanceled && !controller.isClosed) {
           await controller.close();
         }
       } catch (e, st) {

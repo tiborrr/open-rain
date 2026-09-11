@@ -29,13 +29,14 @@ class MockLocationProvider implements LocationProvider {
 
 class MockWeatherProvider implements WeatherProvider {
   @override
-  Future<Result<WeatherData>> fetchWeather({
+  Stream<Result<WeatherData>> fetchWeather({
     required double lat,
     required double lon,
     DateTime? startTime,
     DateTime? endTime,
-  }) async {
-    return Result.ok(
+    bool forceRefresh = false,
+  }) async* {
+    yield Result.ok(
       WeatherData(
         current: CurrentWeather(
           temperature: 15,

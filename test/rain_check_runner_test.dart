@@ -17,13 +17,14 @@ class _FakeWeatherProvider implements WeatherProvider {
   bool? lastUseCache;
 
   @override
-  Future<Result<WeatherData>> fetchWeather({
+  Stream<Result<WeatherData>> fetchWeather({
     required double lat,
     required double lon,
     DateTime? startTime,
     DateTime? endTime,
-  }) async {
-    return Result.err(Exception('Not implemented'));
+    bool forceRefresh = false,
+  }) async* {
+    yield Result.err(Exception('Not implemented'));
   }
 
   @override

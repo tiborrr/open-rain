@@ -27,13 +27,14 @@ class _FixedLocationProvider implements LocationProvider {
 
 class _OpenMeteoWithMinutely implements WeatherProvider {
   @override
-  Future<Result<WeatherData>> fetchWeather({
+  Stream<Result<WeatherData>> fetchWeather({
     required double lat,
     required double lon,
     DateTime? startTime,
     DateTime? endTime,
-  }) async {
-    return Result.ok(
+    bool forceRefresh = false,
+  }) async* {
+    yield Result.ok(
       WeatherData(
         current: CurrentWeather(
           temperature: 10,
@@ -167,6 +168,60 @@ void main() {
 
       expect(vm.weatherData, isNotNull);
       expect(vm.weatherData!.minutely.precipitation, [0.25, 0.5]);
+    },
+  );
+
+  test(
+    'HomeViewModel optimistically updates location name and clears stale data on setManualLocation',
+    () async {
+      final vm = HomeViewModel(
+        nowcastService: PrecipitationNowcastService(
+          radarProvider: _KnmiStyleRadar(),
+          weatherProvider: _OpenMeteoWithMinutely(),
+        ),
+        locationProvider: _FixedLocationProvider(),
+      );
+
+      // Initial load
+      await vm.loadDashboard.execute(
+        const LocationSelection(lat: 52.0, lon: 5.0, name: 'Initial City'),
+      );
+      expect(vm.currentLocationName, 'Initial City');
+      expect(vm.weatherData, isNotNull);
+
+      // Set manual location to a new city: verify immediate optimistic change
+      final future = vm.setManualLocation(35.0, 139.0, 'New City');
+      expect(vm.currentLocationName, 'New City');
+      expect(vm.weatherData, isNull);
+      expect(vm.isInitialLoading, isTrue);
+
+      await future;
+      expect(vm.currentLocationName, 'New City');
+      expect(vm.weatherData, isNotNull);
+      expect(vm.isInitialLoading, isFalse);
+    },
+  );
+
+  test(
+    'HomeViewModel optimistically updates on resetToGps',
+    () async {
+      final vm = HomeViewModel(
+        nowcastService: PrecipitationNowcastService(
+          radarProvider: _KnmiStyleRadar(),
+          weatherProvider: _OpenMeteoWithMinutely(),
+        ),
+        locationProvider: _FixedLocationProvider(),
+      );
+
+      await vm.setManualLocation(35.0, 139.0, 'Manual City');
+      expect(vm.useGps, isFalse);
+
+      final future = vm.resetToGps();
+      expect(vm.useGps, isTrue);
+      expect(vm.currentLocationName, 'Current Location');
+
+      await future;
+      expect(vm.currentLocationName, 'Test'); // from _FixedLocationProvider
     },
   );
 }

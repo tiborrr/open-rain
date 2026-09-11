@@ -59,6 +59,7 @@ class HomeViewModel extends ChangeNotifier {
   StreamSubscription<ResolvedLocation>? _locationSubscription;
   StreamSubscription<PrecipitationNowcast>? _nowcastSubscription;
   bool _useGps = true;
+  LocationSelection? _manualLocation;
 
   /// Set by [refresh] so the *next* dashboard load bypasses the radar cache.
   /// Consumed (and cleared) inside [_loadDashboard] to avoid sticky forced
@@ -98,6 +99,16 @@ class HomeViewModel extends ChangeNotifier {
 
   Future<void> setManualLocation(double lat, double lon, String name) {
     _useGps = false;
+    _manualLocation = LocationSelection(lat: lat, lon: lon, name: name);
+    _currentLocationName = name;
+    final isDifferent = _weatherData == null ||
+        _weatherData!.current.lat != lat ||
+        _weatherData!.current.lon != lon;
+    if (isDifferent) {
+      _weatherData = null;
+      _radarFrames = const [];
+    }
+    notifyListeners();
     return loadDashboard.execute(
       LocationSelection(lat: lat, lon: lon, name: name),
     );
@@ -105,6 +116,9 @@ class HomeViewModel extends ChangeNotifier {
 
   Future<void> resetToGps() {
     _useGps = true;
+    _manualLocation = null;
+    _currentLocationName = 'Current Location';
+    notifyListeners();
     return loadDashboard.execute(null);
   }
 
@@ -164,7 +178,18 @@ class HomeViewModel extends ChangeNotifier {
     final resolved = await _resolveLocation(selection);
     final lat = resolved.lat;
     final lon = resolved.lon;
+
+    final isDifferent = _weatherData == null ||
+        _weatherData!.current.lat != lat ||
+        _weatherData!.current.lon != lon;
+
     _currentLocationName = resolved.name;
+    if (isDifferent) {
+      _weatherData = null;
+      _radarFrames = const [];
+    }
+    notifyListeners();
+
     // Let the rain notification service know where we are. We don't await
     // — a slow SharedPreferences write should not delay dashboard rendering.
     unawaited(_onLocationResolved?.call(lat, lon) ?? Future<void>.value());
@@ -214,8 +239,13 @@ class HomeViewModel extends ChangeNotifier {
   Future<({double lat, double lon, String name})> _resolveLocation(
     LocationSelection? selection,
   ) async {
-    if (selection != null) {
-      return (lat: selection.lat, lon: selection.lon, name: selection.name);
+    final effectiveSelection = selection ?? (!_useGps ? _manualLocation : null);
+    if (effectiveSelection != null) {
+      return (
+        lat: effectiveSelection.lat,
+        lon: effectiveSelection.lon,
+        name: effectiveSelection.name,
+      );
     }
 
     final resolved = await _locationProvider.getCurrentLocation();

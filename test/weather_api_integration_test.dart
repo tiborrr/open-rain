@@ -152,10 +152,12 @@ void main() {
     });
 
     test('WeatherProvider should return typed WeatherData', () async {
-      final result = await weatherProvider.fetchWeather(
-        lat: 52.3676,
-        lon: 4.9041,
-      );
+      final result = await weatherProvider
+          .fetchWeather(
+            lat: 52.3676,
+            lon: 4.9041,
+          )
+          .first;
 
       expect(result, isA<Ok<WeatherData>>());
       final data = (result as Ok<WeatherData>).value;
@@ -200,10 +202,12 @@ void main() {
     });
 
     test('WeatherProvider should detect alerts (smoke test)', () async {
-      final result = await weatherProvider.fetchWeather(
-        lat: 52.3676,
-        lon: 4.9041,
-      );
+      final result = await weatherProvider
+          .fetchWeather(
+            lat: 52.3676,
+            lon: 4.9041,
+          )
+          .first;
       expect(result, isA<Ok<WeatherData>>());
     });
   });
