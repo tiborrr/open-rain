@@ -85,11 +85,11 @@ class _KnmiTileImage extends ImageProvider<_KnmiTileImage> {
     try {
       final cached = KnmiRasterTileCache.instance.get(key.url);
       if (cached != null && cached.isNotEmpty) {
-        return _decodeBytes(cached, decode);
+        return await _decodeBytes(cached, decode);
       }
 
       if (key.apiClient.isBlocked) {
-        return _transparent();
+        return await _transparent();
       }
 
       final result = await key.apiClient.get(
@@ -97,7 +97,7 @@ class _KnmiTileImage extends ImageProvider<_KnmiTileImage> {
         headers: key.headers,
       );
 
-      return switch (result) {
+      return await switch (result) {
         KnmiSuccess s when s.response.bodyBytes.isNotEmpty => () {
             final body = s.response.bodyBytes;
             KnmiRasterTileCache.instance.put(key.url, body);
