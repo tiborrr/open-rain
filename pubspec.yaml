@@ -11,7 +11,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_dotenv: ^6.0.0
-  flutter_local_notifications: ^21.0.0
+  flutter_local_notifications: ^23.0.4
   flutter_map: ^8.3.0
   geocoding: ^5.0.1
   geolocator: ^14.0.2
