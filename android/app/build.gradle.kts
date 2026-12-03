@@ -18,7 +18,9 @@ if (hasKeystoreProperties) {
 
 android {
     namespace = "com.casteleijn.openrain"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 and permission_handler 13 need compileSdk 37;
+    // Flutter 3.50 defaults to 36.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
