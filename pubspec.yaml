@@ -26,7 +26,7 @@ dependencies:
   timezone: ^0.11.2
   url_launcher: ^6.3.3
   workmanager: ^0.10.10
-  xml: ^6.6.1
+  xml: ^7.2.0
 
 dev_dependencies:
   flutter_test:
