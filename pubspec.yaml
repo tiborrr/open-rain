@@ -13,15 +13,15 @@ dependencies:
   flutter_dotenv: ^6.0.2
   flutter_local_notifications: ^23.0.4
   flutter_map: ^8.3.0
-  geocoding: ^5.0.1
-  geolocator: ^14.1.2
-  http: ^1.6.0
+  geocoding: ^5.1.0
+  geolocator: ^14.2.0
+  http: ^1.7.0
   intl: ^0.20.2
   latlong2: ^0.10.1
   material_symbols_icons: ^4.2960.0
   material_ui: ^1.12.0
-  permission_handler: ^13.0.2
-  provider: ^6.1.2
+  permission_handler: ^13.1.1
+  provider: ^6.1.6
   shared_preferences: ^2.5.6
   timezone: ^0.11.2
   url_launcher: ^6.3.3
