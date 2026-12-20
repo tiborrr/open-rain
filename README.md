@@ -53,6 +53,16 @@ KNMI_WMS_API_KEY=your_key_here
 flutter run
 ```
 
+## Logo & icons
+
+Every logo and app icon (SVG, PNG and Android vector, all platforms) is generated from one script. To change the design, edit the shapes or colours in `tool/generate_icons.py` and run:
+
+```bash
+python3 tool/generate_icons.py   # needs rsvg-convert and ImageMagick 7
+```
+
+The source SVGs for reuse elsewhere are in `branding/`.
+
 ## Attribution
 
 This app uses data from the following providers, in compliance with their respective licences:
