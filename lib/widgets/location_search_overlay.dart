@@ -94,9 +94,8 @@ class _LocationSearchOverlayState extends State<LocationSearchOverlay> {
                   child: ListenableBuilder(
                     listenable: viewModel.searchCities,
                     builder: (context, _) {
-                      final result = viewModel.searchCities.result;
-                      final results = switch (result) {
-                        Ok<List<LocationResult>>(value: final v) => v,
+                      final results = switch (viewModel.searchCities.result) {
+                        Ok(:final value) => value,
                         _ => const <LocationResult>[],
                       };
                       return ListView.builder(

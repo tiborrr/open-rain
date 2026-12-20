@@ -27,19 +27,22 @@ abstract final class KnmiGfi {
   /// Converts the merged `[{"data": {time: value}}]` GFI shape into a
   /// [MinutelyForecast]. Returns `null` for malformed payloads.
   static MinutelyForecast? parseSeries(dynamic data) {
-    try {
-      final dataMap = Map<String, dynamic>.from(data[0]['data'] as Map);
-      final sortedTimes = dataMap.keys.toList()..sort();
-      return MinutelyForecast(
-        times: [for (final t in sortedTimes) DateTime.parse(t)],
-        precipitation: [
-          for (final t in sortedTimes)
-            double.tryParse(dataMap[t].toString()) ?? 0.0,
-        ],
-      );
-    } catch (e) {
-      debugPrint('Error parsing KNMI WMS GFI: $e');
-      return null;
+    if (data case [{'data': final Map<dynamic, dynamic> rawMap}, ...]) {
+      try {
+        final dataMap = Map<String, dynamic>.from(rawMap);
+        final sortedTimes = dataMap.keys.toList()..sort();
+        return MinutelyForecast(
+          times: [for (final t in sortedTimes) DateTime.parse(t)],
+          precipitation: [
+            for (final t in sortedTimes)
+              double.tryParse(dataMap[t].toString()) ?? 0.0,
+          ],
+        );
+      } catch (e) {
+        debugPrint('Error parsing KNMI WMS GFI: $e');
+        return null;
+      }
     }
+    return null;
   }
 }

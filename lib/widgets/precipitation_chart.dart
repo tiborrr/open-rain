@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../controllers/radar_controller.dart';
 import '../models/weather_models.dart';
 
@@ -77,9 +78,15 @@ class PrecipitationChart extends StatelessWidget {
               .ceilToDouble();
 
     return Container(
-      height: 200,
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      padding: const EdgeInsets.all(24),
+      height: 220,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(24),
+          bottomRight: Radius.circular(24),
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -89,12 +96,16 @@ class PrecipitationChart extends StatelessWidget {
               Text(
                 'PRECIPITATION',
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
                   color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               AnimatedBuilder(
                 animation: controller,
                 builder: (context, child) => IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
                   icon: Icon(
                     controller.isPlaying ? Icons.pause : Icons.play_arrow,
                     color: Theme.of(context).colorScheme.primary,
@@ -104,7 +115,7 @@ class PrecipitationChart extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           Expanded(
             child: AnimatedBuilder(
               animation: controller,
@@ -147,7 +158,72 @@ class PrecipitationChart extends StatelessWidget {
                 return LineChart(
                   LineChartData(
                     lineTouchData: LineTouchData(
-                      handleBuiltInTouches: true,
+                      touchTooltipData: LineTouchTooltipData(
+                        getTooltipColor: (touchedSpot) =>
+                            Theme.of(context).colorScheme.inverseSurface,
+                        tooltipBorderRadius: BorderRadius.circular(8),
+                        fitInsideHorizontally: true,
+                        fitInsideVertically: true,
+                        tooltipPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        tooltipMargin: 10,
+                        getTooltipItems: (touchedSpots) {
+                          return touchedSpots.map((spot) {
+                            final time = DateTime.fromMillisecondsSinceEpoch(
+                              spot.x.toInt(),
+                              isUtc: true,
+                            ).add(utcOffset);
+                            final timeStr =
+                                '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+                            final mmStr = spot.y.toStringAsFixed(1);
+                            return LineTooltipItem(
+                              '$timeStr\n',
+                              TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onInverseSurface
+                                    .withValues(alpha: 0.8),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: '$mmStr mm/h',
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                    .onInverseSurface,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            );
+                          }).toList();
+                        },
+                      ),
+                      getTouchedSpotIndicator: (barData, spotIndexes) {
+                        return spotIndexes.map((index) {
+                          return TouchedSpotIndicatorData(
+                            FlLine(
+                              color: Theme.of(context).colorScheme.primary,
+                              dashArray: [4, 4],
+                            ),
+                            FlDotData(
+                              getDotPainter: (spot, percent, barData, index) =>
+                                  FlDotCirclePainter(
+                                radius: 6,
+                                color: Theme.of(context).colorScheme.primary,
+                                strokeWidth: 2.5,
+                                strokeColor:
+                                    Theme.of(context).colorScheme.surface,
+                              ),
+                            ),
+                          );
+                        }).toList();
+                      },
                       touchCallback:
                           (
                             FlTouchEvent event,
@@ -157,7 +233,8 @@ class PrecipitationChart extends StatelessWidget {
                                 event is FlPanDownEvent ||
                                 event is FlTapDownEvent) {
                               if (touchResponse != null &&
-                                  touchResponse.lineBarSpots != null) {
+                                  touchResponse.lineBarSpots != null &&
+                                  touchResponse.lineBarSpots!.isNotEmpty) {
                                 final xMs = touchResponse.lineBarSpots!.first.x
                                     .toInt();
                                 // Snap to the nearest plotted timestamp so the scrubber
@@ -184,8 +261,9 @@ class PrecipitationChart extends StatelessWidget {
                               .toDouble(),
                           color: Theme.of(
                             context,
-                          ).colorScheme.primary.withValues(alpha: 0.7),
+                          ).colorScheme.outline.withValues(alpha: 0.6),
                           strokeWidth: 1.5,
+                          dashArray: [3, 3],
                           label: VerticalLineLabel(
                             show: true,
                             alignment: Alignment.topRight,
@@ -193,7 +271,7 @@ class PrecipitationChart extends StatelessWidget {
                                 ?.copyWith(
                                   color: Theme.of(
                                     context,
-                                  ).colorScheme.onSurface,
+                                  ).colorScheme.outline,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 9,
                                 ),
@@ -207,9 +285,23 @@ class PrecipitationChart extends StatelessWidget {
                                 .time
                                 .millisecondsSinceEpoch
                                 .toDouble(),
-                            color: Theme.of(context).colorScheme.onSurface,
-                            strokeWidth: 2,
-                            dashArray: [5, 5],
+                            color: Theme.of(context).colorScheme.primary,
+                            strokeWidth: 2.5,
+                            label: VerticalLineLabel(
+                              show: true,
+                              alignment: Alignment.topCenter,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 10,
+                              ),
+                              labelResolver: (line) {
+                                final t = controller.currentFrame!.time.add(
+                                  utcOffset,
+                                );
+                                return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+                              },
+                            ),
                           ),
                       ],
                     ),
@@ -220,16 +312,36 @@ class PrecipitationChart extends StatelessWidget {
                           showTitles: true,
                           interval: titleIntervalMs,
                           getTitlesWidget: (value, meta) {
+                            // Avoid collision with min/max bounds
+                            if (value == meta.min || value == meta.max) {
+                              return const SizedBox.shrink();
+                            }
+                            final diffFromMin = (value - meta.min).abs();
+                            final diffFromMax = (value - meta.max).abs();
+                            if (diffFromMin < titleIntervalMs * 0.45 ||
+                                diffFromMax < titleIntervalMs * 0.45) {
+                              return const SizedBox.shrink();
+                            }
+
                             // Convert UTC x-axis value to location local time
                             final time = DateTime.fromMillisecondsSinceEpoch(
                               value.toInt(),
                               isUtc: true,
                             ).add(utcOffset);
-                            return Text(
-                              '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
-                              style: Theme.of(
-                                context,
-                              ).textTheme.labelSmall?.copyWith(fontSize: 10),
+                            return SideTitleWidget(
+                              meta: meta,
+                              space: 6,
+                              child: Text(
+                                '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      fontSize: 10,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant
+                                          .withValues(alpha: 0.7),
+                                    ),
+                              ),
                             );
                           },
                         ),
@@ -255,10 +367,10 @@ class PrecipitationChart extends StatelessWidget {
                         ),
                       ),
                       rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
+                        
                       ),
                       topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
+                        
                       ),
                     ),
                     borderData: FlBorderData(show: false),

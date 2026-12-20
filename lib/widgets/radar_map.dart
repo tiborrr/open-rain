@@ -1,10 +1,12 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../controllers/radar_controller.dart';
 import '../models/radar_frame.dart';
 import '../providers/radar_provider.dart';
 import '../utils/throttled_tile_provider.dart';
+import 'basemap_layer.dart';
 
 /// A radar overlay that preloads every frame so animation advances never
 /// flicker.
@@ -48,6 +50,7 @@ class RadarMap extends StatefulWidget {
 
 class _RadarMapState extends State<RadarMap> {
   final MapController _mapController = MapController();
+  final Set<String> _mountedFrameIds = <String>{};
 
   static const double _initialZoom = 7.0;
 
@@ -106,11 +109,7 @@ class _RadarMapState extends State<RadarMap> {
             ),
           ),
           children: [
-            TileLayer(
-              urlTemplate:
-                  'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
-              userAgentPackageName: 'com.atmosphere.weather',
-            ),
+            const BasemapLayer(),
             ..._buildRadarFrameLayers(),
             MarkerLayer(
               markers: [
@@ -132,28 +131,43 @@ class _RadarMapState extends State<RadarMap> {
     );
   }
 
-  /// Builds one [TileLayer] per radar frame. The current frame is painted at
-  /// 0.8 opacity, every other frame at 0 (paint short-circuits, state stays,
-  /// tiles stay cached). Children are emitted in advancing-priority order so
-  /// the active frame's tile fetches land at the head of the rate-limited
-  /// queue ahead of lookahead frames.
+  /// Builds [TileLayer]s for progressively mounted radar frames.
+  ///
+  /// To avoid flooding the rate limiter with dozens of concurrent tile requests
+  /// across the entire frame sequence on startup, frames are mounted
+  /// progressively around the active playhead (current frame and lookahead).
+  ///
+  /// Once mounted, frames are NEVER unmounted during playback ticks. Their
+  /// [Opacity] is toggled between 0.8 (active) and 0.0 (inactive), keeping
+  /// decoded raster tiles resident in memory without recreating widgets.
   List<Widget> _buildRadarFrameLayers() {
     final frames = widget.controller.frames;
     final currentIndex = widget.controller.currentIndex;
     if (frames.isEmpty) return const [];
 
     final count = frames.length;
+
+    // Prune frame IDs that no longer exist (e.g. after a full radar refresh)
+    final validFrameIds = frames.map((f) => f.frameId).toSet();
+    _mountedFrameIds.removeWhere((id) => !validFrameIds.contains(id));
+
+    // Progressively register the current frame and immediate lookahead frames
+    for (var offset = -1; offset <= 2; offset++) {
+      final index = (currentIndex + offset) % count;
+      final normalizedIndex = index < 0 ? index + count : index;
+      _mountedFrameIds.add(frames[normalizedIndex].frameId);
+    }
+
+    final activeFrameId = frames[currentIndex].frameId;
+
     return [
-      for (var offset = 0; offset < count; offset++)
-        () {
-          final i = (currentIndex + offset) % count;
-          final frame = frames[i];
-          return Opacity(
+      for (final frame in frames)
+        if (_mountedFrameIds.contains(frame.frameId))
+          Opacity(
             key: ValueKey(frame.frameId),
-            opacity: i == currentIndex ? 0.8 : 0.0,
+            opacity: frame.frameId == activeFrameId ? 0.8 : 0.0,
             child: _buildRadarTileLayer(frame),
-          );
-        }(),
+          ),
     ];
   }
 
@@ -180,7 +194,7 @@ class _RadarMapState extends State<RadarMap> {
         colorFilter: _radarColorFilter,
         child: tileWidget,
       ),
-      userAgentPackageName: 'com.atmosphere.weather',
+      userAgentPackageName: 'com.casteleijn.openrain',
     );
   }
 }

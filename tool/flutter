@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Runs Flutter in the version this project needs. Uses the installed Flutter if
+# it is new enough, otherwise downloads the version from pubspec.yaml once.
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+need=$(sed -nE 's/^  flutter: *">=([0-9.]+)".*/\1/p' "$root/pubspec.yaml")
+[ -n "$need" ] || { echo "No Flutter version in pubspec.yaml" >&2; exit 1; }
+
+if installed=$(command -v flutter); then
+  have=$(sed -nE 's/.*"frameworkVersion": *"([0-9.]+)".*/\1/p' \
+    "$(dirname "$(realpath "$installed")")/cache/flutter.version.json" 2>/dev/null || true)
+  if [ -n "$have" ] && [ "$(printf '%s\n' "$need" "$have" | sort -V | head -1)" = "$need" ]; then
+    exec "$installed" "$@"
+  fi
+fi
+
+sdk="${XDG_CACHE_HOME:-$HOME/.cache}/open-rain/flutter-$need"
+if [ ! -x "$sdk/bin/flutter" ]; then
+  echo "Downloading Flutter $need to $sdk (once)" >&2
+  base=https://storage.googleapis.com/flutter_infra_release/releases/stable
+  case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64)  url="$base/macos/flutter_macos_arm64_$need-stable.zip" ;;
+    Darwin-x86_64) url="$base/macos/flutter_macos_$need-stable.zip" ;;
+    Linux-x86_64)  url="$base/linux/flutter_linux_$need-stable.tar.xz" ;;
+    *) echo "Install Flutter $need yourself: no download for this machine" >&2; exit 1 ;;
+  esac
+  mkdir -p "$(dirname "$sdk")"
+  # Unpack next to the target and rename, so an interrupted or parallel download
+  # never leaves a half SDK behind.
+  tmp=$(mktemp -d "$sdk.XXXXXX")
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fL --retry 3 --progress-bar -o "$tmp/${url##*/}" "$url"
+  case "$url" in
+    *.zip) unzip -q "$tmp/${url##*/}" -d "$tmp" ;;
+    *)     tar -xf "$tmp/${url##*/}" -C "$tmp" ;;
+  esac
+  [ -d "$sdk" ] || mv "$tmp/flutter" "$sdk"
+  rm -rf "$tmp"
+  trap - EXIT
+fi
+exec "$sdk/bin/flutter" "$@"

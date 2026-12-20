@@ -84,6 +84,41 @@ class CacheStore {
   /// window) even though the expiration has not yet elapsed.
   Future<void> invalidate(String key) => _prefs.remove(key);
 
+  /// Read cached [key] if present, even if expired (stale). Returns null if not cached.
+  Future<dynamic> readStale(String key) async {
+    final entry = await _readEntry(key);
+    return entry?.data;
+  }
+
+  /// Returns a stream that emits cached data first (if present, even if stale),
+  /// and then fresh data from [fetch] if stale or if [forceRefresh] is true.
+  Stream<dynamic> streamOrFetch({
+    required String key,
+    required Future<dynamic> Function() fetch,
+    required DateTime expiresAt,
+    bool forceRefresh = false,
+  }) async* {
+    final entry = await _readEntry(key);
+    if (entry != null) {
+      yield entry.data;
+      if (!forceRefresh && entry.isFresh) {
+        return;
+      }
+    }
+
+    try {
+      final value = await fetch();
+      if (value != null) {
+        await write(key, value, expiresAt);
+        yield value;
+      }
+    } catch (_) {
+      if (entry == null) {
+        rethrow;
+      }
+    }
+  }
+
   Future<_CacheEntry?> _readEntry(String key) async {
     final raw = await _prefs.getString(key);
     if (raw == null) return null;

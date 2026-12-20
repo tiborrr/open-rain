@@ -41,13 +41,14 @@ class KnmiTileProvider extends TileProvider {
   }
 }
 
+@immutable
 class _KnmiTileImage extends ImageProvider<_KnmiTileImage> {
   final String url;
   final KnmiApiClient apiClient;
   final Map<String, String>? headers;
   final int cacheGeneration;
 
-  _KnmiTileImage(
+  const _KnmiTileImage(
     this.url, {
     required this.apiClient,
     this.headers,
@@ -89,6 +90,9 @@ class _KnmiTileImage extends ImageProvider<_KnmiTileImage> {
       }
 
       if (key.apiClient.isBlocked) {
+        scheduleMicrotask(() {
+          PaintingBinding.instance.imageCache.evict(key);
+        });
         return await _transparent();
       }
 
@@ -98,15 +102,20 @@ class _KnmiTileImage extends ImageProvider<_KnmiTileImage> {
       );
 
       return await switch (result) {
-        KnmiSuccess s when s.response.bodyBytes.isNotEmpty => () {
-            final body = s.response.bodyBytes;
+        KnmiSuccess(:final response) when response.bodyBytes.isNotEmpty => () {
+            final body = response.bodyBytes;
             KnmiRasterTileCache.instance.put(key.url, body);
             return _decodeBytes(body, decode);
           }(),
-        KnmiQuotaExceeded _ => _transparent(),
-        KnmiSuccess _ => _transparent(), // empty body
-        KnmiError e => throw Exception(
-            'Failed to load tile: ${key.url} (Status: ${e.statusCode})',
+        KnmiQuotaExceeded() => () async {
+            scheduleMicrotask(() {
+              PaintingBinding.instance.imageCache.evict(key);
+            });
+            return _transparent();
+          }(),
+        KnmiSuccess() => _transparent(),
+        KnmiError(:final statusCode) => throw Exception(
+            'Failed to load tile: ${key.url} (Status: $statusCode)',
           ),
       };
     } catch (e) {
@@ -115,7 +124,7 @@ class _KnmiTileImage extends ImageProvider<_KnmiTileImage> {
       });
       rethrow;
     } finally {
-      chunkEvents.close();
+      unawaited(chunkEvents.close());
     }
   }
 

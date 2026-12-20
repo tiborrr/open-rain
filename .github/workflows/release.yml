@@ -97,11 +97,6 @@ jobs:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
 
-      - name: Create .env
-        run: echo "KNMI_WMS_API_KEY=${KNMI_WMS_API_KEY:-}" > .env
-        env:
-          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
-
       - name: Set up signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -164,11 +159,6 @@ jobs:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
 
-      - name: Create .env
-        run: echo "KNMI_WMS_API_KEY=${KNMI_WMS_API_KEY:-}" > .env
-        env:
-          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
-
       - run: flutter pub get
 
       - name: Build macOS
@@ -202,17 +192,12 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y \
             clang cmake ninja-build pkg-config \
-            libgtk-3-dev liblzma-dev libstdc++-12-dev
+            libgtk-3-dev libepoxy-dev liblzma-dev libstdc++-12-dev
 
       - uses: subosito/flutter-action@v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
-
-      - name: Create .env
-        run: echo "KNMI_WMS_API_KEY=${KNMI_WMS_API_KEY:-}" > .env
-        env:
-          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
 
       - run: flutter pub get
 
@@ -246,11 +231,6 @@ jobs:
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
-
-      - name: Create .env
-        run: echo "KNMI_WMS_API_KEY=${KNMI_WMS_API_KEY:-}" > .env
-        env:
-          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
 
       - run: flutter pub get
 

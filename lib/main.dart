@@ -1,16 +1,15 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'data/repositories/settings_repository.dart';
 import 'providers/radar_provider.dart';
 import 'providers/weather_provider.dart';
-import 'repositories/radar_repository.dart';
-import 'repositories/weather_repository.dart';
 import 'screens/home_screen.dart';
 import 'services/knmi_service.dart';
 import 'services/location_service.dart';
 import 'services/open_meteo_service.dart';
+import 'services/precipitation_nowcast_service.dart';
 import 'services/rain_notification_service.dart';
 import 'theme.dart';
 import 'utils/knmi_api_key_store.dart';
@@ -21,11 +20,12 @@ Future<void> main() async {
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
       systemNavigationBarIconBrightness: Brightness.dark,
     ),
   );
-  await dotenv.load();
   final persistedKnmiApiKey = await KnmiApiKeyStore.load();
 
   // Rain alerts: initialize eagerly so the background task is scheduled on
@@ -67,30 +67,32 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final weatherProvider = OpenMeteoService();
-    final persistedKnmiKey = _effectiveKnmiApiKey(
-      envKey: dotenv.env['KNMI_WMS_API_KEY'],
-      persistedKey: persistedKnmiApiKey,
+    // Only a key the user saved in the settings is used; without one the radar
+    // uses KNMI's anonymous access. Never build a key into the app: it is
+    // public, so anyone could extract it.
+    final radarProvider = KNMIService(wmsApiKey: persistedKnmiApiKey);
+    final nowcastService = PrecipitationNowcastService(
+      radarProvider: radarProvider,
+      weatherProvider: weatherProvider,
     );
-    final radarProvider = KNMIService(
-      wmsApiKey: persistedKnmiKey,
-    );
-    final weatherRepository = WeatherRepository(weatherProvider);
-    final radarRepository = RadarRepository(radarProvider);
     final locationService = LocationService();
+
+    final settingsRepository = SharedPreferencesSettingsRepository();
 
     return MultiProvider(
       providers: [
         Provider<WeatherProvider>.value(value: weatherProvider),
         Provider<RadarProvider>.value(value: radarProvider),
-        Provider<WeatherRepository>.value(value: weatherRepository),
-        Provider<RadarRepository>.value(value: radarRepository),
-        Provider<LocationService>.value(value: locationService),
+        Provider<PrecipitationNowcastService>.value(value: nowcastService),
+        Provider<LocationProvider>.value(value: locationService),
+        Provider<SettingsRepository>.value(value: settingsRepository),
         Provider<RainNotificationService>.value(value: rainNotifications),
         ChangeNotifierProvider<HomeViewModel>(
           create: (_) => HomeViewModel(
-            weatherRepository: weatherRepository,
-            radarRepository: radarRepository,
-            locationService: locationService,
+            nowcastService: nowcastService,
+            locationProvider: locationService,
+            settingsRepository: settingsRepository,
+            radarProvider: radarProvider,
             onLocationResolved: (lat, lon) => rainNotifications.reportLocation(
               lat: lat,
               lon: lon,
@@ -111,18 +113,5 @@ class MyApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
       ),
     );
-  }
-
-  static String? _effectiveKnmiApiKey({
-    required String? envKey,
-    required String? persistedKey,
-  }) {
-    final normalizedPersisted = persistedKey?.trim();
-    if (normalizedPersisted != null && normalizedPersisted.isNotEmpty) {
-      return normalizedPersisted;
-    }
-    final normalizedEnv = envKey?.trim();
-    if (normalizedEnv == null || normalizedEnv.isEmpty) return null;
-    return normalizedEnv;
   }
 }

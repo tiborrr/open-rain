@@ -30,15 +30,23 @@ class PlatformRainNotificationService {
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('ic_stat_rain'),
         iOS: DarwinInitializationSettings(
-          requestAlertPermission: true,
           requestBadgePermission: false,
-          requestSoundPermission: true,
         ),
       ),
     );
 
-    // Android 13+ runtime POST_NOTIFICATIONS prompt. On older Android and on
-    // iOS this resolves immediately with the correct status.
+    // Request permissions using plugin implementation
+    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    await androidImpl?.requestNotificationsPermission();
+
+    final iosImpl = _plugin.resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin>();
+    await iosImpl?.requestPermissions(
+      alert: true,
+      sound: true,
+    );
+
     await Permission.notification.request();
 
     await Workmanager().initialize(_rainCheckCallbackDispatcher);
@@ -129,12 +137,15 @@ Future<void> _showRainNotification(
   );
 }
 
-String _titleFor(int untilMin) =>
-    untilMin <= 1 ? 'Rain now' : 'Rain in $untilMin min';
+String _titleFor(int untilMin) => switch (untilMin) {
+      <= 1 => 'Rain now',
+      _ => 'Rain in $untilMin min',
+    };
 
-String _bodyFor(int untilMin, int durMin) => untilMin <= 1
-    ? 'Rain is starting. Expected to last about $durMin min.'
-    : 'Rain starts in $untilMin min. Expected to last about $durMin min.';
+String _bodyFor(int untilMin, int durMin) => switch (untilMin) {
+      <= 1 => 'Rain is starting. Expected to last about $durMin min.',
+      _ => 'Rain starts in $untilMin min. Expected to last about $durMin min.',
+    };
 
 // -----------------------------------------------------------------------------
 // Identifiers. `_periodicUniqueName` MUST match the BGTaskScheduler identifier
@@ -142,7 +153,7 @@ String _bodyFor(int untilMin, int durMin) => untilMin <= 1
 // in ios/Runner/AppDelegate.swift — iOS uses the identifier to route
 // BGAppRefreshTasks back to this plugin.
 // -----------------------------------------------------------------------------
-const String _periodicUniqueName = 'com.example.flutter_weather.rainCheck';
+const String _periodicUniqueName = 'com.casteleijn.openrain.rainCheck';
 const String _periodicTaskName = 'rainCheck';
 
 const String _channelId = 'rain_alerts';

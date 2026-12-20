@@ -43,13 +43,13 @@ extension ResultExt<T> on Result<T> {
 
   /// Returns the value when [Ok], or null when [Err].
   T? get valueOrNull => switch (this) {
-        Ok<T>(value: final v) => v,
+        Ok<T>(:final value) => value,
         Err<T>() => null,
       };
 
   /// Returns the error when [Err], or null when [Ok].
   Exception? get errorOrNull => switch (this) {
         Ok<T>() => null,
-        Err<T>(error: final e) => e,
+        Err<T>(:final error) => error,
       };
 }

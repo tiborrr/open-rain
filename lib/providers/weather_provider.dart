@@ -1,18 +1,8 @@
-import '../models/weather_models.dart';
-import '../utils/result.dart';
+import '../domain/repositories/weather_repository.dart';
 
-/// Source of weather data for a location.
+export '../domain/repositories/weather_repository.dart';
+
+/// Legacy alias for [WeatherRepository].
 ///
-/// Per the Flutter architecture guide, services own knowledge of the upstream
-/// API shape: implementations parse responses into [WeatherData] before
-/// returning. Repositories then add cross-cutting business logic such as
-/// alert analysis. The returned [WeatherData] has `alert == null`; alerts
-/// are computed in the repository layer.
-abstract class WeatherProvider {
-  Future<Result<WeatherData>> fetchWeather({
-    required double lat,
-    required double lon,
-    DateTime? startTime,
-    DateTime? endTime,
-  });
-}
+/// Use [WeatherRepository] in new code to adhere to the repository pattern.
+typedef WeatherProvider = WeatherRepository;

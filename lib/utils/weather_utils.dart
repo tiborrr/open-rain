@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Open-Meteo uses [WMO weather interpretation codes](https://open-meteo.com/en/docs).
 /// Icons are drawn from the Material Symbols font (rounded variant) to get

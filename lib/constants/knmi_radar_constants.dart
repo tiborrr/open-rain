@@ -11,8 +11,8 @@ abstract final class KnmiRadarConstants {
   /// Fallback timeline when capabilities fail: step between synthetic frames.
   static const Duration fallbackFrameStep = Duration(minutes: defaultFrameIntervalMinutes);
 
-  /// Fallback: number of frames at [fallbackFrameStep] (~3h of animation from first frame).
-  static const int fallbackFrameCount = 36;
+  /// Fallback: number of frames at [fallbackFrameStep] (2h of nowcast animation).
+  static const int fallbackFrameCount = 24;
 
   /// SharedPreferences TTL alignment for capabilities / GFI cache.
   static const int cacheExpirationIntervalMinutes = defaultFrameIntervalMinutes;
@@ -24,8 +24,12 @@ abstract final class KnmiRadarConstants {
   /// Half-width of the WMS GetFeatureInfo bbox in degrees (point query around the pin).
   static const double gfiBoundingBoxHalfDeltaDegrees = 0.01;
 
+  /// Request timeout for KNMI API calls (capabilities, GFI queries).
+  static const Duration requestTimeout = Duration(seconds: 15);
+
   /// Background dashboard poll: metadata, frame list, and weather. Kept near KNMI radar
   /// product refresh cadence (~15 min) so we do not re-query capabilities every few minutes
   /// when new tiles are not expected yet. Pull-to-refresh / toolbar refresh still forces reload.
   static const Duration dashboardBackgroundPollInterval = Duration(minutes: 15);
 }
+

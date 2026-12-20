@@ -23,18 +23,13 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Create .env from secret (empty fallback → anonymous KNMI access)
-        run: echo "KNMI_WMS_API_KEY=${KNMI_WMS_API_KEY:-}" > .env
-        env:
-          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
-
       - run: flutter pub get
 
       - name: Dart analyze
         run: flutter analyze --fatal-infos
 
       - name: Unit & widget tests
-        run: flutter test test/rate_limiter_test.dart test/widget_test.dart
+        run: flutter test
 
   # Dependency bumps can break the Android build without failing the tests, so
   # build the same bundle a release does (debug-signed: no secrets here).
@@ -55,9 +50,40 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Create .env (anonymous mode)
-        run: echo "KNMI_WMS_API_KEY=" > .env
-
       - run: flutter pub get
 
       - run: flutter build appbundle --release
+
+  # A release reaches Google Play only if these build too, so find breakage in
+  # the PR. release.yml builds them itself, hence only for pull requests.
+  other-builds:
+    name: Build ${{ matrix.target }}
+    if: github.event_name == 'pull_request'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: macos, os: macos-latest }
+          - { target: linux, os: ubuntu-latest }
+          - { target: web, os: ubuntu-latest }
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Linux build dependencies
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev libepoxy-dev liblzma-dev libstdc++-12-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - run: flutter build ${{ matrix.target }} --release

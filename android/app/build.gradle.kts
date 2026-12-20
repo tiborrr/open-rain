@@ -3,9 +3,8 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("kotlin-android")
 
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    // The Flutter Gradle Plugin must be applied after the Android plugin.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -41,6 +40,12 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         multiDexEnabled = true
+
+        // ORG_GRADLE_PROJECT_testApp=true builds a separate "Open Rain Test" app,
+        // so a test build fits next to the Google Play version on a phone.
+        val testApp = findProperty("testApp") == "true"
+        if (testApp) applicationIdSuffix = ".test"
+        manifestPlaceholders["appLabel"] = if (testApp) "Open Rain Test" else "Open Rain"
     }
 
     signingConfigs {
@@ -56,6 +61,13 @@ android {
 
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+
             // Use release signing when key.properties exists; otherwise keep
             // debug signing to preserve local `flutter run --release` behavior.
             signingConfig = if (hasKeystoreProperties) {
@@ -68,7 +80,7 @@ android {
 }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
 
 kotlin {

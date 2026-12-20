@@ -8,7 +8,9 @@ import '../models/weather_models.dart';
 import '../providers/radar_provider.dart';
 import '../utils/cache_store.dart';
 import '../utils/knmi_api_client.dart';
+import '../utils/knmi_raster_tile_cache.dart';
 import '../utils/result.dart';
+import '../utils/throttled_tile_provider.dart';
 import 'knmi_capabilities.dart';
 import 'knmi_gfi.dart';
 
@@ -32,7 +34,6 @@ class KNMIService implements RadarProvider {
         _client = apiClient ?? KnmiApiClient(),
         _cache = cacheStore ?? CacheStore();
 
-  static const String _placeholderKey = 'your_knmi_wms_api_key_here';
   static const String _authenticatedHost =
       'https://api.dataplatform.knmi.nl/wms/adaguc-server';
   static const String _anonymousHost =
@@ -56,16 +57,20 @@ class KNMIService implements RadarProvider {
     _wmsApiKey = _sanitizeKey(key);
   }
 
+  @override
+  void invalidateCaches() {
+    KnmiRasterTileCache.instance.clear();
+    KnmiTileProvider.bumpImageCacheGeneration();
+  }
+
+  /// Closes the underlying HTTP client.
+  void close() {
+    _client.close();
+  }
+
   static String? _sanitizeKey(String? key) {
     final trimmed = key?.trim();
     if (trimmed == null || trimmed.isEmpty) {
-      return null;
-    }
-    if (trimmed == _placeholderKey) {
-      debugPrint(
-        'KNMIService: KNMI_WMS_API_KEY is still set to the example placeholder. '
-        'Falling back to anonymous access.',
-      );
       return null;
     }
     return trimmed;
@@ -145,9 +150,9 @@ class KNMIService implements RadarProvider {
         );
         final response = await _client.get(uri, headers: _authHeaders);
         return switch (response) {
-          KnmiSuccess s => [
+          KnmiSuccess(:final response) => [
               for (final t in KnmiCapabilities.computeFrameTimes(
-                s.response.body,
+                response.body,
                 nowUtc: DateTime.now().toUtc(),
               ))
                 t.toIso8601String(),
@@ -209,7 +214,7 @@ class KNMIService implements RadarProvider {
     };
 
     final mergedData = <String, dynamic>{};
-    final chunkSize = KnmiRadarConstants.gfiTimestampsPerRequest;
+    const chunkSize = KnmiRadarConstants.gfiTimestampsPerRequest;
 
     for (var i = 0; i < frames.length; i += chunkSize) {
       final chunk = frames.skip(i).take(chunkSize).toList();
@@ -217,17 +222,16 @@ class KNMIService implements RadarProvider {
 
       final result = await _client.get(uri, headers: headers);
       switch (result) {
-        case KnmiSuccess s:
-          final decoded = KnmiGfi.decodeBody(s.response);
-          if (decoded is List && decoded.isNotEmpty) {
-            mergedData.addAll(decoded[0]['data'] as Map<String, dynamic>);
+        case KnmiSuccess(:final response):
+          if (KnmiGfi.decodeBody(response) case [{'data': final Map<dynamic, dynamic> data}, ...]) {
+            mergedData.addAll(Map<String, dynamic>.from(data));
           }
-        case KnmiQuotaExceeded _:
+        case KnmiQuotaExceeded():
           // Circuit breaker open — surface a partial-or-null payload rather
           // than letting an exception take down the dashboard.
           return null;
-        case KnmiError e:
-          debugPrint('KNMI WMS GFI Error: ${e.statusCode} ${e.body}');
+        case KnmiError(:final statusCode, :final body):
+          debugPrint('KNMI WMS GFI Error: $statusCode $body');
           return null;
       }
     }
@@ -243,7 +247,7 @@ class KNMIService implements RadarProvider {
     required double lon,
     required List<RadarFrame> chunk,
   }) {
-    final delta = KnmiRadarConstants.gfiBoundingBoxHalfDeltaDegrees;
+    const delta = KnmiRadarConstants.gfiBoundingBoxHalfDeltaDegrees;
     final start = chunk.first.time.toIso8601String().substring(0, 19);
     final end = chunk.last.time.toIso8601String().substring(0, 19);
     return Uri.parse(
@@ -268,8 +272,6 @@ class KNMIService implements RadarProvider {
       wmsOptions: WMSTileLayerOptions(
         baseUrl: '$_baseHost?DATASET=radar_forecast_2.0',
         layers: const ['precipitation_nowcast'],
-        format: 'image/png',
-        transparent: true,
         otherParameters: {'TIME': frame.frameId},
       ),
       headers: _authHeaders,
