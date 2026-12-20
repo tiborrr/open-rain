@@ -1,5 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Approximate location is enough for weather (Google Play policy).
+         Keep this entry so no plugin can merge the precise permission in. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Rain notifications: Android 13+ runtime permission to post, plus
          re-schedule of the periodic WorkManager task after reboot. -->

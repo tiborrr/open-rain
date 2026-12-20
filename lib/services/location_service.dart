@@ -57,7 +57,7 @@ class LocationService implements LocationProvider {
 
   @override
   Stream<ResolvedLocation> getSignificantLocationUpdates({
-    double minDistanceMeters = 100.0,
+    double minDistanceMeters = 1000.0,
   }) {
     return Geolocator.getPositionStream(
       locationSettings: LocationSettings(

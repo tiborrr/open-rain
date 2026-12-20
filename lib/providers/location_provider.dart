@@ -19,7 +19,7 @@ abstract class LocationProvider {
   /// Emits a new [ResolvedLocation] when the device moves beyond [minDistanceMeters].
   /// Handles internal stream errors and jitter filtering.
   Stream<ResolvedLocation> getSignificantLocationUpdates({
-    double minDistanceMeters = 100.0,
+    double minDistanceMeters = 1000.0,
   });
 
   /// Searches for matching locations given a query string.

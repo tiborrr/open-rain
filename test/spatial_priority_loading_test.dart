@@ -18,7 +18,7 @@ class MockLocationProvider implements LocationProvider {
 
   @override
   Stream<ResolvedLocation> getSignificantLocationUpdates({
-    double minDistanceMeters = 100.0,
+    double minDistanceMeters = 1000.0,
   }) =>
       const Stream.empty();
 
