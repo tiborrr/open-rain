@@ -28,7 +28,7 @@ class PlatformRainNotificationService {
 
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('ic_stat_rain'),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: true,
           requestBadgePermission: false,
@@ -87,7 +87,7 @@ void _rainCheckCallbackDispatcher() {
         final plugin = FlutterLocalNotificationsPlugin();
         await plugin.initialize(
           settings: const InitializationSettings(
-            android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+            android: AndroidInitializationSettings('ic_stat_rain'),
             iOS: DarwinInitializationSettings(),
           ),
         );
