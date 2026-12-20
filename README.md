@@ -53,6 +53,12 @@ KNMI_WMS_API_KEY=your_key_here
 flutter run
 ```
 
+## Releasing
+
+Merge a new `version:` in `pubspec.yaml` to `main`. `release.yml` then runs CI, publishes the signed bundle to Google Play (production), and creates the tag and GitHub release. The build number after `+` is ignored; CI assigns it.
+
+To rehearse, run the **Release** workflow by hand with the `internal` track. Google Play access is keyless (Workload Identity Federation), and the signing key lives in the `playstore-release` environment.
+
 ## Attribution
 
 This app uses data from the following providers, in compliance with their respective licences:
