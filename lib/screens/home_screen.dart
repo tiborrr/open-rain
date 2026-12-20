@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -145,8 +145,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               padding: const EdgeInsets.symmetric(horizontal: 4.0),
               child: Row(
                 children: [
-                  Image.asset('assets/images/logo.png', height: 32),
-                  const SizedBox(width: 8),
+                  Image.asset('assets/images/logo.png', height: 40),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Row(
                       mainAxisSize: MainAxisSize.min,

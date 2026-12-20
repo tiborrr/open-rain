@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/models/weather_models.dart';
 import 'package:flutter_weather/widgets/severe_alert_card.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('Alert Visibility & Anti-Hardcoding Automated Invariant Tests', () {

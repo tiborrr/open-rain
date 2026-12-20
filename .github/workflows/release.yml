@@ -10,10 +10,9 @@ on:
 # Each build job:
 #   1. Checks out the repo
 #   2. Installs Flutter (stable)
-#   3. Creates .env (KNMI key optional — falls back to anonymous access)
-#   4. Runs flutter pub get
-#   5. Builds the platform artifact
-#   6. Uploads the artifact for the release job to attach
+#   3. Runs flutter pub get
+#   4. Builds the platform artifact (KNMI key optional — falls back to anonymous access)
+#   5. Uploads the artifact for the release job to attach
 
 env:
   FLUTTER_CHANNEL: stable
@@ -25,9 +24,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -37,15 +36,12 @@ jobs:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
 
-      - name: Create .env
-        run: echo "KNMI_WMS_API_KEY=${KNMI_WMS_API_KEY:-}" > .env
-        env:
-          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
-
       - run: flutter pub get
 
       - name: Build APK
-        run: flutter build apk --release
+        run: flutter build apk --release --dart-define=KNMI_WMS_API_KEY="$KNMI_WMS_API_KEY"
+        env:
+          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
 
       - name: Rename artifact
         run: |
@@ -53,7 +49,7 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk \
              dist/open-rain-${{ github.ref_name }}.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-apk
           path: dist/open-rain-${{ github.ref_name }}.apk
@@ -64,22 +60,19 @@ jobs:
     runs-on: macos-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: subosito/flutter-action@v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
 
-      - name: Create .env
-        run: echo "KNMI_WMS_API_KEY=${KNMI_WMS_API_KEY:-}" > .env
-        env:
-          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
-
       - run: flutter pub get
 
       - name: Build macOS
-        run: flutter build macos --release
+        run: flutter build macos --release --dart-define=KNMI_WMS_API_KEY="$KNMI_WMS_API_KEY"
+        env:
+          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
 
       - name: Archive .app as zip
         run: |
@@ -89,7 +82,7 @@ jobs:
             "$GITHUB_WORKSPACE/dist/open-rain-${{ github.ref_name }}-macos.zip" \
             flutter_weather.app
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-app
           path: dist/open-rain-${{ github.ref_name }}-macos.zip
@@ -100,7 +93,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Linux build dependencies
         run: |
@@ -114,15 +107,12 @@ jobs:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
 
-      - name: Create .env
-        run: echo "KNMI_WMS_API_KEY=${KNMI_WMS_API_KEY:-}" > .env
-        env:
-          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
-
       - run: flutter pub get
 
       - name: Build Linux
-        run: flutter build linux --release
+        run: flutter build linux --release --dart-define=KNMI_WMS_API_KEY="$KNMI_WMS_API_KEY"
+        env:
+          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
 
       - name: Archive bundle
         run: |
@@ -132,7 +122,7 @@ jobs:
             "$GITHUB_WORKSPACE/dist/open-rain-${{ github.ref_name }}-linux.zip" \
             .
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-bundle
           path: dist/open-rain-${{ github.ref_name }}-linux.zip
@@ -143,22 +133,19 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: subosito/flutter-action@v2
         with:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
 
-      - name: Create .env
-        run: echo "KNMI_WMS_API_KEY=${KNMI_WMS_API_KEY:-}" > .env
-        env:
-          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
-
       - run: flutter pub get
 
       - name: Build web
-        run: flutter build web --release --base-href /
+        run: flutter build web --release --base-href / --dart-define=KNMI_WMS_API_KEY="$KNMI_WMS_API_KEY"
+        env:
+          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
 
       - name: Archive web build
         run: |
@@ -168,7 +155,7 @@ jobs:
             "$GITHUB_WORKSPACE/dist/open-rain-${{ github.ref_name }}-web.zip" \
             .
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: web-build
           path: dist/open-rain-${{ github.ref_name }}-web.zip
@@ -182,15 +169,15 @@ jobs:
       contents: write   # required to create releases and upload assets
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
 
       - name: Create release and attach assets
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
           name: Open Rain ${{ github.ref_name }}

@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/widgets/air_quality_card.dart';
 import 'package:flutter_weather/widgets/current_conditions_card.dart';
 import 'package:flutter_weather/widgets/forecast_widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('Layout & Responsiveness Tests', () {

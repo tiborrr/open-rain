@@ -3,9 +3,9 @@
     "short_name": "Open Rain",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F7F9FB",
+    "theme_color": "#F7F9FB",
+    "description": "Live rain radar, minute-by-minute precipitation and air quality.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
