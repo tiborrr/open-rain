@@ -115,11 +115,9 @@ jobs:
       - run: flutter pub get
 
       - name: Build app bundle and APK
-        env:
-          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
         run: |
-          flutter build appbundle --release --build-name "$VERSION" --build-number "$BUILD_NUMBER" --dart-define=KNMI_WMS_API_KEY="$KNMI_WMS_API_KEY"
-          flutter build apk --release --build-name "$VERSION" --build-number "$BUILD_NUMBER" --dart-define=KNMI_WMS_API_KEY="$KNMI_WMS_API_KEY"
+          flutter build appbundle --release --build-name "$VERSION" --build-number "$BUILD_NUMBER"
+          flutter build apk --release --build-name "$VERSION" --build-number "$BUILD_NUMBER"
 
       - name: Check the bundle is signed with Play's upload key
         env:
@@ -164,9 +162,7 @@ jobs:
       - run: flutter pub get
 
       - name: Build macOS
-        run: flutter build macos --release --dart-define=KNMI_WMS_API_KEY="$KNMI_WMS_API_KEY"
-        env:
-          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
+        run: flutter build macos --release
 
       - name: Archive .app as zip
         run: |
@@ -196,7 +192,7 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y \
             clang cmake ninja-build pkg-config \
-            libgtk-3-dev liblzma-dev libstdc++-12-dev
+            libgtk-3-dev libepoxy-dev liblzma-dev libstdc++-12-dev
 
       - uses: subosito/flutter-action@v2
         with:
@@ -206,9 +202,7 @@ jobs:
       - run: flutter pub get
 
       - name: Build Linux
-        run: flutter build linux --release --dart-define=KNMI_WMS_API_KEY="$KNMI_WMS_API_KEY"
-        env:
-          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
+        run: flutter build linux --release
 
       - name: Archive bundle
         run: |
@@ -241,9 +235,7 @@ jobs:
       - run: flutter pub get
 
       - name: Build web
-        run: flutter build web --release --base-href / --dart-define=KNMI_WMS_API_KEY="$KNMI_WMS_API_KEY"
-        env:
-          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
+        run: flutter build web --release --base-href /
 
       - name: Archive web build
         run: |

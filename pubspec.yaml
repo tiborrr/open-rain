@@ -5,6 +5,8 @@ version: 1.11.5+12
 
 environment:
   sdk: ^3.11.3
+  # tool/flutter uses this version when the installed Flutter is older.
+  flutter: ">=3.50.3"
 
 dependencies:
   fl_chart: ^1.3.2
@@ -12,11 +14,13 @@ dependencies:
     sdk: flutter
   flutter_local_notifications: ^23.0.4
   flutter_map: ^8.3.0
+  flutter_map_maplibre: ^0.1.0
   geocoding: ^5.1.0
   geolocator: ^14.2.0
   http: ^1.7.0
   intl: ^0.20.2
   latlong2: ^0.10.1
+  maplibre: ^0.4.1
   material_symbols_icons: ^4.2960.0
   material_ui: ^1.12.0
   permission_handler: ^13.1.1
@@ -28,6 +32,8 @@ dependencies:
   xml: ^7.2.0
 
 dev_dependencies:
+  integration_test:
+    sdk: flutter
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

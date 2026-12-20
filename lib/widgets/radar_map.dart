@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../controllers/radar_controller.dart';
 import '../models/radar_frame.dart';
 import '../providers/radar_provider.dart';
-import '../utils/env.dart';
 import '../utils/throttled_tile_provider.dart';
+import 'basemap_layer.dart';
 
 /// A radar overlay that preloads every frame so animation advances never
 /// flicker.
@@ -109,12 +109,7 @@ class _RadarMapState extends State<RadarMap> {
             ),
           ),
           children: [
-            TileLayer(
-              urlTemplate: Env.cartoApiKey != null
-                  ? 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png?key=${Env.cartoApiKey}'
-                  : 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
-              userAgentPackageName: 'com.casteleijn.openrain',
-            ),
+            const BasemapLayer(),
             ..._buildRadarFrameLayers(),
             MarkerLayer(
               markers: [

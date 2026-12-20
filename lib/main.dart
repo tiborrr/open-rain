@@ -12,7 +12,6 @@ import 'services/open_meteo_service.dart';
 import 'services/precipitation_nowcast_service.dart';
 import 'services/rain_notification_service.dart';
 import 'theme.dart';
-import 'utils/env.dart';
 import 'utils/knmi_api_key_store.dart';
 import 'view_models/home_view_model.dart';
 
@@ -68,13 +67,10 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final weatherProvider = OpenMeteoService();
-    final persistedKnmiKey = _effectiveKnmiApiKey(
-      envKey: Env.knmiWmsApiKey,
-      persistedKey: persistedKnmiApiKey,
-    );
-    final radarProvider = KNMIService(
-      wmsApiKey: persistedKnmiKey,
-    );
+    // Only a key the user saved in the settings is used; without one the radar
+    // uses KNMI's anonymous access. Never build a key into the app: it is
+    // public, so anyone could extract it.
+    final radarProvider = KNMIService(wmsApiKey: persistedKnmiApiKey);
     final nowcastService = PrecipitationNowcastService(
       radarProvider: radarProvider,
       weatherProvider: weatherProvider,
@@ -117,18 +113,5 @@ class MyApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
       ),
     );
-  }
-
-  static String? _effectiveKnmiApiKey({
-    required String? envKey,
-    required String? persistedKey,
-  }) {
-    final normalizedPersisted = persistedKey?.trim();
-    if (normalizedPersisted != null && normalizedPersisted.isNotEmpty) {
-      return normalizedPersisted;
-    }
-    final normalizedEnv = envKey?.trim();
-    if (normalizedEnv == null || normalizedEnv.isEmpty) return null;
-    return normalizedEnv;
   }
 }

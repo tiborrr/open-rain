@@ -1,6 +1,6 @@
 # Privacy Policy / Privacyverklaring
 
-**Last updated / Laatst bijgewerkt:** 2026-05-08
+**Last updated / Laatst bijgewerkt:** 2026-12-20
 
 ---
 
@@ -65,7 +65,7 @@ Hieronder een overzicht van (mogelijke) derden en welke gegevens daarbij kunnen 
 | --- | --- | --- | --- | --- |
 | Weerdata API | Open-Meteo | EU/CH (zie beleid aanbieder) | Weer- en neerslagdata leveren voor een (gekozen) locatie | IP-adres, locatie (coördinaten of plaatsnaam), browser/apparaat type, request metadata |
 | Radar / kaarttiles | KNMI Data Platform (WMS) | Nederland (EU) | Radarbeelden/nowcasting tiles leveren | IP-adres, locatie/tegel-coördinaten, browser/apparaat type, request metadata |
-| Kaart baselayer | Carto (CartoCDN) | VS/EU (zie beleid aanbieder) | Basemap tiles leveren voor kaartweergave | IP-adres, tegel-coördinaten, browser/apparaat type, request metadata |
+| Kaart baselayer | OpenFreeMap (via Cloudflare) | EU/wereldwijd (zie beleid aanbieder) | Kaartgegevens leveren voor kaartweergave (in de webversie komt de kaartsoftware van jsDelivr) | IP-adres, tegel-coördinaten, browser/apparaat type, request metadata |
 | Betalingen/abonnementen (optioneel) | Betaalprovider / app store (bijv. Apple/Google) | Afhankelijk van aanbieder | Betalingen verwerken en abonnementsstatus beheren | Transactie-/abonnementsgegevens, (mogelijk) e-mailadres; wij ontvangen/opslaan doorgaans geen volledige betaalkaart- of bankgegevens |
 
 De App stuurt alleen de gegevens die nodig zijn om de gevraagde kaart- of weerinformatie te kunnen tonen (bijvoorbeeld jouw (benaderde) locatie of kaarttegel-coördinaten).
@@ -165,7 +165,7 @@ Below is an overview of (potential) third parties and which data may be processe
 | --- | --- | --- | --- | --- |
 | Weather data API | Open-Meteo | EU/CH (see provider policy) | Provide weather and precipitation data for a (selected) location | IP address, location (coordinates or place name), browser/device type, request metadata |
 | Radar / map tiles | KNMI Data Platform (WMS) | Netherlands (EU) | Provide radar/nowcasting tiles | IP address, location/tile coordinates, browser/device type, request metadata |
-| Map baselayer | Carto (CartoCDN) | US/EU (see provider policy) | Provide basemap tiles for map display | IP address, tile coordinates, browser/device type, request metadata |
+| Map baselayer | OpenFreeMap (via Cloudflare) | EU/worldwide (see provider policy) | Provide map data for map display (the web version loads the map software from jsDelivr) | IP address, tile coordinates, browser/device type, request metadata |
 | Payments/subscriptions (optional) | Payment provider / app store (e.g. Apple/Google) | Depends on provider | Process payments and manage subscription status | Transaction/subscription data, (possibly) email address; we typically do not receive/store full card or bank details |
 
 The App only sends the data required to display the requested map or weather information (for example your (approximate) location or map tile coordinates).

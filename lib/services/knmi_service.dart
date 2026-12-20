@@ -34,7 +34,6 @@ class KNMIService implements RadarProvider {
         _client = apiClient ?? KnmiApiClient(),
         _cache = cacheStore ?? CacheStore();
 
-  static const String _placeholderKey = 'your_knmi_wms_api_key_here';
   static const String _authenticatedHost =
       'https://api.dataplatform.knmi.nl/wms/adaguc-server';
   static const String _anonymousHost =
@@ -72,13 +71,6 @@ class KNMIService implements RadarProvider {
   static String? _sanitizeKey(String? key) {
     final trimmed = key?.trim();
     if (trimmed == null || trimmed.isEmpty) {
-      return null;
-    }
-    if (trimmed == _placeholderKey) {
-      debugPrint(
-        'KNMIService: KNMI_WMS_API_KEY is still set to the example placeholder. '
-        'Falling back to anonymous access.',
-      );
       return null;
     }
     return trimmed;

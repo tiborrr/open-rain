@@ -27,8 +27,16 @@ class AttributionFooter extends StatelessWidget {
           ),
           Text('·', style: _style(context)),
           const _AttributionLink(
-            label: 'Map tiles by CartoCDN',
-            url: 'https://carto.com/attributions',
+            label: 'OpenFreeMap',
+            url: 'https://openfreemap.org/',
+          ),
+          const _AttributionLink(
+            label: '© OpenMapTiles',
+            url: 'https://www.openmaptiles.org/',
+          ),
+          const _AttributionLink(
+            label: 'Data from OpenStreetMap',
+            url: 'https://www.openstreetmap.org/copyright',
           ),
           Text('·', style: _style(context)),
           const _AttributionLink(

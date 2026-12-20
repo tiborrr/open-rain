@@ -1,6 +1,6 @@
 # Open Rain — Flutter Weather App
 
-**Version:** 1.10.0 (see `pubspec.yaml` for the full `version` + build number).
+**Version:** see `pubspec.yaml`.
 
 > [!NOTE]
 > This project began as an experiment with **Google Stitch** and **Antigravity**. It is now developed in **[Cursor](https://cursor.com/)**, primarily through pair-programming with **Opus 4.7**, to keep exploring agentic coding and automated UI design.
@@ -25,35 +25,22 @@ A Flutter weather app focused on precipitation, featuring an animated radar map 
 
 ## Getting Started
 
-### 1. Clone & install
-
 ```bash
-git clone https://github.com/your-username/weather_app.git
-cd weather_app
-flutter pub get
+git clone https://github.com/tiborrr/open-rain.git
+cd open-rain
+tool/setup.sh        # gets the right Flutter version and the packages
+tool/flutter run     # same as `flutter`, with the version this project needs
 ```
 
-### 2. Configure API keys (optional)
+No API keys are needed. The radar uses KNMI's anonymous access. If you hit its rate limits, request your own [KNMI Data Platform](https://developer.dataplatform.knmi.nl/) WMS key and enter it in the app's settings. Keys are never built into the app.
 
-Copy `.env.example` to `.env`:
+### Testing
 
-```bash
-cp .env.example .env
-```
-
-Fill in your [KNMI Data Platform](https://developer.dataplatform.knmi.nl/) WMS API key if you have one. The app works without it via the anonymous endpoint, but you will be subject to lower rate limits.
-
-```env
-KNMI_WMS_API_KEY=your_key_here
-```
-
-### 3. Run
-
-Run with Dart define environment variables:
-
-```bash
-flutter run --dart-define-from-file=.env
-```
+| Command | What it does |
+| --- | --- |
+| `tool/check.sh` | Gradle config, analyzer and all unit and widget tests |
+| `tool/smoke.sh ios` | Runs the real app on an iPhone simulator with live data, saves screenshots in `build/screenshots/` |
+| `tool/smoke.sh android` | The same on an Android emulator |
 
 ## Logo & icons
 
@@ -88,8 +75,8 @@ Precipitation radar data (nowcasting) is provided by the **[Royal Netherlands Me
 - [KNMI Data Policy](https://www.knmi.nl/kennis-en-datacentrum/uitleg/knmi-open-data)
 - [API Documentation](https://developer.dataplatform.knmi.nl/)
 
-### CartoCDN
-Base map tiles are provided by **[Carto](https://carto.com/)** ([Attribution requirements](https://carto.com/attributions)).
+### OpenFreeMap
+The background map is **[OpenFreeMap](https://openfreemap.org/)** © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright). It is open source and needs no API key. [MapLibre](https://maplibre.org/) draws it.
 
 ## Licence
 
