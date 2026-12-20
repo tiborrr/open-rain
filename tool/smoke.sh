@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Runs the real app with live data on a simulator or emulator
+# (integration_test/app_test.dart). Screenshots: build/screenshots/.
+#
+#   tool/smoke.sh ios [simulator name or id]
+#   tool/smoke.sh android [emulator name]
+#   SMOKE_LOCATION=53.2,6.5 tool/smoke.sh ios    (for example where it rains)
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+# Utrecht by default: not Amsterdam, which is the app's fallback.
+IFS=, read -r lat lon <<<"${SMOKE_LOCATION:-52.0907,5.1214}"
+
+test=integration_test/app_test.dart
+
+drive() { # device, built app
+  rm -rf build/screenshots
+  tool/flutter drive --driver=test_driver/integration_test.dart \
+    --target="$test" --use-application-binary="$2" -d "$1"
+  echo "Screenshots:"; ls "$PWD"/build/screenshots/*.png
+}
+
+case "${1:-}" in
+  ios)
+    # A running iPhone, else the newest one installed.
+    id=$(xcrun simctl list devices available -j | WANT="${2:-}" python3 -c '
+import json, os, sys
+want = os.environ["WANT"]
+runtimes = json.load(sys.stdin)["devices"]
+def version(r): return [int(n) for n in r.rsplit("iOS-", 1)[1].split("-")]
+phones = [d for r in sorted((r for r in runtimes if "iOS-" in r), key=version, reverse=True)
+          for d in runtimes[r]
+          if (want in (d["name"], d["udid"]) if want else d["name"].startswith("iPhone"))]
+phones.sort(key=lambda d: d["state"] != "Booted")
+print(phones[0]["udid"] if phones else "")')
+    [ -n "$id" ] || { echo "No iPhone simulator found. Add one in Xcode." >&2; exit 1; }
+    xcrun simctl bootstatus "$id" -b >/dev/null
+    xcrun simctl location "$id" set "$lat,$lon"
+    tool/flutter build ios --simulator --debug --target="$test"
+    app=build/ios/iphonesimulator/Runner.app
+    # A permission only sticks once the app is installed.
+    xcrun simctl install "$id" "$app"
+    xcrun simctl privacy "$id" grant location \
+      "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
+    drive "$id" "$app"
+    ;;
+  android)
+    sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+    adb="$sdk/platform-tools/adb"
+    id=$("$adb" devices | awk '/^emulator-.*device$/ {print $1; exit}')
+    if [ -z "$id" ]; then
+      avd="${2:-$("$sdk/emulator/emulator" -list-avds | head -1)}"
+      [ -n "$avd" ] || { echo "No Android emulator found. Add one in Android Studio." >&2; exit 1; }
+      # Read-only: the test leaves nothing behind on the emulator.
+      "$sdk/emulator/emulator" -avd "$avd" -read-only -no-snapshot -no-window \
+        -no-audio -no-boot-anim >/dev/null 2>&1 &
+      trap '"$adb" -s "$id" emu kill >/dev/null 2>&1 || true' EXIT
+      "$adb" wait-for-device
+      id=$("$adb" devices | awk '/^emulator-/ {print $1; exit}')
+      until [ "$("$adb" -s "$id" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
+    fi
+    # `emu geo fix` feeds only GPS, which approximate location does not use.
+    "$adb" -s "$id" shell appops set com.android.shell android:mock_location allow
+    for p in network fused gps; do
+      "$adb" -s "$id" shell cmd location providers add-test-provider "$p"
+      "$adb" -s "$id" shell cmd location providers set-test-provider-enabled "$p" true
+      "$adb" -s "$id" shell cmd location providers set-test-provider-location "$p" --location "$lat,$lon" --accuracy 100
+    done
+    tool/flutter build apk --debug --target="$test"
+    app=build/app/outputs/flutter-apk/app-debug.apk
+    "$adb" -s "$id" install -r -g "$app" >/dev/null # -g allows location
+    drive "$id" "$app"
+    ;;
+  *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac
