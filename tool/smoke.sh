@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Runs the real app with live data on a simulator or emulator
+# Runs the real app with live data on a simulator, emulator or phone
 # (integration_test/app_test.dart). Screenshots: build/screenshots/.
 #
 #   tool/smoke.sh ios [simulator name or id]
 #   tool/smoke.sh android [emulator name]
+#   tool/smoke.sh phone     Android phone over USB or wireless adb, real location
 #   SMOKE_LOCATION=53.2,6.5 tool/smoke.sh ios    (for example where it rains)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -19,6 +20,9 @@ drive() { # device, built app
     --target="$test" --use-application-binary="$2" -d "$1"
   echo "Screenshots:"; ls "$PWD"/build/screenshots/*.png
 }
+
+sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+adb="$sdk/platform-tools/adb"
 
 case "${1:-}" in
   ios)
@@ -45,8 +49,6 @@ print(phones[0]["udid"] if phones else "")')
     drive "$id" "$app"
     ;;
   android)
-    sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
-    adb="$sdk/platform-tools/adb"
     id=$("$adb" devices | awk '/^emulator-.*device$/ {print $1; exit}')
     if [ -z "$id" ]; then
       avd="${2:-$("$sdk/emulator/emulator" -list-avds | head -1)}"
@@ -71,5 +73,19 @@ print(phones[0]["udid"] if phones else "")')
     "$adb" -s "$id" install -r -g "$app" >/dev/null # -g allows location
     drive "$id" "$app"
     ;;
-  *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  phone)
+    "$adb" start-server >/dev/null 2>&1
+    for _ in 1 2 3 4 5; do # a paired phone reconnects by itself
+      id=$("$adb" devices | awk 'NR>1 && $2=="device" && $1 !~ /^emulator-/ {print $1; exit}')
+      [ -n "$id" ] && break; sleep 3
+    done
+    [ -n "$id" ] || { echo "No phone found. Turn on Wireless debugging, on the same Wi-Fi. If it stays away: adb kill-server, then try again." >&2; exit 1; }
+    # A separate app, so the Google Play version and its settings stay untouched.
+    export ORG_GRADLE_PROJECT_testApp=true
+    tool/flutter build apk --debug --target="$test"
+    app=build/app/outputs/flutter-apk/app-debug.apk
+    "$adb" -s "$id" install -r -g "$app" >/dev/null
+    drive "$id" "$app"
+    ;;
+  *) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

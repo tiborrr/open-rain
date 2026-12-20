@@ -40,6 +40,12 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         multiDexEnabled = true
+
+        // ORG_GRADLE_PROJECT_testApp=true builds a separate "Open Rain Test" app,
+        // so a test build fits next to the Google Play version on a phone.
+        val testApp = findProperty("testApp") == "true"
+        if (testApp) applicationIdSuffix = ".test"
+        manifestPlaceholders["appLabel"] = if (testApp) "Open Rain Test" else "Open Rain"
     }
 
     signingConfigs {

@@ -41,6 +41,7 @@ No API keys are needed. The radar uses KNMI's anonymous access. If you hit its r
 | `tool/check.sh` | Gradle config, analyzer and all unit and widget tests |
 | `tool/smoke.sh ios` | Runs the real app on an iPhone simulator with live data, saves screenshots in `build/screenshots/` |
 | `tool/smoke.sh android` | The same on an Android emulator |
+| `tool/smoke.sh phone` | The same on an Android phone over USB or wireless adb, as a separate "Open Rain Test" app |
 
 ## Logo & icons
 

@@ -8,7 +8,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Runs the real app against the live services. Start it with `tool/smoke.sh`,
-/// which sets the device's location to Utrecht and allows location access.
+/// which picks the device and allows location access.
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -53,7 +53,7 @@ void main() {
 
     await waitFor(tester, find.byType(RadarMap));
     expect(
-      find.textContaining('Amsterdam'),
+      find.textContaining('(Default)'),
       findsNothing,
       reason: 'fell back to Amsterdam: the device location was not used',
     );

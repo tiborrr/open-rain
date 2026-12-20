@@ -9,6 +9,7 @@ Before marking any task complete or notifying the user:
 - Run `tool/setup.sh` first in a fresh checkout or worktree. It is safe to repeat.
 - Use `tool/flutter` instead of `flutter`. The project needs the Flutter version in `pubspec.yaml`; if the installed one is older, the wrapper downloads the right one to `~/.cache/open-rain`.
 - `tool/smoke.sh` runs `integration_test/app_test.dart`: the real app with live data on a simulator or emulator, with location set to Utrecht. It starts and picks the device itself.
+- `tool/smoke.sh phone` does the same on a real Android phone over wireless adb, with its real location. It installs a separate "Open Rain Test" app. Never uninstall `com.casteleijn.openrain` from a phone: that is the user's own Google Play version with their settings. Do not publish the screenshots: they show where the user is.
 - The first start of the app shows the system's notification prompt and waits for an answer. The smoke test skips it, so test that prompt by hand.
 - KNMI's anonymous server can be slow or return errors, and the app then stays on its loading screen for up to a minute. Check the KNMI errors in the log before you look for a bug.
 - `flutter test` does not draw the map. Only the smoke test shows whether the background map works.
