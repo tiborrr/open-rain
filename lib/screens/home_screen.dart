@@ -156,8 +156,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               padding: const EdgeInsets.symmetric(horizontal: 4.0),
               child: Row(
                 children: [
-                  Image.asset('assets/images/logo.png', height: 32),
-                  const SizedBox(width: 8),
+                  Image.asset('assets/images/logo.png', height: 40),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
