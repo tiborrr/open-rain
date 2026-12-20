@@ -63,6 +63,12 @@ python3 tool/generate_icons.py   # needs rsvg-convert and ImageMagick 7
 
 The source SVGs for reuse elsewhere are in `branding/`.
 
+## Releasing
+
+Merge a new `version:` in `pubspec.yaml` to `main`. `release.yml` then runs CI, publishes the signed bundle to Google Play (production plus the open and internal testing tracks), and creates the tag and GitHub release. The build number after `+` is ignored; CI assigns it.
+
+To rehearse, run the **Release** workflow by hand with the `internal` track. Google Play access is keyless (Workload Identity Federation), and the signing key lives in the `playstore-release` environment.
+
 ## Attribution
 
 This app uses data from the following providers, in compliance with their respective licences:
