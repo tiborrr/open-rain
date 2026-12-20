@@ -1,7 +1,8 @@
 name: Release
 
 # Every push to main whose pubspec.yaml version has no GitHub release yet is
-# released: CI → builds → Google Play (production) → tag + GitHub release.
+# released: CI → builds → Google Play (production, open and internal testing) →
+# tag + GitHub release.
 # To ship, merge a version bump. Nothing else is manual.
 #
 # Run it by hand to send the current main to Play's internal track (a rehearsal,
@@ -299,7 +300,9 @@ jobs:
           packageName: com.casteleijn.openrain
           releaseFiles: dist/open-rain-${{ needs.plan.outputs.version }}.aab
           releaseName: ${{ needs.plan.outputs.version }}
-          tracks: ${{ needs.plan.outputs.track }}
+          # A release also replaces what is on open testing (beta) and internal
+          # testing, so no track is left behind on old code or permissions.
+          tracks: ${{ needs.plan.outputs.track == 'production' && 'production,beta,internal' || 'internal' }}
           status: completed
 
   # ── GitHub Release ────────────────────────────────────────────────────────────
