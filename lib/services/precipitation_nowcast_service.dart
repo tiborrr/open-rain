@@ -33,10 +33,10 @@ class PrecipitationNowcastService {
       forceRefresh: forceRefresh,
     );
     return switch (result) {
-      Ok<List<RadarFrame>>(value: final frames) => frames,
-      Err<List<RadarFrame>>(error: final e) => () {
+      Ok(:final value) => value,
+      Err(:final error) => () {
         debugPrint(
-          'PrecipitationNowcastService: Failed to get radar frames: $e',
+          'PrecipitationNowcastService: Failed to get radar frames: $error',
         );
         return const <RadarFrame>[];
       }(),
@@ -227,24 +227,23 @@ class PrecipitationNowcastService {
       frames: frames,
     );
     return switch (result) {
-      Ok<MinutelyForecast?>(value: final forecast)
-          when _isUsableForecast(forecast) =>
-        forecast!,
-      Ok<MinutelyForecast?>(value: _) => fallback,
-      Err<MinutelyForecast?>(error: final e) => () {
+      Ok(:final value) when _isUsableForecast(value) => value!,
+      Ok() => fallback,
+      Err(:final error) => () {
         debugPrint(
-          'PrecipitationNowcastService: Failed to get center KNMI precipitation: $e',
+          'PrecipitationNowcastService: Failed to get center KNMI precipitation: $error',
         );
         return fallback;
       }(),
     };
   }
 
-  static bool _isUsableForecast(MinutelyForecast? forecast) {
-    if (forecast == null) return false;
-    if (forecast.times.isEmpty || forecast.precipitation.isEmpty) return false;
-    return forecast.times.length == forecast.precipitation.length;
-  }
+  static bool _isUsableForecast(MinutelyForecast? forecast) => switch (forecast) {
+        MinutelyForecast(:final times, :final precipitation)
+            when times.isNotEmpty && times.length == precipitation.length =>
+          true,
+        _ => false,
+      };
 
   static List<RadarFrame> _alignFramesToMinutely(
     List<RadarFrame> frames,

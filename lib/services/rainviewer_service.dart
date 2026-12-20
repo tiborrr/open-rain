@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -55,14 +56,31 @@ class RainViewerService implements RadarProvider {
     }
   }
 
+  /// Closes the underlying HTTP client.
+  void close() {
+    _http.close();
+  }
+
   Future<dynamic> _fetchFramesRaw({required bool forceRefresh}) {
     return _cache.getOrFetch(
       key: _framesCacheKey,
       forceRefresh: forceRefresh,
       expiresAt: CacheExpiration.alignedNext(10, 2),
       fetch: () async {
-        final response = await _http.get(Uri.parse(_indexUrl));
-        if (response.statusCode != 200) return null;
+        final response = await _http.get(
+          Uri.parse(_indexUrl),
+          headers: const {'Accept': 'application/json'},
+        ).timeout(
+          const Duration(seconds: 10),
+          onTimeout: () => throw TimeoutException(
+            'Failed to load RainViewer radar frames (timeout after 10s)',
+          ),
+        );
+        if (response.statusCode != 200) {
+          throw Exception(
+            'Failed to load RainViewer radar frames (HTTP ${response.statusCode})',
+          );
+        }
         final data = json.decode(response.body);
         final past = (data['radar']['past'] as List?) ?? const [];
         final nowcast = (data['radar']['nowcast'] as List?) ?? const [];

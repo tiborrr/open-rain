@@ -18,6 +18,13 @@ analyzer:
     avoid_relative_lib_imports: error
     unawaited_futures: error
     cancel_subscriptions: error
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - macos/**
+    - linux/**
 
 linter:
   rules:

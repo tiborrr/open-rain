@@ -114,10 +114,13 @@ class RadarController extends ChangeNotifier {
     if (_frames.isEmpty) return;
 
     final closestIndex = _findClosestFrameIndex(_frames, target);
-    if (_currentIndex != closestIndex || isPlaying) {
-      _currentIndex = closestIndex;
-      pause();
+    final wasPlaying = isPlaying;
+    _currentIndex = closestIndex;
+    if (wasPlaying) {
+      _timer?.cancel();
+      _timer = null;
     }
+    notifyListeners();
   }
 
   static int _findClosestFrameIndex(List<RadarFrame> frames, DateTime target) {

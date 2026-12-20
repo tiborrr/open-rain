@@ -8,33 +8,35 @@ class SevereAlertCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    IconData icon;
-    switch (alert.type) {
-      case 'danger':
-        icon = Icons.warning_amber_rounded;
-        break;
-      case 'warning':
-        icon = Icons.info_outline;
-        break;
-      default:
-        icon = Icons.notifications_none;
-    }
+    final (icon, containerColor, onContainerColor) = switch (alert.type) {
+      'danger' => (
+        Icons.warning_amber_rounded,
+        Theme.of(context).colorScheme.errorContainer,
+        Theme.of(context).colorScheme.onErrorContainer,
+      ),
+      'warning' => (
+        Icons.info_outline,
+        Theme.of(context).colorScheme.secondaryContainer,
+        Theme.of(context).colorScheme.onSecondaryContainer,
+      ),
+      _ => (
+        Icons.notifications_none,
+        Theme.of(context).colorScheme.secondaryContainer,
+        Theme.of(context).colorScheme.onSecondaryContainer,
+      ),
+    };
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: alert.type == 'danger' 
-            ? Theme.of(context).colorScheme.errorContainer
-            : Theme.of(context).colorScheme.secondaryContainer,
+        color: containerColor,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
           Icon(
             icon,
-            color: alert.type == 'danger'
-                ? Theme.of(context).colorScheme.onErrorContainer
-                : Theme.of(context).colorScheme.onSecondaryContainer,
+            color: onContainerColor,
             size: 32,
           ),
           const SizedBox(width: 16),
@@ -45,9 +47,7 @@ class SevereAlertCard extends StatelessWidget {
                 Text(
                   alert.title,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: alert.type == 'danger'
-                            ? Theme.of(context).colorScheme.onErrorContainer
-                            : Theme.of(context).colorScheme.onSecondaryContainer,
+                        color: onContainerColor,
                         fontWeight: FontWeight.bold,
                       ),
                 ),
@@ -55,9 +55,7 @@ class SevereAlertCard extends StatelessWidget {
                 Text(
                   alert.message,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: alert.type == 'danger'
-                            ? Theme.of(context).colorScheme.onErrorContainer
-                            : Theme.of(context).colorScheme.onSecondaryContainer,
+                        color: onContainerColor,
                       ),
                 ),
               ],

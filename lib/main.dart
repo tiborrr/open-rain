@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import 'data/repositories/settings_repository.dart';
 import 'providers/radar_provider.dart';
 import 'providers/weather_provider.dart';
 import 'screens/home_screen.dart';
@@ -80,17 +81,22 @@ class MyApp extends StatelessWidget {
     );
     final locationService = LocationService();
 
+    final settingsRepository = SharedPreferencesSettingsRepository();
+
     return MultiProvider(
       providers: [
         Provider<WeatherProvider>.value(value: weatherProvider),
         Provider<RadarProvider>.value(value: radarProvider),
         Provider<PrecipitationNowcastService>.value(value: nowcastService),
         Provider<LocationProvider>.value(value: locationService),
+        Provider<SettingsRepository>.value(value: settingsRepository),
         Provider<RainNotificationService>.value(value: rainNotifications),
         ChangeNotifierProvider<HomeViewModel>(
           create: (_) => HomeViewModel(
             nowcastService: nowcastService,
             locationProvider: locationService,
+            settingsRepository: settingsRepository,
+            radarProvider: radarProvider,
             onLocationResolved: (lat, lon) => rainNotifications.reportLocation(
               lat: lat,
               lon: lon,

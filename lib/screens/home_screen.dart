@@ -7,8 +7,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../constants/knmi_radar_constants.dart';
 import '../controllers/radar_controller.dart';
 import '../providers/radar_provider.dart';
-import '../services/knmi_service.dart';
-import '../utils/knmi_api_key_store.dart';
 import '../view_models/home_view_model.dart';
 import '../widgets/air_quality_card.dart';
 import '../widgets/attribution_footer.dart';
@@ -291,11 +289,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _showKnmiSettingsDialog() async {
-    final radarProvider = context.read<RadarProvider>();
+    final vm = context.read<HomeViewModel>();
     final scaffoldMessenger = ScaffoldMessenger.of(context);
-    final currentKey = radarProvider is KNMIService
-        ? (radarProvider.wmsApiKey ?? '')
-        : '';
+    final currentKey = vm.knmiApiKey ?? '';
     final controller = TextEditingController(text: currentKey);
     var saveError = '';
     const requestKeyUrl = 'https://developer.dataplatform.knmi.nl/apis/';
@@ -360,18 +356,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 FilledButton(
                   onPressed: () async {
                     final key = controller.text.trim();
-                    try {
-                      await KnmiApiKeyStore.save(key.isEmpty ? null : key);
-                      if (radarProvider is KNMIService) {
-                        radarProvider.setWmsApiKey(
-                          key.isEmpty ? null : key,
-                        );
-                      }
-                      if (!mounted) return;
+                    await vm.updateKnmiApiKey.execute(
+                      key.isEmpty ? null : key,
+                    );
+                    if (!mounted) return;
+                    if (vm.updateKnmiApiKey.completed) {
                       if (dialogContext.mounted) {
                         Navigator.of(dialogContext).pop();
                       }
-                      _refreshFromUser();
                       scaffoldMessenger.showSnackBar(
                         SnackBar(
                           content: Text(
@@ -381,9 +373,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ),
                         ),
                       );
-                    } catch (e) {
+                    } else if (vm.updateKnmiApiKey.error) {
                       setState(() {
-                        saveError = 'Could not save key: $e';
+                        saveError =
+                            'Could not save key: ${vm.updateKnmiApiKey.errorObject}';
                       });
                     }
                   },

@@ -30,6 +30,9 @@ class HourlyForecastList extends StatelessWidget {
     final remainingItems = forecast.times.length - actualStartIndex;
     final length = remainingItems > 24 ? 24 : remainingItems;
 
+    final textScaler = MediaQuery.textScalerOf(context);
+    final cardHeight = textScaler.scale(120.0).clamp(120.0, 160.0);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -39,7 +42,7 @@ class HourlyForecastList extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         SizedBox(
-          height: 120,
+          height: cardHeight,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: length,
@@ -100,9 +103,11 @@ class _DailyForecastListState extends State<DailyForecastList> {
         .difference(DateTime(localNow.year, localNow.month, localNow.day))
         .inDays;
 
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Tomorrow';
-    return DateFormat('EEE d').format(date);
+    return switch (diff) {
+      0 => 'Today',
+      1 => 'Tomorrow',
+      _ => DateFormat('EEE d').format(date),
+    };
   }
 
   @override
@@ -147,12 +152,16 @@ class _DailyForecastListState extends State<DailyForecastList> {
               return Row(
                 children: [
                   SizedBox(
-                    width: 90,
-                    child: Text(
-                      dateStr, 
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.onSurface,
+                    width: 75,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        dateStr,
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
                       ),
                     ),
                   ),
@@ -160,22 +169,33 @@ class _DailyForecastListState extends State<DailyForecastList> {
                   Icon(
                     WeatherUtils.getWeatherIcon(widget.forecast.weatherCodes[index]),
                     color: WeatherUtils.getWeatherColor(widget.forecast.weatherCodes[index]),
-                    size: 28,
+                    size: 24,
                   ),
                   const Spacer(),
-                  Text(
-                    '${widget.forecast.maxTemps[index].toStringAsFixed(0)}°',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    '${widget.forecast.minTemps[index].toStringAsFixed(0)}°',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                      fontWeight: FontWeight.w500,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${widget.forecast.maxTemps[index].toStringAsFixed(0)}°',
+                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(context).colorScheme.onSurface,
+                                ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            '${widget.forecast.minTemps[index].toStringAsFixed(0)}°',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

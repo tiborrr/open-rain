@@ -137,12 +137,15 @@ Future<void> _showRainNotification(
   );
 }
 
-String _titleFor(int untilMin) =>
-    untilMin <= 1 ? 'Rain now' : 'Rain in $untilMin min';
+String _titleFor(int untilMin) => switch (untilMin) {
+      <= 1 => 'Rain now',
+      _ => 'Rain in $untilMin min',
+    };
 
-String _bodyFor(int untilMin, int durMin) => untilMin <= 1
-    ? 'Rain is starting. Expected to last about $durMin min.'
-    : 'Rain starts in $untilMin min. Expected to last about $durMin min.';
+String _bodyFor(int untilMin, int durMin) => switch (untilMin) {
+      <= 1 => 'Rain is starting. Expected to last about $durMin min.',
+      _ => 'Rain starts in $untilMin min. Expected to last about $durMin min.',
+    };
 
 // -----------------------------------------------------------------------------
 // Identifiers. `_periodicUniqueName` MUST match the BGTaskScheduler identifier

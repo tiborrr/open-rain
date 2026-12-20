@@ -2,6 +2,7 @@
 
 ## Verification & Pre-Flight Gate
 Before marking any task complete or notifying the user:
+- Run `./android/gradlew -p android help` (must exit with code 0).
 - Run `flutter analyze --fatal-infos` (must report `No issues found!`).
 - Run `flutter test` (all test suites must pass).
 

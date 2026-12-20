@@ -64,6 +64,11 @@ class KNMIService implements RadarProvider {
     KnmiTileProvider.bumpImageCacheGeneration();
   }
 
+  /// Closes the underlying HTTP client.
+  void close() {
+    _client.close();
+  }
+
   static String? _sanitizeKey(String? key) {
     final trimmed = key?.trim();
     if (trimmed == null || trimmed.isEmpty) {
@@ -153,9 +158,9 @@ class KNMIService implements RadarProvider {
         );
         final response = await _client.get(uri, headers: _authHeaders);
         return switch (response) {
-          final KnmiSuccess s => [
+          KnmiSuccess(:final response) => [
               for (final t in KnmiCapabilities.computeFrameTimes(
-                s.response.body,
+                response.body,
                 nowUtc: DateTime.now().toUtc(),
               ))
                 t.toIso8601String(),
@@ -225,17 +230,16 @@ class KNMIService implements RadarProvider {
 
       final result = await _client.get(uri, headers: headers);
       switch (result) {
-        case final KnmiSuccess s:
-          final decoded = KnmiGfi.decodeBody(s.response);
-          if (decoded is List && decoded.isNotEmpty) {
-            mergedData.addAll(decoded[0]['data'] as Map<String, dynamic>);
+        case KnmiSuccess(:final response):
+          if (KnmiGfi.decodeBody(response) case [{'data': final Map<dynamic, dynamic> data}, ...]) {
+            mergedData.addAll(Map<String, dynamic>.from(data));
           }
-        case KnmiQuotaExceeded _:
+        case KnmiQuotaExceeded():
           // Circuit breaker open — surface a partial-or-null payload rather
           // than letting an exception take down the dashboard.
           return null;
-        case final KnmiError e:
-          debugPrint('KNMI WMS GFI Error: ${e.statusCode} ${e.body}');
+        case KnmiError(:final statusCode, :final body):
+          debugPrint('KNMI WMS GFI Error: $statusCode $body');
           return null;
       }
     }

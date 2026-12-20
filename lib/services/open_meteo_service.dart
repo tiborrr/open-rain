@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../data/services/open_meteo_api_client.dart';
 import '../models/weather_models.dart';
 import '../providers/weather_provider.dart';
 import '../utils/cache_store.dart';
@@ -19,11 +19,9 @@ class OpenMeteoService implements WeatherProvider {
   OpenMeteoService({
     CacheStore? cacheStore,
     http.Client? httpClient,
+    OpenMeteoApiClient? apiClient,
   })  : _cache = cacheStore ?? CacheStore(),
-        _http = httpClient ?? http.Client();
-
-  static const String _host = 'api.open-meteo.com';
-  static const String _airQualityHost = 'air-quality-api.open-meteo.com';
+        _client = apiClient ?? OpenMeteoApiClient(httpClient: httpClient);
 
   /// Cap for how many 15-min steps we ever request from Open-Meteo. Open-Meteo
   /// publishes minutely_15 up to ~16 days; we never need more than the radar
@@ -32,7 +30,12 @@ class OpenMeteoService implements WeatherProvider {
   static const int _maxMinutelyForecastSteps = 192;
 
   final CacheStore _cache;
-  final http.Client _http;
+  final OpenMeteoApiClient _client;
+
+  /// Closes underlying network client.
+  void close() {
+    _client.close();
+  }
 
   @override
   Stream<Result<WeatherData>> fetchWeather({
@@ -55,15 +58,20 @@ class OpenMeteoService implements WeatherProvider {
     final cachedAirQuality = await _cache.readStale(airQualityKey);
 
     var emittedCached = false;
-    if (cachedMinutely is Map && cachedHourly is Map && cachedDaily is Map) {
+    if ((cachedMinutely, cachedHourly, cachedDaily) case (
+      final Map<dynamic, dynamic> minutely,
+      final Map<dynamic, dynamic> hourly,
+      final Map<dynamic, dynamic> daily,
+    )) {
       try {
         final weather = _parseWeatherData(
-          minutelyJson: Map<String, dynamic>.from(cachedMinutely),
-          hourlyJson: Map<String, dynamic>.from(cachedHourly),
-          dailyJson: Map<String, dynamic>.from(cachedDaily),
-          airQualityJson: cachedAirQuality is Map
-              ? Map<String, dynamic>.from(cachedAirQuality)
-              : const <String, dynamic>{},
+          minutelyJson: Map<String, dynamic>.from(minutely),
+          hourlyJson: Map<String, dynamic>.from(hourly),
+          dailyJson: Map<String, dynamic>.from(daily),
+          airQualityJson: switch (cachedAirQuality) {
+            final Map<dynamic, dynamic> aq => Map<String, dynamic>.from(aq),
+            _ => const <String, dynamic>{},
+          },
         );
         yield Result.ok(weather);
         emittedCached = true;
@@ -220,26 +228,14 @@ class OpenMeteoService implements WeatherProvider {
     // window by the location's UTC offset (e.g. 2h of "past" data instead of
     // the requested future window for Europe in DST).
     //
-    // Counts are timezone-agnostic and always anchored at "now".
-    final params = <String, String>{
-      'latitude': lat.toString(),
-      'longitude': lon.toString(),
-      'current':
-          'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_gusts_10m',
-      'minutely_15': 'precipitation',
-      'timezone': 'auto',
-      'past_minutely_15': '0',
-      'forecast_minutely_15': forecastSteps.toString(),
-    };
-
-    Future<dynamic> doFetch() => _getJson(
-          Uri.https(_host, '/v1/forecast', params),
-          failure: 'Failed to load minutely weather data',
+    Future<Map<String, dynamic>> doFetch() => _client.fetchMinutely(
+          lat: lat,
+          lon: lon,
+          forecastSteps: forecastSteps,
         );
 
     if (!useCache) {
-      final raw = await doFetch();
-      return Map<String, dynamic>.from(raw as Map<dynamic, dynamic>);
+      return await doFetch();
     }
 
     final key = 'weather_minutely_${lat}_${lon}_$forecastSteps';
@@ -281,17 +277,7 @@ class OpenMeteoService implements WeatherProvider {
       key: key,
       expiresAt: CacheExpiration.alignedNext(60, 2),
       forceRefresh: forceRefresh,
-      fetch: () => _getJson(
-        Uri.https(_host, '/v1/forecast', {
-          'latitude': lat.toString(),
-          'longitude': lon.toString(),
-          'hourly':
-              'temperature_2m,precipitation_probability,weather_code,wind_gusts_10m',
-          'timezone': 'auto',
-          'forecast_days': '14',
-        }),
-        failure: 'Failed to load hourly weather data',
-      ),
+      fetch: () => _client.fetchHourly(lat: lat, lon: lon),
     );
     return Map<String, dynamic>.from(raw as Map<dynamic, dynamic>);
   }
@@ -306,17 +292,7 @@ class OpenMeteoService implements WeatherProvider {
       key: key,
       expiresAt: CacheExpiration.alignedNext(360, 5),
       forceRefresh: forceRefresh,
-      fetch: () => _getJson(
-        Uri.https(_host, '/v1/forecast', {
-          'latitude': lat.toString(),
-          'longitude': lon.toString(),
-          'daily':
-              'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum',
-          'timezone': 'auto',
-          'forecast_days': '14',
-        }),
-        failure: 'Failed to load daily weather data',
-      ),
+      fetch: () => _client.fetchDaily(lat: lat, lon: lon),
     );
     return Map<String, dynamic>.from(raw as Map<dynamic, dynamic>);
   }
@@ -335,15 +311,7 @@ class OpenMeteoService implements WeatherProvider {
       // rest of the dashboard still loads.
       fetch: () async {
         try {
-          return await _getJson(
-            Uri.https(_airQualityHost, '/v1/air-quality', {
-              'latitude': lat.toString(),
-              'longitude': lon.toString(),
-              'current': 'european_aqi,pm2_5,ozone',
-              'timezone': 'auto',
-            }),
-            failure: 'air quality unavailable',
-          );
+          return await _client.fetchAirQuality(lat: lat, lon: lon);
         } catch (_) {
           return <String, dynamic>{};
         }
@@ -352,16 +320,5 @@ class OpenMeteoService implements WeatherProvider {
     return raw == null
         ? <String, dynamic>{}
         : Map<String, dynamic>.from(raw as Map<dynamic, dynamic>);
-  }
-
-  Future<dynamic> _getJson(Uri uri, {required String failure}) async {
-    final response = await _http.get(uri).timeout(
-          const Duration(seconds: 10),
-          onTimeout: () => throw TimeoutException('$failure (timeout after 10s)'),
-        );
-    if (response.statusCode != 200) {
-      throw Exception('$failure (${response.statusCode})');
-    }
-    return json.decode(response.body);
   }
 }

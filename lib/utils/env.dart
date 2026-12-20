@@ -11,4 +11,7 @@ abstract final class Env {
 
   /// The KNMI WMS API key configured at build/run time.
   static String? get knmiWmsApiKey => getOptional('KNMI_WMS_API_KEY');
+
+  /// The CARTO basemap API key configured at build/run time to remove the watermark.
+  static String? get cartoApiKey => getOptional('CARTO_API_KEY');
 }

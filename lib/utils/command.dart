@@ -39,13 +39,13 @@ abstract class Command<T> extends ChangeNotifier {
 
   /// The successful value of the most recent run, or `null` otherwise.
   T? get value => switch (_result) {
-        Ok<T>(value: final v) => v,
+        Ok<T>(:final value) => value,
         _ => null,
       };
 
   /// The exception of the most recent failure, or `null` otherwise.
   Exception? get errorObject => switch (_result) {
-        Err<T>(error: final e) => e,
+        Err<T>(:final error) => error,
         _ => null,
       };
 

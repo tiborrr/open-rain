@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../data/repositories/settings_repository.dart';
 import '../models/precipitation_nowcast.dart';
 import '../models/radar_frame.dart';
 import '../models/weather_models.dart';
 import '../providers/location_provider.dart';
+import '../providers/radar_provider.dart';
+import '../services/knmi_service.dart';
 import '../services/precipitation_nowcast_service.dart';
 import '../utils/command.dart';
 import '../utils/result.dart';
@@ -39,17 +42,26 @@ class HomeViewModel extends ChangeNotifier {
   HomeViewModel({
     required PrecipitationNowcastService nowcastService,
     required LocationProvider locationProvider,
+    SettingsRepository? settingsRepository,
+    RadarProvider? radarProvider,
     Future<void> Function(double lat, double lon)? onLocationResolved,
   })  : _nowcastService = nowcastService,
         _locationProvider = locationProvider,
+        _settingsRepository = settingsRepository ?? SharedPreferencesSettingsRepository(),
+        _radarProvider = radarProvider,
         _onLocationResolved = onLocationResolved {
     loadDashboard = Command1<void, LocationSelection?>(_loadDashboard);
     searchCities = Command1<List<LocationResult>, String>(_searchCities);
+    updateKnmiApiKey = Command1<void, String?>(_updateKnmiApiKey);
     _initLocationListener();
+    _loadInitialSettings();
   }
 
   final PrecipitationNowcastService _nowcastService;
   final LocationProvider _locationProvider;
+  final SettingsRepository _settingsRepository;
+  final RadarProvider? _radarProvider;
+  String? _knmiApiKey;
 
   /// Optional callback fired whenever the dashboard has resolved a
   /// concrete (lat, lon). The rain notification service subscribes to this
@@ -77,6 +89,9 @@ class HomeViewModel extends ChangeNotifier {
   /// City search. Argument is the user's query string.
   late final Command1<List<LocationResult>, String> searchCities;
 
+  /// Update KNMI API key in settings and sync with radar provider.
+  late final Command1<void, String?> updateKnmiApiKey;
+
   // ---------------------------------------------------------------------------
   // View-model state (read by the UI)
   // ---------------------------------------------------------------------------
@@ -85,6 +100,7 @@ class HomeViewModel extends ChangeNotifier {
   WeatherData? get weatherData => _weatherData;
   List<RadarFrame> get radarFrames => _radarFrames;
   String get currentLocationName => _currentLocationName;
+  String? get knmiApiKey => _knmiApiKey;
 
   /// Soft warning shown when GPS fell back to Amsterdam (the load itself
   /// still succeeded, so this is *not* the command error).
@@ -163,7 +179,29 @@ class HomeViewModel extends ChangeNotifier {
     _nowcastSubscription?.cancel();
     loadDashboard.dispose();
     searchCities.dispose();
+    updateKnmiApiKey.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadInitialSettings() async {
+    _knmiApiKey = await _settingsRepository.getKnmiApiKey();
+    notifyListeners();
+  }
+
+  Future<Result<void>> _updateKnmiApiKey(String? key) async {
+    try {
+      await _settingsRepository.saveKnmiApiKey(key);
+      _knmiApiKey = (key == null || key.trim().isEmpty) ? null : key.trim();
+      final radar = _radarProvider;
+      if (radar is KNMIService) {
+        radar.setWmsApiKey(_knmiApiKey);
+      }
+      notifyListeners();
+      await refresh();
+      return const Result.ok(null);
+    } catch (e) {
+      return Result.err(e is Exception ? e : Exception(e.toString()));
+    }
   }
 
   // ---------------------------------------------------------------------------

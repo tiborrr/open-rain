@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import '../constants/knmi_radar_constants.dart';
 
 /// Sealed result type for KNMI API responses.
 /// Callers never need to inspect status codes or catch exceptions.
@@ -33,6 +34,11 @@ class KnmiError extends KnmiResult {
 /// Callers call [get] and switch on [KnmiResult]. No status codes, no
 /// exception handling, no [block] calls required.
 class KnmiApiClient {
+  KnmiApiClient({http.Client? httpClient})
+      : _client = httpClient ?? http.Client();
+
+  final http.Client _client;
+
   // --- Rate limit: ~6 req/s to prevent 429 Too Many Requests (KNMI limits strictly) ---
   static const Duration _minInterval = Duration(milliseconds: 150);
 
@@ -76,6 +82,12 @@ class KnmiApiClient {
     return headers;
   }
 
+  /// Closes the underlying HTTP client and releases resources.
+  void close() {
+    _throttleTimer?.cancel();
+    _client.close();
+  }
+
   /// Makes a GET request to [uri], fully respecting the rate limit, quota,
   /// and any active circuit breaker.
   Future<KnmiResult> get(Uri uri, {Map<String, String>? headers}) async {
@@ -94,7 +106,7 @@ class KnmiApiClient {
     // Check quota before dispatching
     _refreshQuotaWindow();
     if (_requestsInWindow >= _quotaMax) {
-      _triggerCircuitBreaker(reason: 'local quota counter reached');
+      _triggerCircuitBreaker(reason: 'local quota counter reached', uri: uri);
       if (isBlocked) return KnmiQuotaExceeded(_blockedUntil!);
     }
 
@@ -105,9 +117,9 @@ class KnmiApiClient {
 
     final http.Response response;
     try {
-      response = await http
+      response = await _client
           .get(targetUri, headers: targetHeaders)
-          .timeout(const Duration(seconds: 8));
+          .timeout(KnmiRadarConstants.requestTimeout);
     } on TimeoutException {
       return KnmiError(408, 'Request timed out');
     } catch (e) {
@@ -116,7 +128,11 @@ class KnmiApiClient {
 
     // Detect quota exhaustion from the server
     if (_isQuotaExceededResponse(response)) {
-      _triggerCircuitBreaker(reason: 'server quota/rate exceeded response');
+      debugPrint('KNMI QuotaExceeded response: ${response.statusCode} - ${response.body} for $targetUri');
+      _triggerCircuitBreaker(
+        reason: 'server quota/rate exceeded response (${response.statusCode})',
+        uri: targetUri,
+      );
       if (isBlocked) return KnmiQuotaExceeded(_blockedUntil!);
       
       // If we just switched to fallback, retry the request once on the anonymous endpoint
@@ -124,9 +140,9 @@ class KnmiApiClient {
       final retryHeaders = _applyFallbackHeaders(headers);
       final http.Response retryResponse;
       try {
-        retryResponse = await http
+        retryResponse = await _client
             .get(retryUri, headers: retryHeaders)
-            .timeout(const Duration(seconds: 8));
+            .timeout(KnmiRadarConstants.requestTimeout);
       } on TimeoutException {
         return KnmiError(408, 'Retry request timed out');
       } catch (e) {
@@ -134,12 +150,14 @@ class KnmiApiClient {
       }
       
       if (retryResponse.statusCode != 200) {
+        debugPrint('KNMI Retry non-200 response: ${retryResponse.statusCode} - ${retryResponse.body} for $retryUri');
         return KnmiError(retryResponse.statusCode, retryResponse.body);
       }
       return KnmiSuccess(retryResponse);
     }
 
     if (response.statusCode != 200) {
+      debugPrint('KNMI Non-200 response: ${response.statusCode} - ${response.body} for $targetUri');
       return KnmiError(response.statusCode, response.body);
     }
 
@@ -151,9 +169,11 @@ class KnmiApiClient {
   Future<Uint8List?> getBytes(Uri uri, {Map<String, String>? headers}) async {
     final result = await get(uri, headers: headers);
     return switch (result) {
-      final KnmiSuccess s => s.response.bodyBytes.isNotEmpty ? s.response.bodyBytes : null,
-      KnmiQuotaExceeded _ => null,
-      final KnmiError e => throw Exception('KNMI tile error ${e.statusCode}'),
+      KnmiSuccess(:final response) =>
+        response.bodyBytes.isNotEmpty ? response.bodyBytes : null,
+      KnmiQuotaExceeded() => null,
+      KnmiError(:final statusCode) =>
+        throw Exception('KNMI tile error $statusCode'),
     };
   }
 
@@ -201,30 +221,36 @@ class KnmiApiClient {
     }
   }
 
-  bool _isQuotaExceededResponse(http.Response response) {
-    if (response.statusCode == 403) return true;
-    if (response.statusCode == 429) return true; // Too many requests
-    if (response.body.contains('"Quota exceeded"')) return true;
-    return false;
-  }
+  bool _isQuotaExceededResponse(http.Response response) => switch (response) {
+        http.Response(statusCode: 429) => true,
+        http.Response(statusCode: 403, :final body)
+            when body.toLowerCase().contains('quota') ||
+                body.toLowerCase().contains('rate limit') ||
+                body.toLowerCase().contains('exceeded') =>
+          true,
+        _ => false,
+      };
 
-  void _triggerCircuitBreaker({required String reason}) {
-    if (_useAnonymousFallback) {
+  void _triggerCircuitBreaker({required String reason, Uri? uri}) {
+    final isAlreadyAnonymous = _useAnonymousFallback ||
+        (uri != null && uri.host.startsWith('anonymous.'));
+
+    if (isAlreadyAnonymous) {
       if (isBlocked) return; // Already open — stay silent
 
-      // Block until the next hour boundary to align with KNMI's renewal
-      final now = DateTime.now();
-      final nextHour = DateTime(now.year, now.month, now.day, now.hour + 1);
-      _blockedUntil = nextHour;
+      // Rate-limited or throttled on anonymous endpoint: back off briefly (20 seconds).
+      // Never block until the next hour, which would lock the user out for up to 60 minutes.
+      final resumeTime = DateTime.now().add(const Duration(seconds: 20));
+      _blockedUntil = resumeTime;
 
       debugPrint(
-        'KnmiApiClient: Circuit breaker opened in anonymous fallback ($reason). '
-        'Requests blocked until $nextHour.',
+        'KnmiApiClient: Temporary rate limit backoff in anonymous mode ($reason). '
+        'Requests paused until $resumeTime.',
       );
     } else {
       _useAnonymousFallback = true;
       _requestsInWindow = 0; // Reset local quota tracking for fallback
-      
+
       debugPrint(
         'KnmiApiClient: Primary API limits exceeded ($reason). '
         'Switching to anonymous API fallback.',
