@@ -42,7 +42,7 @@
   "showRemainingDays": "{count, plural, =1{Restlichen Tag anzeigen} other{Restliche {count} Tage anzeigen}}",
   "airQualityHeading": "LUFTQUALITÄT & GESUNDHEIT",
   "airQualityLevelGood": "Gut",
-  "airQualityLevelFair": "Mittelmäßig",
+  "airQualityLevelFair": "Befriedigend",
   "airQualityLevelModerate": "Mäßig",
   "airQualityLevelPoor": "Schlecht",
   "airQualityLevelVeryPoor": "Sehr schlecht",
