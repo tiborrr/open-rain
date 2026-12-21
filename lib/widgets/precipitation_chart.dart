@@ -258,9 +258,10 @@ class PrecipitationChart extends StatelessWidget {
                         for (final level in RainIntensity.values)
                           HorizontalLine(
                             y: RainIntensityScale.toChartY(level.minMmPerHour),
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.outlineVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant
+                                .withValues(alpha: 0.25),
                             strokeWidth: 1,
                             label: HorizontalLineLabel(
                               show: true,

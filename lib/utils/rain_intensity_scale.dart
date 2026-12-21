@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
-/// How hard it rains, by intensity in mm/h.
+/// How hard it rains, by intensity in mm/h (Met Office / WMO style bands).
 enum RainIntensity {
-  light('Light', RainIntensityScale.lightMmPerHour),
-  moderate('Moderate', RainIntensityScale.moderateMmPerHour),
-  heavy('Heavy', RainIntensityScale.heavyMmPerHour);
+  light('Light', 0.1),
+  moderate('Moderate', 2.5),
+  heavy('Heavy', 10.0);
 
   const RainIntensity(this.label, this.minMmPerHour);
 
@@ -22,11 +22,6 @@ enum RainIntensity {
 /// at the same height, and the curve shows at a glance how heavy the rain is.
 abstract final class RainIntensityScale {
   RainIntensityScale._();
-
-  /// Lower bounds of the levels, in mm/h (Met Office / WMO style bands).
-  static const double lightMmPerHour = 0.1;
-  static const double moderateMmPerHour = 2.5;
-  static const double heavyMmPerHour = 10.0;
 
   /// The top of the chart when the forecast stays below it, so the Heavy line
   /// is always on screen.
