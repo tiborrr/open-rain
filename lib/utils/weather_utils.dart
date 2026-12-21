@@ -1,5 +1,8 @@
+import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../l10n/l10n.dart';
 
 /// Open-Meteo uses [WMO weather interpretation codes](https://open-meteo.com/en/docs).
 /// Icons are drawn from the Material Symbols font (rounded variant) to get
@@ -53,42 +56,55 @@ class WeatherUtils {
     };
   }
 
-  static String getWeatherDescription(int code) {
+  static String getWeatherDescription(AppLocalizations l10n, int code) {
     return switch (code) {
-      0 => 'Clear sky',
-      1 => 'Mainly clear',
-      2 => 'Partly cloudy',
-      3 => 'Overcast',
-      45 => 'Fog',
-      48 => 'Rime fog',
-      51 => 'Light drizzle',
-      53 => 'Moderate drizzle',
-      55 => 'Heavy drizzle',
-      56 => 'Light freezing drizzle',
-      57 => 'Dense freezing drizzle',
-      61 => 'Light rain',
-      63 => 'Moderate rain',
-      65 => 'Heavy rain',
-      66 => 'Light freezing rain',
-      67 => 'Heavy freezing rain',
-      71 => 'Light snow',
-      73 => 'Moderate snow',
-      75 => 'Heavy snow',
-      77 => 'Snow grains',
-      80 => 'Light rain showers',
-      81 => 'Moderate rain showers',
-      82 => 'Violent rain showers',
-      85 => 'Light snow showers',
-      86 => 'Heavy snow showers',
-      95 => 'Thunderstorm',
-      96 => 'Thunderstorm & hail',
-      99 => 'Severe thunderstorm & hail',
-      _ => 'Cloudy',
+      0 => l10n.weatherClearSky,
+      1 => l10n.weatherMainlyClear,
+      2 => l10n.weatherPartlyCloudy,
+      3 => l10n.weatherOvercast,
+      45 => l10n.weatherFog,
+      48 => l10n.weatherRimeFog,
+      51 => l10n.weatherLightDrizzle,
+      53 => l10n.weatherModerateDrizzle,
+      55 => l10n.weatherHeavyDrizzle,
+      56 => l10n.weatherLightFreezingDrizzle,
+      57 => l10n.weatherDenseFreezingDrizzle,
+      61 => l10n.weatherLightRain,
+      63 => l10n.weatherModerateRain,
+      65 => l10n.weatherHeavyRain,
+      66 => l10n.weatherLightFreezingRain,
+      67 => l10n.weatherHeavyFreezingRain,
+      71 => l10n.weatherLightSnow,
+      73 => l10n.weatherModerateSnow,
+      75 => l10n.weatherHeavySnow,
+      77 => l10n.weatherSnowGrains,
+      80 => l10n.weatherLightRainShowers,
+      81 => l10n.weatherModerateRainShowers,
+      82 => l10n.weatherViolentRainShowers,
+      85 => l10n.weatherLightSnowShowers,
+      86 => l10n.weatherHeavySnowShowers,
+      95 => l10n.weatherThunderstorm,
+      96 => l10n.weatherThunderstormAndHail,
+      99 => l10n.weatherSevereThunderstormAndHail,
+      _ => l10n.weatherCloudy,
     };
   }
 
+  /// A number with [digits] decimals in the language's notation (`1.2`,
+  /// `1,2`).
+  static String formatDecimal(AppLocalizations l10n, double value, int digits) =>
+      NumberFormat.decimalPatternDigits(
+        locale: l10n.localeName,
+        decimalDigits: digits,
+      ).format(value);
+
   /// Precipitation chip line, e.g. `1.2 mm · Light rain` for WMO code 61.
-  static String getPrecipitationChipLabel(double mm, int code) {
-    return '${mm.toStringAsFixed(1)} mm · ${getWeatherDescription(code)}';
+  static String getPrecipitationChipLabel(
+    AppLocalizations l10n,
+    double mm,
+    int code,
+  ) {
+    return '${formatDecimal(l10n, mm, 1)} mm · '
+        '${getWeatherDescription(l10n, code)}';
   }
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/l10n.dart';
 import '../models/weather_models.dart';
 import '../theme.dart';
 import '../utils/weather_utils.dart';
@@ -14,6 +15,7 @@ class CurrentConditionsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final conditionColor = WeatherUtils.getWeatherColor(current.weatherCode);
 
     return Container(
@@ -33,7 +35,7 @@ class CurrentConditionsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'CURRENTLY',
+            l10n.currentlyHeading,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
               fontWeight: FontWeight.bold,
               letterSpacing: 0.5,
@@ -52,7 +54,7 @@ class CurrentConditionsCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${current.temperature.toStringAsFixed(1)}°',
+                        '${WeatherUtils.formatDecimal(l10n, current.temperature, 1)}°',
                         style: Theme.of(context).textTheme.displayLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                           height: 1.0,
@@ -87,7 +89,7 @@ class CurrentConditionsCard extends StatelessWidget {
               Expanded(
                 child: _ConditionChip(
                   icon: Icons.water_drop_rounded,
-                  label: '${current.humidity}% Humidity',
+                  label: l10n.humidity(current.humidity),
                   color: const Color(0xFF007AFF),
                 ),
               ),
@@ -96,6 +98,7 @@ class CurrentConditionsCard extends StatelessWidget {
                 child: _ConditionChip(
                   icon: WeatherUtils.getWeatherIcon(current.weatherCode),
                   label: WeatherUtils.getPrecipitationChipLabel(
+                    l10n,
                     current.precipitation,
                     current.weatherCode,
                   ),

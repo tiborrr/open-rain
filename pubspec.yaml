@@ -13,6 +13,8 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_local_notifications: ^23.0.4
+  flutter_localizations:
+    sdk: flutter
   flutter_map: ^8.3.0
   flutter_map_maplibre: ^0.1.0
   geocoding: ^5.1.0
@@ -41,5 +43,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Builds lib/l10n/app_localizations*.dart from the ARB files (see l10n.yaml).
+  generate: true
   assets:
     - assets/images/

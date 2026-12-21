@@ -8,14 +8,18 @@ class ResolvedLocation {
     required this.lon,
     required this.name,
     this.isFallback = false,
-    this.fallbackMessage,
   });
 
   final double lat;
   final double lon;
-  final String name;
+
+  /// The place name, or `null` when the coordinates have none. The UI shows
+  /// a translated "Current Location" then.
+  final String? name;
+
+  /// True when the device location was unavailable and this is the default
+  /// city. The UI marks the name as a default.
   final bool isFallback;
-  final String? fallbackMessage;
 
   @override
   bool operator ==(Object other) =>
@@ -25,11 +29,10 @@ class ResolvedLocation {
           lat == other.lat &&
           lon == other.lon &&
           name == other.name &&
-          isFallback == other.isFallback &&
-          fallbackMessage == other.fallbackMessage;
+          isFallback == other.isFallback;
 
   @override
-  int get hashCode => Object.hash(lat, lon, name, isFallback, fallbackMessage);
+  int get hashCode => Object.hash(lat, lon, name, isFallback);
 
   @override
   String toString() =>

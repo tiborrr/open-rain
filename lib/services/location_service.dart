@@ -42,10 +42,7 @@ class LocationService implements LocationProvider {
 
   static const double defaultFallbackLat = 52.3676;
   static const double defaultFallbackLon = 4.9041;
-  static const String defaultFallbackName = 'Amsterdam (Default)';
-  static const String defaultFallbackWarning =
-      'Location disabled. Using Amsterdam as default. '
-      'Enable location in System Settings for your local weather.';
+  static const String defaultFallbackName = 'Amsterdam';
 
   Position? _lastStreamPosition;
 
@@ -63,7 +60,6 @@ class LocationService implements LocationProvider {
         lon: defaultFallbackLon,
         name: defaultFallbackName,
         isFallback: true,
-        fallbackMessage: defaultFallbackWarning,
       );
     }
   }
@@ -126,7 +122,7 @@ class LocationService implements LocationProvider {
     }
     final city = await getCityFromCoordinates(lat, lon);
     if (city == null) {
-      return ResolvedLocation(lat: lat, lon: lon, name: 'Current Location');
+      return ResolvedLocation(lat: lat, lon: lon, name: null);
     }
     final place = ResolvedLocation(lat: lat, lon: lon, name: city);
     _lastPlace = place;

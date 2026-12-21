@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import '../models/weather_models.dart';
 
 /// Result of [RainForecastAnalyzer.analyze] when rain is expected soon.
@@ -113,4 +114,20 @@ abstract final class RainForecastAnalyzer {
 
   static Duration _nonNegative(Duration d) =>
       d.isNegative ? Duration.zero : d;
+}
+
+/// Notification title for [forecast], e.g. "Rain in 10 min".
+String rainNotificationTitle(AppLocalizations l10n, RainForecast forecast) {
+  final untilMin = forecast.untilStart.inMinutes;
+  return untilMin <= 1 ? l10n.rainNowTitle : l10n.rainSoonTitle(untilMin);
+}
+
+/// Notification text for [forecast]: when the rain starts and how long it
+/// lasts.
+String rainNotificationBody(AppLocalizations l10n, RainForecast forecast) {
+  final untilMin = forecast.untilStart.inMinutes;
+  final durMin = forecast.duration.inMinutes;
+  return untilMin <= 1
+      ? l10n.rainNowBody(durMin)
+      : l10n.rainSoonBody(untilMin, durMin);
 }

@@ -8,6 +8,7 @@ import 'dart:html' as html;
 
 import 'package:flutter/foundation.dart';
 
+import '../l10n/l10n.dart';
 import 'rain_check_runner.dart';
 import 'rain_forecast_analyzer.dart';
 
@@ -70,13 +71,10 @@ class PlatformRainNotificationService {
   }
 
   void _show(RainForecast forecast) {
-    final untilMin = forecast.untilStart.inMinutes;
-    final durMin = forecast.duration.inMinutes;
+    final l10n = deviceLocalizations();
     html.Notification(
-      untilMin <= 1 ? 'Rain now' : 'Rain in $untilMin min',
-      body: untilMin <= 1
-          ? 'Rain is starting. Expected to last about $durMin min.'
-          : 'Rain starts in $untilMin min. Expected to last about $durMin min.',
+      rainNotificationTitle(l10n, forecast),
+      body: rainNotificationBody(l10n, forecast),
       tag: 'rain_alerts',
     );
   }

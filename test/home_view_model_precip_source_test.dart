@@ -221,7 +221,7 @@ void main() {
 
       final future = vm.resetToGps();
       expect(vm.useGps, isTrue);
-      expect(vm.currentLocationName, 'Current Location');
+      expect(vm.currentLocationName, isNull); // the UI shows "Current Location"
 
       await future;
       expect(vm.currentLocationName, 'Test'); // from _FixedLocationProvider

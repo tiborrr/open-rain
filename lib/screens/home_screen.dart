@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../constants/knmi_radar_constants.dart';
 import '../controllers/radar_controller.dart';
+import '../l10n/l10n.dart';
 import '../models/radar_frame.dart';
 import '../providers/radar_provider.dart';
 import '../view_models/home_view_model.dart';
@@ -92,7 +93,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       vm.loadDashboard.clearResult();
       final messenger = ScaffoldMessenger.maybeOf(context);
       messenger?.showSnackBar(
-        SnackBar(content: Text('Failed to load: $err')),
+        SnackBar(content: Text(context.l10n.loadFailed('$err'))),
       );
     }
   }
@@ -121,8 +122,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 child: Padding(
                   padding: const EdgeInsets.all(24.0),
                   child: Text(
-                    'Failed to load weather data: '
-                    '${vm.loadDashboard.errorObject ?? "unknown error"}',
+                    context.l10n.weatherLoadFailed(
+                      '${vm.loadDashboard.errorObject ?? context.l10n.unknownError}',
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -160,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       children: [
                         Flexible(
                           child: Text(
-                            vm.currentLocationName,
+                            _locationTitle(context, vm),
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context)
                                 .textTheme
@@ -278,13 +280,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// The place name, or a translated name when the app has none of its own.
+  String _locationTitle(BuildContext context, HomeViewModel vm) {
+    final name = vm.currentLocationName;
+    if (name == null) return context.l10n.currentLocation;
+    return vm.usingFallbackLocation
+        ? context.l10n.fallbackLocationName(name)
+        : name;
+  }
+
   void _showSearchOverlay(BuildContext context) {
     final vm = context.read<HomeViewModel>();
     showGeneralDialog(
       context: context,
       barrierColor: Colors.black12,
       barrierDismissible: true,
-      barrierLabel: 'Search',
+      barrierLabel: context.l10n.search,
       transitionDuration: const Duration(milliseconds: 300),
       pageBuilder: (context, animation, secondaryAnimation) {
         return ChangeNotifierProvider.value(
@@ -297,6 +308,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _showKnmiSettingsDialog() async {
     final vm = context.read<HomeViewModel>();
+    final l10n = context.l10n;
     final scaffoldMessenger = ScaffoldMessenger.of(context);
     final currentKey = vm.knmiApiKey ?? '';
     final controller = TextEditingController(text: currentKey);
@@ -309,22 +321,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         return StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
-              title: const Text('KNMI API key'),
+              title: Text(l10n.knmiApiKeyTitle),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Provide your KNMI WMS API key here for higher request '
-                      'limits. Leave empty to use anonymous access.',
-                    ),
+                    Text(l10n.knmiApiKeyExplanation),
                     const SizedBox(height: 6),
-                    const Text(
-                      'How to request one: create/sign in to your KNMI '
-                      'Developer account and request an API key for the '
-                      'Web Map Service (WMS) API.',
-                    ),
+                    Text(l10n.knmiApiKeyHowTo),
                     const SizedBox(height: 8),
                     TextButton.icon(
                       onPressed: () => launchUrl(
@@ -332,15 +337,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         mode: LaunchMode.externalApplication,
                       ),
                       icon: const Icon(Icons.open_in_new, size: 16),
-                      label: const Text('Open KNMI APIs page'),
+                      label: Text(l10n.knmiOpenApisPage),
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: controller,
-                      decoration: const InputDecoration(
-                        labelText: 'KNMI API key',
-                        hintText: 'Paste your WMS API key',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: l10n.knmiApiKeyTitle,
+                        hintText: l10n.knmiApiKeyHint,
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                     if (saveError.isNotEmpty) ...[
@@ -358,7 +363,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Cancel'),
+                  child: Text(l10n.cancel),
                 ),
                 FilledButton(
                   onPressed: () async {
@@ -375,19 +380,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         SnackBar(
                           content: Text(
                             key.isEmpty
-                                ? 'Switched to anonymous KNMI access.'
-                                : 'KNMI API key saved.',
+                                ? l10n.knmiAnonymousAccess
+                                : l10n.knmiApiKeySaved,
                           ),
                         ),
                       );
                     } else if (vm.updateKnmiApiKey.error) {
                       setState(() {
-                        saveError =
-                            'Could not save key: ${vm.updateKnmiApiKey.errorObject}';
+                        saveError = l10n.knmiApiKeySaveFailed(
+                          '${vm.updateKnmiApiKey.errorObject}',
+                        );
                       });
                     }
                   },
-                  child: const Text('Save'),
+                  child: Text(l10n.save),
                 ),
               ],
             );

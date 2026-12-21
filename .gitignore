@@ -54,3 +54,6 @@ app.*.map.json
 .env
 android/key.properties
 *.jks
+
+# Generated from lib/l10n/*.arb by `flutter pub get`
+/lib/l10n/app_localizations*.dart

@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../l10n/l10n.dart';
 import '../models/weather_models.dart';
 import '../theme.dart';
 
@@ -15,8 +17,18 @@ class AirQualityCard extends StatelessWidget {
         _ => const Color(0xFFFF1744), // Red
       };
 
+  static String _advice(AppLocalizations l10n, AirQualityLevel level) =>
+      switch (level) {
+        AirQualityLevel.good => l10n.airQualityGood,
+        AirQualityLevel.fair => l10n.airQualityFair,
+        AirQualityLevel.moderate => l10n.airQualityModerate,
+        AirQualityLevel.poor => l10n.airQualityPoor,
+        AirQualityLevel.veryPoor => l10n.airQualityVeryPoor,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final aqiColor = _getAqiColor(airQuality.aqi);
 
     return Container(
@@ -40,7 +52,7 @@ class AirQualityCard extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  'AIR QUALITY & HEALTH',
+                  l10n.airQualityHeading,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     fontWeight: FontWeight.bold,
@@ -63,7 +75,7 @@ class AirQualityCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'LIVE',
+                    l10n.airQualityLive,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: aqiColor,
@@ -132,7 +144,7 @@ class AirQualityCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     _PollutantProgressRow(
-                      label: 'OZONE',
+                      label: l10n.ozone,
                       value: airQuality.ozone,
                       unit: 'µg/m³',
                       maxValue: 180,
@@ -157,7 +169,7 @@ class AirQualityCard extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    airQuality.recommendation,
+                    _advice(l10n, airQuality.level),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                       height: 1.4,

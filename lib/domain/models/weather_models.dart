@@ -205,17 +205,24 @@ class DailyForecast {
   }
 }
 
-class WeatherAlert {
-  final String title;
-  final String message;
-  final String type;
+/// What an alert warns about. The UI shows a translated title and message
+/// for each kind.
+enum WeatherAlertKind {
+  /// Heavy rain in the next 2 hours.
+  heavyRain,
 
-  WeatherAlert({
-    required this.title,
-    required this.message,
-    required this.type,
-  });
+  /// Extreme heat now.
+  heat,
 }
+
+class WeatherAlert {
+  final WeatherAlertKind kind;
+
+  const WeatherAlert({required this.kind});
+}
+
+/// European AQI bands. The UI shows translated advice for each.
+enum AirQualityLevel { good, fair, moderate, poor, veryPoor }
 
 class AirQuality {
   final int aqi;
@@ -232,19 +239,11 @@ class AirQuality {
     );
   }
 
-  String get status => switch (aqi) {
-        <= 20 => 'Good',
-        <= 40 => 'Fair',
-        <= 60 => 'Moderate',
-        <= 80 => 'Poor',
-        _ => 'Very Poor',
-      };
-
-  String get recommendation => switch (aqi) {
-        <= 20 => 'Perfect for outdoor activities.',
-        <= 40 => 'Enjoy your outdoor time.',
-        <= 60 => 'Sensitive groups should reduce exertion.',
-        <= 80 => 'Consider moving activities indoors.',
-        _ => 'Stay indoors and keep windows closed.',
+  AirQualityLevel get level => switch (aqi) {
+        <= 20 => AirQualityLevel.good,
+        <= 40 => AirQualityLevel.fair,
+        <= 60 => AirQualityLevel.moderate,
+        <= 80 => AirQualityLevel.poor,
+        _ => AirQualityLevel.veryPoor,
       };
 }

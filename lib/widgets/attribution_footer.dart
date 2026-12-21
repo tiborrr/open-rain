@@ -2,6 +2,8 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../l10n/l10n.dart';
+
 /// A small footer shown at the bottom of the dashboard that satisfies the
 /// attribution requirements of the data providers used by this app.
 class AttributionFooter extends StatelessWidget {
@@ -9,6 +11,7 @@ class AttributionFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 24.0),
       child: Wrap(
@@ -16,13 +19,13 @@ class AttributionFooter extends StatelessWidget {
         spacing: 4,
         runSpacing: 4,
         children: [
-          const _AttributionLink(
-            label: 'Weather data by Open-Meteo.com',
+          _AttributionLink(
+            label: l10n.attributionWeatherData,
             url: 'https://open-meteo.com/',
           ),
           Text('·', style: _style(context)),
-          const _AttributionLink(
-            label: 'Radar by KNMI',
+          _AttributionLink(
+            label: l10n.attributionRadar,
             url: 'https://dataplatform.knmi.nl/',
           ),
           Text('·', style: _style(context)),
@@ -34,13 +37,13 @@ class AttributionFooter extends StatelessWidget {
             label: '© OpenMapTiles',
             url: 'https://www.openmaptiles.org/',
           ),
-          const _AttributionLink(
-            label: 'Data from OpenStreetMap',
+          _AttributionLink(
+            label: l10n.attributionOpenStreetMap,
             url: 'https://www.openstreetmap.org/copyright',
           ),
           Text('·', style: _style(context)),
-          const _AttributionLink(
-            label: 'Privacy policy',
+          _AttributionLink(
+            label: l10n.privacyPolicy,
             url: 'https://tiborrr.github.io/open-rain/privacy-policy/',
           ),
         ],

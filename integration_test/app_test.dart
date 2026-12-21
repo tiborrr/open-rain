@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/main.dart';
 import 'package:flutter_weather/services/rain_notification_service.dart';
+import 'package:flutter_weather/view_models/home_view_model.dart';
 import 'package:flutter_weather/widgets/radar_map.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// Runs the real app against the live services. Start it with `tool/smoke.sh`,
 /// which picks the device and allows location access.
@@ -53,8 +55,9 @@ void main() {
 
     await waitFor(tester, find.byType(RadarMap));
     expect(
-      find.textContaining('(Default)'),
-      findsNothing,
+      tester.element(find.byType(RadarMap)).read<HomeViewModel>()
+          .usingFallbackLocation,
+      isFalse,
       reason: 'fell back to Amsterdam: the device location was not used',
     );
     await screenshot(tester, '1_local_weather');

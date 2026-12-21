@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'data/repositories/settings_repository.dart';
+import 'l10n/l10n.dart';
 import 'providers/radar_provider.dart';
 import 'providers/weather_provider.dart';
 import 'screens/home_screen.dart';
@@ -102,6 +103,8 @@ class MyApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: 'Open Rain',
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.lightTheme,
         builder: (context, child) => Center(
           child: ConstrainedBox(

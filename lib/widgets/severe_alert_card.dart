@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../l10n/l10n.dart';
 import '../models/weather_models.dart';
 
 class SevereAlertCard extends StatelessWidget {
@@ -8,21 +10,22 @@ class SevereAlertCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, containerColor, onContainerColor) = switch (alert.type) {
-      'danger' => (
+    final l10n = context.l10n;
+    final (icon, containerColor, onContainerColor, title, message) =
+        switch (alert.kind) {
+      WeatherAlertKind.heavyRain => (
         Icons.warning_amber_rounded,
         Theme.of(context).colorScheme.errorContainer,
         Theme.of(context).colorScheme.onErrorContainer,
+        l10n.heavyRainAlertTitle,
+        l10n.heavyRainAlertMessage,
       ),
-      'warning' => (
+      WeatherAlertKind.heat => (
         Icons.info_outline,
         Theme.of(context).colorScheme.secondaryContainer,
         Theme.of(context).colorScheme.onSecondaryContainer,
-      ),
-      _ => (
-        Icons.notifications_none,
-        Theme.of(context).colorScheme.secondaryContainer,
-        Theme.of(context).colorScheme.onSecondaryContainer,
+        l10n.heatAlertTitle,
+        l10n.heatAlertMessage,
       ),
     };
 
@@ -45,7 +48,7 @@ class SevereAlertCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  alert.title,
+                  title,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         color: onContainerColor,
                         fontWeight: FontWeight.bold,
@@ -53,7 +56,7 @@ class SevereAlertCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  alert.message,
+                  message,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: onContainerColor,
                       ),

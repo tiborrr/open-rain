@@ -1,32 +1,40 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/l10n/l10n.dart';
 import 'package:flutter_weather/models/weather_models.dart';
 import 'package:flutter_weather/widgets/severe_alert_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('Alert Visibility & Anti-Hardcoding Automated Invariant Tests', () {
-    testWidgets('SevereAlertCard dynamically displays title and message without hardcoding', (
+    testWidgets('SevereAlertCard shows the alert in the app language', (
       WidgetTester tester,
     ) async {
-      final alert = WeatherAlert(
-        title: 'High Wind Advisory',
-        message: 'Wind gusts exceeding 85 km/h detected.',
-        type: 'danger',
-      );
+      Future<void> pump(Locale locale) => tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              locale: locale,
+              home: const Scaffold(
+                body: SevereAlertCard(
+                  alert: WeatherAlert(kind: WeatherAlertKind.heavyRain),
+                ),
+              ),
+            ),
+          );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SevereAlertCard(alert: alert),
-          ),
-        ),
+      await pump(const Locale('en'));
+      expect(find.text('Heavy Rain Warning'), findsOneWidget);
+      expect(
+        find.text('Extreme precipitation expected in the next 2 hours.'),
+        findsOneWidget,
       );
-
-      expect(find.text('High Wind Advisory'), findsOneWidget);
-      expect(find.text('Wind gusts exceeding 85 km/h detected.'), findsOneWidget);
       expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+
+      await pump(const Locale('nl'));
+      await tester.pumpAndSettle();
+      expect(find.text('Waarschuwing voor zware regen'), findsOneWidget);
     });
 
     test('Architecture: No hardcoded static alert titles exist in widget trees', () {
