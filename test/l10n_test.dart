@@ -181,6 +181,12 @@ final e = '''Multi
 line''';
 final f = 'Search';
 final g = r'C:\Raw Path';
+final j = Column(children: [
+  Btn(onTap: () => debugPrint('dev only'), label: 'After a log'),
+  Text('Wind & rain'),
+  Text('Loading...'),
+]);
+final k = Failure(reason: 'internal', title: 'Shown title');
 """;
     final found = _stringLiterals(source)
         .where((l) => !l.forDevelopers)
@@ -195,6 +201,10 @@ final g = r'C:\Raw Path';
       'Multi\nline',
       'Search',
       r'C:\Raw Path',
+      'After a log',
+      'Wind & rain',
+      'Loading...',
+      'Shown title',
     ]);
   });
 }
@@ -239,13 +249,32 @@ Iterable<File> _dartFiles() => Directory('lib')
     .where((f) => f.path.endsWith('.dart'))
     .where((f) => !f.path.startsWith('$_l10nDir/app_localizations'));
 
-/// Code before a literal, in its statement, that shows only developers see
-/// it: directives, logs, errors, asserts and diagnostics.
-final _developerContext = RegExp(
-  r'^\s*(import|export|part)\b|\b(debugPrint|print|log|assert)\s*\(|'
-  r'(Exception|Error)\s*\(|\bthrow\b|@pragma|toString\(\)|Diagnostics|'
-  r'\b(reason|failure):',
-);
+/// True when [context], the code of the statement before a literal, shows
+/// only developers see it: a directive, a `toString`, or the literal is an
+/// argument of a log, error, assert or diagnostic, or a `reason:` or
+/// `failure:` argument.
+bool _isDeveloperText(String context) {
+  if (RegExp(r'^\s*(import|export|part)\b|toString\(\)\s*=>')
+      .hasMatch(context)) {
+    return true;
+  }
+  // Drop finished calls and lists, so `f: () => debugPrint('x'), child:`
+  // does not count for the arguments after it.
+  var open = context;
+  for (var before = ''; before != open;) {
+    before = open;
+    open = open.replaceAll(RegExp(r'\([^()\[\]]*\)|\[[^()\[\]]*\]'), ' ');
+  }
+  // The call or list the literal is in, and its own argument.
+  final at = open.lastIndexOf(RegExp(r'[(\[]'));
+  final callee = at < 0 ? '' : open.substring(0, at).trimRight();
+  final argument = open.substring(at + 1).split(',').last;
+  return RegExp(
+        r'(\b(debugPrint|print|log|assert)|@pragma|Exception|Error|'
+        r'Diagnostics\w*)(<[^>]*>)?$',
+      ).hasMatch(callee) ||
+      RegExp(r'\bthrow\b|\b(reason|failure):').hasMatch(argument);
+}
 
 /// True when [text] reads like words for people, not a key, id, URL, path,
 /// query or format.
@@ -256,10 +285,11 @@ bool _looksLikeText(String text) {
   // One token without spaces: a capitalised word is text ("Search"),
   // anything else is code ("rain_alerts", "api.open-meteo.com", "rainCheck").
   if (!trimmed.contains(RegExp(r'\s'))) {
-    return RegExp(r'^\p{Lu}[\p{Ll}\p{Lu}]*$', unicode: true).hasMatch(trimmed);
+    return RegExp(r'^\p{Lu}[\p{Ll}\p{Lu}]*[.!?:…]*$', unicode: true)
+        .hasMatch(trimmed);
   }
   // Several tokens, but URL, path or query parts: code.
-  return !RegExp(r'://|^/|[=&]|\$').hasMatch(trimmed);
+  return !RegExp(r'://|^/|=|\$').hasMatch(trimmed);
 }
 
 class _Literal {
@@ -269,7 +299,7 @@ class _Literal {
   final String text;
   final int line;
 
-  /// Only developers see it: a log, error or map key (see [_developerContext]).
+  /// Only developers see it: a log, error or map key (see [_isDeveloperText]).
   final bool forDevelopers;
 }
 
@@ -340,7 +370,7 @@ List<_Literal> _stringLiterals(String source) {
     found.add(_Literal(
       text.toString(),
       startLine,
-      forDevelopers: mapKey || _developerContext.hasMatch(context),
+      forDevelopers: mapKey || _isDeveloperText(context),
     ));
     // Adjacent literals ('a' 'b') share the statement context.
     statement.last.write(' ');

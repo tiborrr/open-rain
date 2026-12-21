@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/l10n/l10n.dart';
 import 'package:flutter_weather/models/weather_models.dart';
@@ -35,32 +33,6 @@ void main() {
       await pump(const Locale('nl'));
       await tester.pumpAndSettle();
       expect(find.text('Waarschuwing voor zware regen'), findsOneWidget);
-    });
-
-    test('Architecture: No hardcoded static alert titles exist in widget trees', () {
-      final widgetsDir = Directory('lib/widgets');
-      final screensDir = Directory('lib/screens');
-
-      final files = [
-        ...widgetsDir.listSync(recursive: true),
-        ...screensDir.listSync(recursive: true),
-      ].whereType<File>().where((f) => f.path.endsWith('.dart'));
-
-      final violations = <String>[];
-      for (final file in files) {
-        final content = file.readAsStringSync();
-        // Disallow static text mocking alert titles in UI
-        if (content.contains("'Severe Weather Alert'") ||
-            content.contains('"Severe Weather Alert"')) {
-          violations.add('${file.path}: Contains hardcoded "Severe Weather Alert" string');
-        }
-      }
-
-      expect(
-        violations,
-        isEmpty,
-        reason: 'Alert titles must come from WeatherAlert model or WeatherAlertAnalyzer, never hardcoded.',
-      );
     });
   });
 }

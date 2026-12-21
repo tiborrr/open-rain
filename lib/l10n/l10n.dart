@@ -1,4 +1,4 @@
-import 'dart:ui' show Locale, PlatformDispatcher;
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/widgets.dart';
 
@@ -14,11 +14,9 @@ extension AppLocalizationsContext on BuildContext {
 
 /// Texts in the device language, for code without a [BuildContext], such as
 /// notifications from the background isolate. Falls back to English.
-AppLocalizations deviceLocalizations() =>
-    localizationsFor(PlatformDispatcher.instance.locales);
-
-/// Texts for the first of [preferred] that the app supports, else English.
-AppLocalizations localizationsFor(List<Locale> preferred) =>
-    lookupAppLocalizations(
-      basicLocaleListResolution(preferred, AppLocalizations.supportedLocales),
+AppLocalizations deviceLocalizations() => lookupAppLocalizations(
+      basicLocaleListResolution(
+        PlatformDispatcher.instance.locales,
+        AppLocalizations.supportedLocales,
+      ),
     );
