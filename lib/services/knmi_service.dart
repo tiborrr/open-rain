@@ -213,14 +213,24 @@ class KNMIService implements RadarProvider {
       if (_wmsApiKey != null) 'Authorization': _wmsApiKey!,
     };
 
-    final mergedData = <String, dynamic>{};
+    // The chunks go out together (the client still spaces them by its rate
+    // limit) rather than one after the other: KNMI's anonymous server takes
+    // seconds per request.
     const chunkSize = KnmiRadarConstants.gfiTimestampsPerRequest;
+    final results = await Future.wait([
+      for (var i = 0; i < frames.length; i += chunkSize)
+        _client.get(
+          _buildGfiUri(
+            lat: lat,
+            lon: lon,
+            chunk: frames.skip(i).take(chunkSize).toList(),
+          ),
+          headers: headers,
+        ),
+    ]);
 
-    for (var i = 0; i < frames.length; i += chunkSize) {
-      final chunk = frames.skip(i).take(chunkSize).toList();
-      final uri = _buildGfiUri(lat: lat, lon: lon, chunk: chunk);
-
-      final result = await _client.get(uri, headers: headers);
+    final mergedData = <String, dynamic>{};
+    for (final result in results) {
       switch (result) {
         case KnmiSuccess(:final response):
           if (KnmiGfi.decodeBody(response) case [{'data': final Map<dynamic, dynamic> data}, ...]) {

@@ -60,6 +60,20 @@ class _FakeRadarProvider implements RadarProvider {
       RadarLayerConfig(urlTemplate: '');
 }
 
+class _SlowRadarProvider extends _FakeRadarProvider {
+  _SlowRadarProvider(this.answer, {super.frames, super.centerForecast});
+
+  final Future<void> answer;
+
+  @override
+  Future<Result<List<RadarFrame>>> fetchRadarFrames({
+    bool forceRefresh = false,
+  }) async {
+    await answer;
+    return super.fetchRadarFrames(forceRefresh: forceRefresh);
+  }
+}
+
 class _FakeWeatherProvider implements WeatherProvider {
   _FakeWeatherProvider({required this.fallbackForecast});
   final MinutelyForecast fallbackForecast;
@@ -186,34 +200,36 @@ void main() {
       }
     });
 
-    test(
-        'getNowcast emits initial nowcast with center forecast and aligned frames',
+    test('getNowcast does not wait for the radar to show the weather',
         () async {
-      final fakeProvider = _FakeRadarProvider(
+      final radarAnswer = Completer<void>();
+      final fakeProvider = _SlowRadarProvider(
+        radarAnswer.future,
         frames: sampleFrames,
         centerForecast: knmiForecast,
       );
-      final weatherProvider = _FakeWeatherProvider(
-        fallbackForecast: fallbackForecast,
-      );
-
       final service = PrecipitationNowcastService(
         radarProvider: fakeProvider,
-        weatherProvider: weatherProvider,
+        weatherProvider: _FakeWeatherProvider(
+          fallbackForecast: fallbackForecast,
+        ),
       );
 
       final events = <PrecipitationNowcast>[];
-      await for (final event in service.getNowcast(
-        lat: 52.3676,
-        lon: 4.9041,
-      )) {
-        events.add(event);
-      }
+      final sub = service
+          .getNowcast(lat: 52.3676, lon: 4.9041)
+          .listen(events.add);
+      await pumpEventQueue();
 
-      expect(events.isNotEmpty, isTrue);
-      final initial = events.first;
-      expect(initial.centerForecast, equals(knmiForecast));
-      expect(initial.frames.length, equals(sampleFrames.length));
+      expect(events, hasLength(1));
+      expect(events.single.centerForecast, equals(fallbackForecast));
+      expect(events.single.frames, isEmpty);
+
+      radarAnswer.complete();
+      await pumpEventQueue();
+      expect(events.last.centerForecast, equals(knmiForecast));
+      expect(events.last.frames.length, equals(sampleFrames.length));
+      await sub.cancel();
     });
 
     test(
@@ -231,14 +247,17 @@ void main() {
         weatherProvider: weatherProvider,
       );
 
-      final initial = await service
+      final events = await service
           .getNowcast(
             lat: 52.3676,
             lon: 4.9041,
           )
-          .first;
+          .toList();
 
-      expect(initial.centerForecast, equals(fallbackForecast));
+      // After KNMI answered without a usable series: still Open-Meteo's,
+      // and the radar frames are there.
+      expect(events.last.centerForecast, equals(fallbackForecast));
+      expect(events.last.frames.length, equals(sampleFrames.length));
     });
 
     test('getNowcast emits progressive neighbor updates', () async {
@@ -275,11 +294,11 @@ void main() {
           )
           .toList();
 
-      // Initial event + 2 neighbor updates
-      expect(events.length, equals(3));
-      expect(events[0].neighbors.isEmpty, isTrue);
-      expect(events[1].neighbors.length, equals(1));
-      expect(events[2].neighbors.length, equals(2));
+      // Weather, then KNMI series, then 2 neighbor updates
+      expect(events.length, equals(4));
+      expect(events[1].neighbors.isEmpty, isTrue);
+      expect(events[2].neighbors.length, equals(1));
+      expect(events[3].neighbors.length, equals(2));
     });
 
     test('canceling stream subscription aborts subsequent neighbor fetches',

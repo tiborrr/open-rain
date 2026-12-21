@@ -185,6 +185,8 @@ void main() {
       expect(viewModel.loadDashboard.running, isFalse);
       expect(viewModel.loadDashboard.completed, isTrue);
       expect(viewModel.weatherData, isNotNull);
+      // Radar frames follow the first emission, once the radar answered.
+      await pumpEventQueue();
       expect(viewModel.radarFrames, isNotEmpty);
     });
 
