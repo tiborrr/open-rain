@@ -28,7 +28,7 @@ A Flutter weather app focused on precipitation, featuring an animated radar map 
 ```bash
 git clone https://github.com/tiborrr/open-rain.git
 cd open-rain
-tool/setup.sh        # gets the right Flutter version and the packages
+tool/setup.sh        # gets the right Flutter version, the packages and the Gradle wrapper
 tool/flutter run     # same as `flutter`, with the version this project needs
 ```
 
