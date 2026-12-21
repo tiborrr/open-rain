@@ -26,6 +26,10 @@ abstract final class KnmiGfi {
 
   /// Converts the merged `[{"data": {time: value}}]` GFI shape into a
   /// [MinutelyForecast]. Returns `null` for malformed payloads.
+  ///
+  /// The `precipitation_nowcast` values are already mm/h: the dataset holds
+  /// mm per 5 minutes, and KNMI's WMS multiplies them by 12 (it reports
+  /// `"units": "mm/hr"`).
   static MinutelyForecast? parseSeries(dynamic data) {
     if (data case [{'data': final Map<dynamic, dynamic> rawMap}, ...]) {
       try {

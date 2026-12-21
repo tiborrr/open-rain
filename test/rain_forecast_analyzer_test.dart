@@ -7,6 +7,8 @@ void main() {
     // Anchor "now" to an aligned 15-min boundary so the grid math is easy
     // to read: t0 = now, t1 = now+15m, t2 = now+30m, ...
     final now = DateTime.utc(2026, 4, 20, 12);
+    // Values are mm/h, like MinutelyForecast.precipitation; the threshold is
+    // 0.4 mm/h (0.1 mm in a 15-min bucket).
     MinutelyForecast forecastFrom(List<double> precip) {
       final times = List<DateTime>.generate(
         precip.length,
@@ -25,7 +27,7 @@ void main() {
 
     test('returns null when it is already raining right now', () {
       final forecast = RainForecastAnalyzer.analyze(
-        minutely: forecastFrom([0.5, 0.5, 0.0, 0.0]),
+        minutely: forecastFrom([2.0, 2.0, 0.0, 0.0]),
         nowUtc: now.add(const Duration(minutes: 5)),
       );
       expect(forecast, isNull);
@@ -34,7 +36,7 @@ void main() {
     test('ignores rain that starts beyond the 20-min lookahead', () {
       // Rain only at t+45m, which is past the 20-minute lookahead.
       final forecast = RainForecastAnalyzer.analyze(
-        minutely: forecastFrom([0.0, 0.0, 0.0, 2.0]),
+        minutely: forecastFrom([0.0, 0.0, 0.0, 8.0]),
         nowUtc: now,
       );
       expect(forecast, isNull);
@@ -43,7 +45,7 @@ void main() {
     test('fires for rain starting within 20 minutes', () {
       // Dry at t0 (covers now), wet at t+15m for two buckets, dry after.
       final forecast = RainForecastAnalyzer.analyze(
-        minutely: forecastFrom([0.0, 0.3, 0.2, 0.0]),
+        minutely: forecastFrom([0.0, 1.2, 0.8, 0.0]),
         nowUtc: now,
       );
       expect(forecast, isNotNull);
@@ -56,7 +58,7 @@ void main() {
       // 3 contiguous wet buckets starting at t+15m, then a dry bucket, then
       // more rain that should NOT extend the duration.
       final forecast = RainForecastAnalyzer.analyze(
-        minutely: forecastFrom([0.0, 0.4, 0.4, 0.4, 0.0, 0.5]),
+        minutely: forecastFrom([0.0, 1.6, 1.6, 1.6, 0.0, 2.0]),
         nowUtc: now,
       );
       expect(forecast, isNotNull);
@@ -65,7 +67,7 @@ void main() {
 
     test('sub-threshold precipitation is treated as dry', () {
       final forecast = RainForecastAnalyzer.analyze(
-        minutely: forecastFrom([0.0, 0.05, 0.09, 0.0]),
+        minutely: forecastFrom([0.0, 0.2, 0.36, 0.0]),
         nowUtc: now,
       );
       expect(forecast, isNull);

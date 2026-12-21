@@ -25,18 +25,19 @@ class RainForecast {
 /// Classifies [MinutelyForecast] into a single "imminent rain" alert.
 ///
 /// Open-Meteo's `minutely_15` endpoint publishes precipitation on a 15-minute
-/// grid. We alert when:
+/// grid ([MinutelyForecast.precipitation] holds it as mm/h). We alert when:
 ///   * it's currently dry, AND
 ///   * a future bucket within the next [lookahead] crosses
-///     [precipitationThresholdMm].
+///     [precipitationThresholdMmPerHour].
 ///
 /// The duration is the count of contiguous wet buckets starting from the
 /// first wet future bucket, converted back to minutes.
 abstract final class RainForecastAnalyzer {
   RainForecastAnalyzer._();
 
-  /// Minimum precipitation (mm per 15-min bucket) that counts as "rain".
-  static const double precipitationThresholdMm = 0.1;
+  /// Minimum rain intensity (mm/h) that counts as "rain": 0.1 mm in a
+  /// 15-min bucket.
+  static const double precipitationThresholdMmPerHour = 0.4;
 
   /// How far ahead we look when deciding to fire an alert.
   static const Duration lookahead = Duration(minutes: 20);
@@ -57,7 +58,7 @@ abstract final class RainForecastAnalyzer {
     // Don't re-alert when the user is already getting wet.
     final currentIdx = _indexOfContaining(minutely.times, nowUtc);
     if (currentIdx != null &&
-        minutely.precipitation[currentIdx] >= precipitationThresholdMm) {
+        minutely.precipitation[currentIdx] >= precipitationThresholdMmPerHour) {
       return null;
     }
 
@@ -89,7 +90,7 @@ abstract final class RainForecastAnalyzer {
       final t = minutely.times[i];
       if (!t.isAfter(nowUtc)) continue;
       if (t.isAfter(horizon)) break;
-      if (minutely.precipitation[i] >= precipitationThresholdMm) return i;
+      if (minutely.precipitation[i] >= precipitationThresholdMmPerHour) return i;
     }
     return null;
   }
@@ -97,7 +98,7 @@ abstract final class RainForecastAnalyzer {
   static int _lastContiguousWetIndex(MinutelyForecast minutely, int startIdx) {
     var endIdx = startIdx;
     while (endIdx + 1 < minutely.times.length &&
-        minutely.precipitation[endIdx + 1] >= precipitationThresholdMm) {
+        minutely.precipitation[endIdx + 1] >= precipitationThresholdMmPerHour) {
       endIdx++;
     }
     return endIdx;
