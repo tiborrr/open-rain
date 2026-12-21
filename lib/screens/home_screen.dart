@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../constants/knmi_radar_constants.dart';
 import '../controllers/radar_controller.dart';
+import '../models/radar_frame.dart';
 import '../providers/radar_provider.dart';
 import '../view_models/home_view_model.dart';
 import '../widgets/air_quality_card.dart';
@@ -43,6 +45,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     final vm = context.read<HomeViewModel>();
     _viewModel = vm;
+    vm.addListener(_syncRadarFrames);
     vm.loadDashboard.addListener(_onLoadDashboardChanged);
     vm.loadDashboard.execute(null);
     _pollingTimer = Timer.periodic(
@@ -55,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _pollingTimer?.cancel();
+    _viewModel?.removeListener(_syncRadarFrames);
     _viewModel?.loadDashboard.removeListener(_onLoadDashboardChanged);
     _radarController.dispose();
     super.dispose();
@@ -67,18 +71,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// Hook the dashboard load completion so the radar animation latches onto
-  /// freshly discovered frames and so transient errors surface as a snackbar.
+  List<RadarFrame> _syncedFrames = const [];
+
+  /// Radar frames arrive after the dashboard is already showing, once KNMI
+  /// has answered. Hand new ones to the animation as they come.
+  void _syncRadarFrames() {
+    final frames = _viewModel?.radarFrames ?? const <RadarFrame>[];
+    if (frames.isEmpty || listEquals(frames, _syncedFrames)) return;
+    _syncedFrames = frames;
+    _radarController.updateFrames(frames, initialTime: DateTime.now().toUtc());
+  }
+
+  /// Surface transient dashboard load errors as a snackbar.
   void _onLoadDashboardChanged() {
     final vm = _viewModel;
     if (vm == null) return;
-
-    if (vm.loadDashboard.completed && vm.radarFrames.isNotEmpty) {
-      _radarController.updateFrames(
-        vm.radarFrames,
-        initialTime: DateTime.now().toUtc(),
-      );
-    }
 
     if (vm.loadDashboard.error) {
       final err = vm.loadDashboard.errorObject;

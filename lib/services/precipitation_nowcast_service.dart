@@ -48,13 +48,15 @@ class PrecipitationNowcastService {
 
   /// Produces a stream of [PrecipitationNowcast] emissions for ([lat], [lon]).
   ///
-  /// Concurrently/sequentially resolves radar frames and weather conditions,
-  /// fusing radar precipitation with the fallback minutely timeline.
+  /// Open-Meteo and KNMI are queried at the same time, and nothing waits for
+  /// KNMI before the first emission:
   ///
-  /// The initial emission delivers the center forecast, enriched weather conditions,
-  /// and timeline-aligned radar frames immediately for instantaneous rendering.
-  /// Subsequent emissions deliver progressive spatial neighbor updates sorted by
-  /// distance from the queried coordinate.
+  /// 1. As soon as Open-Meteo answers (from its cache, that is at once), the
+  ///    weather is emitted with Open-Meteo's own precipitation series and no
+  ///    radar frames, so the dashboard can show.
+  /// 2. When KNMI has answered, the series at the pin is replaced by KNMI's
+  ///    radar nowcast and the radar frames are added.
+  /// 3. Then spatial neighbor samples follow one by one, nearest first.
   ///
   /// Canceling the returned stream subscription immediately stops pending
   /// neighbor queries to conserve rate limits.
@@ -67,115 +69,102 @@ class PrecipitationNowcastService {
   }) {
     late final StreamController<PrecipitationNowcast> controller;
     var isCanceled = false;
-
     controller = StreamController<PrecipitationNowcast>(
       onCancel: () {
         isCanceled = true;
       },
     );
+    bool done() => isCanceled || controller.isClosed;
+
+    WeatherData? weather;
+    var frames = const <RadarFrame>[];
+    MinutelyForecast? radarSeries;
+    final neighbors = <LatLng, MinutelyForecast>{};
+
+    MinutelyForecast series() => radarSeries ?? fallback ?? weather!.minutely;
+
+    void emit() {
+      if (weather == null || done()) return;
+      final minutely = series();
+      controller.add(
+        PrecipitationNowcast(
+          weather: weather!.copyWith(
+            minutely: minutely,
+            neighbors: Map.unmodifiable(neighbors),
+          ),
+          frames: _alignFramesToMinutely(frames, minutely),
+        ),
+      );
+    }
+
+    // Resolves to whether any weather arrived; throws if the first result is
+    // an error.
+    Future<bool> loadWeather() async {
+      await for (final result in _weatherProvider.fetchWeather(
+        lat: lat,
+        lon: lon,
+        forceRefresh: forceRefresh,
+      )) {
+        if (done()) return false;
+        switch (result) {
+          case Ok(:final value):
+            weather = value;
+            emit();
+          case Err(:final error):
+            if (weather == null) throw error;
+        }
+      }
+      return weather != null;
+    }
+
+    Future<void> loadRadar() async {
+      final allFrames =
+          preloadedFrames ?? await getRadarFrames(forceRefresh: forceRefresh);
+      if (done() || allFrames.isEmpty) return;
+      final center = await _fetchCenterSeries(
+        lat: lat,
+        lon: lon,
+        frames: allFrames,
+      );
+      if (done()) return;
+      frames = allFrames;
+      radarSeries = center;
+      emit();
+    }
 
     void run() async {
       try {
-        final framesFuture = preloadedFrames != null
-            ? Future.value(preloadedFrames)
-            : getRadarFrames(forceRefresh: forceRefresh);
-        final weatherStream = _weatherProvider.fetchWeather(
-          lat: lat,
-          lon: lon,
-          forceRefresh: forceRefresh,
-        );
+        // Both start now: neither waits for the other.
+        final radar = loadRadar().catchError((Object e, StackTrace st) {
+          debugPrint('PrecipitationNowcastService: radar failed: $e\n$st');
+        });
+        final hasWeather = await loadWeather();
+        await radar;
+        if (done() || !hasWeather) return;
 
-        final allFrames = await framesFuture;
-        if (isCanceled) return;
-
-        WeatherData? latestWeather;
-        List<RadarFrame> alignedFrames = allFrames;
-        final currentNeighbors = <LatLng, MinutelyForecast>{};
-        var hasEmitted = false;
-
-        await for (final weatherResult in weatherStream) {
-          if (isCanceled) break;
-
-          if (weatherResult is! Ok<WeatherData>) {
-            final error = (weatherResult as Err<WeatherData>).error;
-            if (!hasEmitted && !isCanceled && !controller.isClosed) {
-              controller.addError(error);
-              await controller.close();
-            }
-            return;
-          }
-
-          final initialWeather = weatherResult.value;
-          final effectiveFallback = fallback ?? initialWeather.minutely;
-
-          final centerSeries = await _resolveCenterSeries(
-            lat: lat,
-            lon: lon,
-            frames: allFrames,
-            fallback: effectiveFallback,
-          );
-          if (isCanceled) break;
-
-          alignedFrames = _alignFramesToMinutely(allFrames, centerSeries);
-
-          latestWeather = initialWeather.copyWith(
-            minutely: centerSeries,
-            neighbors: Map.unmodifiable(currentNeighbors),
-          );
-
-          final nowcast = PrecipitationNowcast(
-            weather: latestWeather,
-            frames: alignedFrames,
-          );
-
-          if (!isCanceled && !controller.isClosed) {
-            controller.add(nowcast);
-            hasEmitted = true;
-          }
-        }
-
-        if (isCanceled || controller.isClosed) return;
-
-        if (hasEmitted && alignedFrames.isNotEmpty) {
-          final neighborPoints = computeNeighborPoints(lat, lon);
-          for (final point in neighborPoints) {
-            if (isCanceled) return;
-
+        final neighborFrames = _alignFramesToMinutely(frames, series());
+        if (neighborFrames.isNotEmpty) {
+          for (final point in computeNeighborPoints(lat, lon)) {
+            if (done()) return;
             final result = await _radarProvider.fetchPrecipitationSeries(
               lat: point.latitude,
               lon: point.longitude,
-              frames: alignedFrames,
+              frames: neighborFrames,
             );
-            if (isCanceled) return;
-
-            if (result is Ok<MinutelyForecast?> && result.value != null) {
-              currentNeighbors[point] = result.value!;
-              if (latestWeather != null && !controller.isClosed && !isCanceled) {
-                latestWeather = latestWeather.copyWith(
-                  neighbors: Map.unmodifiable(currentNeighbors),
-                );
-                controller.add(
-                  PrecipitationNowcast(
-                    weather: latestWeather,
-                    frames: alignedFrames,
-                  ),
-                );
-              }
+            if (done()) return;
+            if (result case Ok(value: final MinutelyForecast forecast)) {
+              neighbors[point] = forecast;
+              emit();
             }
           }
-        }
-
-        if (!isCanceled && !controller.isClosed) {
-          await controller.close();
         }
       } catch (e, st) {
         debugPrint(
           'PrecipitationNowcastService: Error running nowcast pipeline: $e\n$st',
         );
-        if (!isCanceled && !controller.isClosed) {
-          controller.addError(e, st);
-          await controller.close();
-        }
+        if (!done()) controller.addError(e, st);
+      } finally {
+        if (!controller.isClosed) await controller.close();
       }
     }
 
@@ -214,13 +203,12 @@ class PrecipitationNowcastService {
     return points;
   }
 
-  Future<MinutelyForecast> _resolveCenterSeries({
+  /// KNMI's radar series at the pin, or null when KNMI has none usable.
+  Future<MinutelyForecast?> _fetchCenterSeries({
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
-    required MinutelyForecast fallback,
   }) async {
-    if (frames.isEmpty) return fallback;
     final result = await _radarProvider.fetchPrecipitationSeries(
       lat: lat,
       lon: lon,
@@ -228,12 +216,12 @@ class PrecipitationNowcastService {
     );
     return switch (result) {
       Ok(:final value) when _isUsableForecast(value) => value!,
-      Ok() => fallback,
+      Ok() => null,
       Err(:final error) => () {
         debugPrint(
           'PrecipitationNowcastService: Failed to get center KNMI precipitation: $error',
         );
-        return fallback;
+        return null;
       }(),
     };
   }

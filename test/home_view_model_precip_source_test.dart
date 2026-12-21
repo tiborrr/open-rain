@@ -146,7 +146,9 @@ void main() {
         const LocationSelection(lat: 52.0, lon: 5.0, name: 'Test'),
       );
 
+      // The dashboard shows Open-Meteo's series first, then KNMI's.
       expect(vm.weatherData, isNotNull);
+      await pumpEventQueue();
       expect(vm.weatherData!.minutely.precipitation, [99.0, 99.0]);
     },
   );
@@ -167,6 +169,7 @@ void main() {
       );
 
       expect(vm.weatherData, isNotNull);
+      await pumpEventQueue();
       expect(vm.weatherData!.minutely.precipitation, [0.25, 0.5]);
     },
   );

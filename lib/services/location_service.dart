@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/location_provider.dart';
 import '../utils/result.dart';
@@ -16,11 +18,27 @@ export '../providers/location_provider.dart';
 /// coordinates into human-readable city names, and filter out minor movements.
 /// Automatically falls back to default coordinates (Amsterdam) when permissions
 /// are denied or disabled.
+///
+/// Remembers the last place it named. A position within [placeRadiusMeters]
+/// of it resolves to that place, name and coordinates both: no reverse
+/// geocoding on a cold start, and the weather cached for that place is used.
 class LocationService implements LocationProvider {
-  LocationService({Geocoding? geocoding}) : _geocodingOverride = geocoding;
+  LocationService({Geocoding? geocoding, SharedPreferencesAsync? prefs})
+      : _geocodingOverride = geocoding,
+        _prefsOverride = prefs;
 
   final Geocoding? _geocodingOverride;
   Geocoding get _geocoding => _geocodingOverride ?? Geocoding();
+
+  // Created on first use: it throws where the plugin is not registered.
+  final SharedPreferencesAsync? _prefsOverride;
+  SharedPreferencesAsync get _prefs =>
+      _prefsOverride ?? SharedPreferencesAsync();
+
+  /// The same distance after which a moving device counts as a new place.
+  static const double placeRadiusMeters = 1000.0;
+  static const String _lastPlaceKey = 'location_last_place';
+  ResolvedLocation? _lastPlace;
 
   static const double defaultFallbackLat = 52.3676;
   static const double defaultFallbackLon = 4.9041;
@@ -35,15 +53,7 @@ class LocationService implements LocationProvider {
   Future<ResolvedLocation> getCurrentLocation() async {
     try {
       final position = await getCurrentPosition();
-      final city = await getCityFromCoordinates(
-        position.latitude,
-        position.longitude,
-      );
-      return ResolvedLocation(
-        lat: position.latitude,
-        lon: position.longitude,
-        name: city ?? 'Current Location',
-      );
+      return await _placeAt(position.latitude, position.longitude);
     } catch (_) {
       return const ResolvedLocation(
         lat: defaultFallbackLat,
@@ -77,15 +87,7 @@ class LocationService implements LocationProvider {
         }
       }
       _lastStreamPosition = position;
-      final city = await getCityFromCoordinates(
-        position.latitude,
-        position.longitude,
-      );
-      return ResolvedLocation(
-        lat: position.latitude,
-        lon: position.longitude,
-        name: city ?? 'Current Location',
-      );
+      return _placeAt(position.latitude, position.longitude);
     }).where((loc) => loc != null).cast<ResolvedLocation>();
   }
 
@@ -109,6 +111,50 @@ class LocationService implements LocationProvider {
       return Result.err(e);
     } catch (e) {
       return Result.err(Exception(e.toString()));
+    }
+  }
+
+  Future<ResolvedLocation> _placeAt(double lat, double lon) async {
+    final last = _lastPlace ??= await _readLastPlace();
+    if (last != null &&
+        Geolocator.distanceBetween(last.lat, last.lon, lat, lon) <
+            placeRadiusMeters) {
+      return last;
+    }
+    final city = await getCityFromCoordinates(lat, lon);
+    if (city == null) {
+      return ResolvedLocation(lat: lat, lon: lon, name: 'Current Location');
+    }
+    final place = ResolvedLocation(lat: lat, lon: lon, name: city);
+    _lastPlace = place;
+    unawaited(_saveLastPlace(place));
+    return place;
+  }
+
+  Future<ResolvedLocation?> _readLastPlace() async {
+    try {
+      final raw = await _prefs.getString(_lastPlaceKey);
+      if (raw == null) return null;
+      final map = json.decode(raw) as Map<String, dynamic>;
+      return ResolvedLocation(
+        lat: (map['lat'] as num).toDouble(),
+        lon: (map['lon'] as num).toDouble(),
+        name: map['name'] as String,
+      );
+    } catch (e) {
+      debugPrint('LocationService: no last place: $e');
+      return null;
+    }
+  }
+
+  Future<void> _saveLastPlace(ResolvedLocation place) async {
+    try {
+      await _prefs.setString(
+        _lastPlaceKey,
+        json.encode({'lat': place.lat, 'lon': place.lon, 'name': place.name}),
+      );
+    } catch (e) {
+      debugPrint('LocationService: could not save last place: $e');
     }
   }
 

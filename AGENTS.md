@@ -11,7 +11,7 @@ Before marking any task complete or notifying the user:
 - `tool/smoke.sh` runs `integration_test/app_test.dart`: the real app with live data on a simulator or emulator, with location set to Utrecht. It starts and picks the device itself.
 - `tool/smoke.sh phone` does the same on a real Android phone over wireless adb, with its real location. It installs a separate "Open Rain Test" app. Never uninstall `com.casteleijn.openrain` from a phone: that is the user's own Google Play version with their settings. Do not publish the screenshots: they show where the user is.
 - The first start of the app shows the system's notification prompt and waits for an answer. The smoke test skips it, so test that prompt by hand.
-- KNMI's anonymous server can be slow or return errors, and the app then stays on its loading screen for up to a minute. Check the KNMI errors in the log before you look for a bug.
+- KNMI's anonymous server can be slow or return errors. The dashboard does not wait for it: it shows as soon as Open-Meteo answers, and the radar and the KNMI rain series follow, which can take up to a minute. Check the KNMI errors in the log before you look for a bug.
 - `flutter test` does not draw the map. Only the smoke test shows whether the background map works.
 - PR CI builds Android, macOS, Linux and web. A release publishes to Google Play only if all of them build. Nothing in CI builds iOS.
 - Merging a new `version:` to `main` publishes to Google Play production.
