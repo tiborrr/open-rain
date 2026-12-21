@@ -97,14 +97,4 @@ class WeatherUtils {
         locale: l10n.localeName,
         decimalDigits: digits,
       ).format(value);
-
-  /// Precipitation chip line, e.g. `1.2 mm · Light rain` for WMO code 61.
-  static String getPrecipitationChipLabel(
-    AppLocalizations l10n,
-    double mm,
-    int code,
-  ) {
-    return '${formatDecimal(l10n, mm, 1)} mm · '
-        '${getWeatherDescription(l10n, code)}';
-  }
 }

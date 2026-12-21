@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../models/weather_models.dart';
 import '../utils/rain_intensity_scale.dart';
 import '../utils/weather_utils.dart';
+import 'section_header.dart';
 
 /// Layout and axis tuning for the precipitation chart timeline.
 abstract final class _PrecipitationChartLayout {
@@ -79,7 +80,7 @@ class PrecipitationChart extends StatelessWidget {
     final maxY = RainIntensityScale.maxChartY(maxPrecip);
 
     return Container(
-      height: 220,
+      height: 236,
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: const BorderRadius.only(
@@ -87,26 +88,36 @@ class PrecipitationChart extends StatelessWidget {
           bottomRight: Radius.circular(24),
         ),
       ),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                context.l10n.precipitationHeading,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).colorScheme.onSurface,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SectionHeader(context.l10n.precipitationHeading),
+                    const SizedBox(height: 2),
+                    // The chart moves the radar, which nothing else hints at.
+                    Text(
+                      context.l10n.chartDragHint,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               AnimatedBuilder(
                 animation: controller,
                 builder: (context, child) => IconButton(
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                  tooltip: controller.isPlaying
+                      ? context.l10n.pauseRadar
+                      : context.l10n.playRadar,
                   icon: Icon(
                     controller.isPlaying ? Icons.pause : Icons.play_arrow,
                     color: Theme.of(context).colorScheme.primary,
@@ -116,7 +127,7 @@ class PrecipitationChart extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 4),
           Expanded(
             child: AnimatedBuilder(
               animation: controller,
@@ -156,7 +167,7 @@ class PrecipitationChart extends StatelessWidget {
                       .roundToDouble(),
                 );
 
-                return LineChart(
+                final chart = LineChart(
                   LineChartData(
                     lineTouchData: LineTouchData(
                       touchTooltipData: LineTouchTooltipData(
@@ -422,6 +433,36 @@ class PrecipitationChart extends StatelessWidget {
                       ),
                     ],
                   ),
+                );
+                if (forecast.times.isEmpty || maxPrecip > 0) return chart;
+                // A flat line alone reads like missing data.
+                return Stack(
+                  children: [
+                    chart,
+                    Center(
+                      child: IgnorePointer(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerHighest,
+                          child: Text(
+                            context.l10n.noRainExpected,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 );
               },
             ),

@@ -47,6 +47,18 @@
       }
     }
   },
+  "changeLocation": "Change location",
+  "@changeLocation": {
+    "description": "Accessibility label of the place name at the top, which opens the place search."
+  },
+  "searchLocation": "Search location",
+  "@searchLocation": {
+    "description": "Tooltip of the search button at the top."
+  },
+  "refresh": "Refresh",
+  "@refresh": {
+    "description": "Tooltip of the button on the radar map that reloads the weather."
+  },
   "knmiApiKeyTitle": "KNMI API key",
   "@knmiApiKeyTitle": {
     "description": "Title of the KNMI API key settings dialog, and label of its text field."
@@ -96,14 +108,13 @@
   "@currentlyHeading": {
     "description": "Heading of the current conditions card, in capitals."
   },
-  "humidity": "{percent}% Humidity",
-  "@humidity": {
-    "description": "Current relative humidity chip.",
-    "placeholders": {
-      "percent": {
-        "type": "int"
-      }
-    }
+  "humidityLabel": "Humidity",
+  "@humidityLabel": {
+    "description": "Current conditions card: label above the relative humidity."
+  },
+  "precipitationLabel": "Precipitation",
+  "@precipitationLabel": {
+    "description": "Current conditions card: label above the current precipitation in mm."
   },
   "precipitationHeading": "PRECIPITATION",
   "@precipitationHeading": {
@@ -112,6 +123,22 @@
   "chartNow": "NOW",
   "@chartNow": {
     "description": "Label of the line marking the current time in the precipitation chart, in capitals."
+  },
+  "chartDragHint": "Drag across the chart to move the radar",
+  "@chartDragHint": {
+    "description": "Precipitation chart: line under the heading saying the chart moves the radar to the time you drag to."
+  },
+  "noRainExpected": "No rain expected",
+  "@noRainExpected": {
+    "description": "Precipitation chart: shown on the chart when the forecast has no rain."
+  },
+  "playRadar": "Play radar",
+  "@playRadar": {
+    "description": "Tooltip of the button that plays the radar animation."
+  },
+  "pauseRadar": "Pause radar",
+  "@pauseRadar": {
+    "description": "Tooltip of the button that pauses the radar animation."
   },
   "rainLight": "Light",
   "@rainLight": {
@@ -128,6 +155,10 @@
   "next24Hours": "NEXT 24 HOURS",
   "@next24Hours": {
     "description": "Heading of the hourly forecast, in capitals."
+  },
+  "hourlyNow": "Now",
+  "@hourlyNow": {
+    "description": "Hourly forecast: label of the current hour, in place of its time."
   },
   "dailyOutlookHeading": "14-DAY OUTLOOK",
   "@dailyOutlookHeading": {
@@ -158,9 +189,37 @@
   "@airQualityHeading": {
     "description": "Heading of the air quality card, in capitals."
   },
-  "airQualityLive": "LIVE",
-  "@airQualityLive": {
-    "description": "Air quality card: badge saying the data is live, in capitals."
+  "airQualityLevelGood": "Good",
+  "@airQualityLevelGood": {
+    "description": "Air quality category when the European AQI is 0-20."
+  },
+  "airQualityLevelFair": "Fair",
+  "@airQualityLevelFair": {
+    "description": "Air quality category when the European AQI is 21-40."
+  },
+  "airQualityLevelModerate": "Moderate",
+  "@airQualityLevelModerate": {
+    "description": "Air quality category when the European AQI is 41-60."
+  },
+  "airQualityLevelPoor": "Poor",
+  "@airQualityLevelPoor": {
+    "description": "Air quality category when the European AQI is 61-80."
+  },
+  "airQualityLevelVeryPoor": "Very poor",
+  "@airQualityLevelVeryPoor": {
+    "description": "Air quality category when the European AQI is above 80."
+  },
+  "airQualityIndexSemantics": "Air quality index {aqi}, {level}",
+  "@airQualityIndexSemantics": {
+    "description": "Screen reader text of the air quality gauge. {level} is one of the air quality categories.",
+    "placeholders": {
+      "aqi": {
+        "type": "int"
+      },
+      "level": {
+        "type": "String"
+      }
+    }
   },
   "ozone": "OZONE",
   "@ozone": {

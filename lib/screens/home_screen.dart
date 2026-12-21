@@ -145,9 +145,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final weather = vm.weatherData!;
     final loading = vm.loadDashboard.running;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
-      child: Column(
+    return RefreshIndicator(
+      onRefresh: () => context.read<HomeViewModel>().refresh(),
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
@@ -157,34 +160,52 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   Image.asset('assets/images/logo.png', height: 40),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            _locationTitle(context, vm),
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineLarge
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 28,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Semantics(
+                        button: true,
+                        label: context.l10n.changeLocation,
+                        child: InkWell(
+                          onTap: () => _showSearchOverlay(context),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    _locationTitle(context, vm),
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineLarge
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 28,
+                                        ),
+                                  ),
                                 ),
+                                const Icon(Icons.expand_more, size: 28),
+                                if (loading) ...[
+                                  const SizedBox(width: 8),
+                                  const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                         ),
-                        if (loading) ...[
-                          const SizedBox(width: 12),
-                          const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ],
-                      ],
+                      ),
                     ),
                   ),
                   IconButton(
+                    tooltip: context.l10n.searchLocation,
                     icon: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
@@ -198,6 +219,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     onPressed: () => _showSearchOverlay(context),
                   ),
                   IconButton(
+                    tooltip: context.l10n.knmiApiKeyTitle,
                     icon: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
@@ -214,6 +236,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(height: 24),
+            if (weather.alert != null) ...[
+              SevereAlertCard(alert: weather.alert!),
+              const SizedBox(height: 16),
+            ],
             Stack(
               children: [
                 RadarMap(
@@ -223,24 +249,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   provider: radarProvider,
                 ),
                 Positioned(
-                  top: 8,
-                  right: 8,
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: _refreshFromUser,
-                      customBorder: const CircleBorder(),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.refresh, size: 20),
-                      ),
+                  top: 4,
+                  right: 4,
+                  child: IconButton(
+                    tooltip: context.l10n.refresh,
+                    onPressed: _refreshFromUser,
+                    style: IconButton.styleFrom(
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
                     ),
+                    icon: const Icon(Icons.refresh, size: 20),
                   ),
                 ),
               ],
@@ -252,17 +271,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               utcOffset: weather.utcOffset,
             ),
             const SizedBox(height: 32),
-            if (weather.alert != null) ...[
-              SevereAlertCard(alert: weather.alert!),
-              const SizedBox(height: 32),
-            ],
             CurrentConditionsCard(
               current: weather.current,
             ),
-            if (weather.airQuality != null) ...[
-              const SizedBox(height: 32),
-              AirQualityCard(airQuality: weather.airQuality!),
-            ],
             const SizedBox(height: 32),
             HourlyForecastList(
               forecast: weather.hourly,
@@ -274,9 +285,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               forecast: weather.daily,
               utcOffset: weather.utcOffset,
             ),
+            if (weather.airQuality != null) ...[
+              const SizedBox(height: 32),
+              AirQualityCard(airQuality: weather.airQuality!),
+            ],
+            const SizedBox(height: 8),
             const AttributionFooter(),
           ],
         ),
+      ),
     );
   }
 
