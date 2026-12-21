@@ -22,6 +22,9 @@ abstract final class _PrecipitationChartLayout {
 
   /// Do not label more often than this (avoids overlapping ticks on short ranges).
   static const Duration bottomAxisMinLabelInterval = Duration(minutes: 15);
+
+  /// Fixed height for the plot itself so extra header lines never squeeze it.
+  static const double chartHeight = 160;
 }
 
 class PrecipitationChart extends StatelessWidget {
@@ -78,9 +81,9 @@ class PrecipitationChart extends StatelessWidget {
     }
 
     final maxY = RainIntensityScale.maxChartY(maxPrecip);
+    final showNoRainMessage = forecast.times.isNotEmpty && maxPrecip == 0;
 
     return Container(
-      height: 236,
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: const BorderRadius.only(
@@ -90,6 +93,7 @@ class PrecipitationChart extends StatelessWidget {
       ),
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -99,6 +103,18 @@ class PrecipitationChart extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SectionHeader(context.l10n.precipitationHeading),
+                    if (showNoRainMessage) ...[
+                      const SizedBox(height: 2),
+                      // A flat line alone reads like missing data; keep it in
+                      // the header so it never covers the scrubber or tooltip.
+                      Text(
+                        context.l10n.noRainExpected,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 2),
                     // The chart moves the radar, which nothing else hints at.
                     Text(
@@ -127,8 +143,9 @@ class PrecipitationChart extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Expanded(
+          const SizedBox(height: 8),
+          SizedBox(
+            height: _PrecipitationChartLayout.chartHeight,
             child: AnimatedBuilder(
               animation: controller,
               builder: (context, child) {
@@ -167,7 +184,7 @@ class PrecipitationChart extends StatelessWidget {
                       .roundToDouble(),
                 );
 
-                final chart = LineChart(
+                return LineChart(
                   LineChartData(
                     lineTouchData: LineTouchData(
                       touchTooltipData: LineTouchTooltipData(
@@ -433,36 +450,6 @@ class PrecipitationChart extends StatelessWidget {
                       ),
                     ],
                   ),
-                );
-                if (forecast.times.isEmpty || maxPrecip > 0) return chart;
-                // A flat line alone reads like missing data.
-                return Stack(
-                  children: [
-                    chart,
-                    Center(
-                      child: IgnorePointer(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
-                          child: Text(
-                            context.l10n.noRainExpected,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
                 );
               },
             ),
