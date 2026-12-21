@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../controllers/radar_controller.dart';
 import '../models/weather_models.dart';
+import '../utils/rain_intensity_scale.dart';
 
 /// Layout and axis tuning for the precipitation chart timeline.
 abstract final class _PrecipitationChartLayout {
@@ -12,10 +13,6 @@ abstract final class _PrecipitationChartLayout {
 
   static const Duration emptyStatePastExtent = Duration(hours: 1);
   static const Duration emptyStateFutureExtent = Duration(hours: 2);
-
-  /// Default Y-axis cap when precipitation is low (mm).
-  static const double defaultMaxYMm = 5.0;
-  static const double maxYHeadroomFactor = 1.2;
 
   /// Aim for roughly this many bottom-axis labels across the visible span.
   static const int bottomAxisTargetSegmentCount = 5;
@@ -53,7 +50,12 @@ class PrecipitationChart extends StatelessWidget {
       final time = forecast.times[i];
       final val = forecast.precipitation[i];
       if (val > maxPrecip) maxPrecip = val;
-      spots.add(FlSpot(time.millisecondsSinceEpoch.toDouble(), val));
+      spots.add(
+        FlSpot(
+          time.millisecondsSinceEpoch.toDouble(),
+          RainIntensityScale.toChartY(val),
+        ),
+      );
     }
 
     double baseMinX;
@@ -72,10 +74,7 @@ class PrecipitationChart extends StatelessWidget {
           .toDouble();
     }
 
-    final maxY = maxPrecip < _PrecipitationChartLayout.defaultMaxYMm
-        ? _PrecipitationChartLayout.defaultMaxYMm
-        : (maxPrecip * _PrecipitationChartLayout.maxYHeadroomFactor)
-              .ceilToDouble();
+    final maxY = RainIntensityScale.maxChartY(maxPrecip);
 
     return Container(
       height: 220,
@@ -177,7 +176,9 @@ class PrecipitationChart extends StatelessWidget {
                             ).add(utcOffset);
                             final timeStr =
                                 '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-                            final mmStr = spot.y.toStringAsFixed(1);
+                            final mmStr = RainIntensityScale.fromChartY(
+                              spot.y,
+                            ).toStringAsFixed(1);
                             return LineTooltipItem(
                               '$timeStr\n',
                               TextStyle(
@@ -253,6 +254,29 @@ class PrecipitationChart extends StatelessWidget {
                           },
                     ),
                     extraLinesData: ExtraLinesData(
+                      horizontalLines: [
+                        for (final level in RainIntensity.values)
+                          HorizontalLine(
+                            y: RainIntensityScale.toChartY(level.minMmPerHour),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.outlineVariant,
+                            strokeWidth: 1,
+                            label: HorizontalLineLabel(
+                              show: true,
+                              alignment: Alignment.topRight,
+                              padding: const EdgeInsets.only(bottom: 2),
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    fontSize: 10,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                              labelResolver: (line) => level.label,
+                            ),
+                          ),
+                      ],
                       verticalLines: [
                         VerticalLine(
                           x: localNow
@@ -346,26 +370,9 @@ class PrecipitationChart extends StatelessWidget {
                           },
                         ),
                       ),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          interval: maxY > 10
-                              ? (maxY / 4).ceilToDouble()
-                              : (maxY <= _PrecipitationChartLayout.defaultMaxYMm
-                                    ? 1
-                                    : 2),
-                          getTitlesWidget: (value, meta) {
-                            if (value == 0) return const SizedBox.shrink();
-                            return Text(
-                              '${value.toStringAsFixed(0)} mm',
-                              style: Theme.of(
-                                context,
-                              ).textTheme.labelSmall?.copyWith(fontSize: 10),
-                            );
-                          },
-                          reservedSize: 32,
-                        ),
-                      ),
+                      // The axis is logarithmic: the Light, Moderate and
+                      // Heavy lines say more than mm ticks would.
+                      leftTitles: const AxisTitles(),
                       rightTitles: const AxisTitles(
                         
                       ),
@@ -382,6 +389,7 @@ class PrecipitationChart extends StatelessWidget {
                       LineChartBarData(
                         spots: chartSpots,
                         isCurved: true,
+                        preventCurveOverShooting: true,
                         color: Theme.of(context).colorScheme.primary,
                         barWidth: 3,
                         isStrokeCapRound: true,
