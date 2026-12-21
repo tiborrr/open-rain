@@ -25,15 +25,27 @@ void main() {
       expect(alert, isNull);
     });
 
+    // Precipitation is mm/h; heavy rain is above 20 mm/h (5 mm in 15 min).
     test('flags heavy rain in lookahead window', () {
       final alert = WeatherAlertAnalyzer.analyze(
         current: _current(),
         minutely: MinutelyForecast(
           times: List.generate(8, (i) => DateTime.utc(2024, 1, 1, 0, 15 * i)),
-          precipitation: const [0, 0, 6.0, 0, 0, 0, 0, 0],
+          precipitation: const [0, 0, 24.0, 0, 0, 0, 0, 0],
         ),
       );
       expect(alert?.kind, WeatherAlertKind.heavyRain);
+    });
+
+    test('does not flag 19 mm/h', () {
+      final alert = WeatherAlertAnalyzer.analyze(
+        current: _current(),
+        minutely: MinutelyForecast(
+          times: [DateTime.utc(2024)],
+          precipitation: const [19.0],
+        ),
+      );
+      expect(alert, isNull);
     });
 
     test('ignores heavy rain past the lookahead', () {
@@ -60,7 +72,7 @@ void main() {
         current: _current(temp: 40),
         minutely: MinutelyForecast(
           times: [DateTime.utc(2024)],
-          precipitation: const [10.0],
+          precipitation: const [40.0],
         ),
       );
       expect(alert?.kind, WeatherAlertKind.heavyRain);

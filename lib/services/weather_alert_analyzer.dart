@@ -4,8 +4,8 @@ import '../models/weather_models.dart';
 abstract final class WeatherAlertAnalyzer {
   WeatherAlertAnalyzer._();
 
-  /// Heavy-rain threshold (mm per 15-minute slot) considered "danger".
-  static const double _heavyRainMmPer15min = 5.0;
+  /// Heavy-rain intensity (mm/h) considered "danger": 5 mm in a 15-min slot.
+  static const double _heavyRainMmPerHour = 20.0;
 
   /// Number of leading 15-min slots scanned for incoming heavy rain.
   static const int _lookaheadSlots = 8;
@@ -19,7 +19,7 @@ abstract final class WeatherAlertAnalyzer {
     required MinutelyForecast minutely,
   }) {
     final upcoming = minutely.precipitation.take(_lookaheadSlots);
-    final hasHeavyRain = upcoming.any((p) => p > _heavyRainMmPer15min);
+    final hasHeavyRain = upcoming.any((p) => p > _heavyRainMmPerHour);
     if (hasHeavyRain) {
       return const WeatherAlert(kind: WeatherAlertKind.heavyRain);
     }

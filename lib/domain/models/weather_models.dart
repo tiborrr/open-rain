@@ -131,10 +131,18 @@ class HourlyForecast {
 
 class MinutelyForecast {
   final List<DateTime> times;
+
+  /// Rain intensity in mm/h at each of [times], whatever the source's step.
   final List<double> precipitation;
 
   MinutelyForecast({required this.times, required this.precipitation});
 
+  /// Open-Meteo's `minutely_15` steps per hour. Its `precipitation` is the mm
+  /// that fell in the preceding 15 minutes, so this turns it into mm/h.
+  static const int openMeteoStepsPerHour = 4;
+
+  /// Parses Open-Meteo's `minutely_15` block, converting precipitation from
+  /// mm per 15 minutes to mm/h.
   factory MinutelyForecast.fromJson(
     Map<String, dynamic> json, [
     int offsetSeconds = 0,
@@ -144,7 +152,7 @@ class MinutelyForecast {
           .map((t) => WeatherData.parseTime(t.toString(), offsetSeconds))
           .toList(),
       precipitation: (json['precipitation'] as List)
-          .map((p) => (p as num).toDouble())
+          .map((p) => (p as num).toDouble() * openMeteoStepsPerHour)
           .toList(),
     );
   }
