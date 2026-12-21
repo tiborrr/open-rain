@@ -52,7 +52,7 @@ class _RadarMapState extends State<RadarMap> {
   final MapController _mapController = MapController();
   final Set<String> _mountedFrameIds = <String>{};
 
-  static const double _initialZoom = 7.0;
+  static const double _initialZoom = 8.0;
 
   /// Radar tint applied to every tile (desaturates red/green, saturates blue)
   /// so precipitation stands out against the basemap.
