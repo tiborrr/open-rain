@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import '../l10n/l10n.dart';
 import '../models/weather_models.dart';
 import '../theme.dart';
 import '../utils/weather_utils.dart';
+import 'section_header.dart';
 
 class HourlyForecastList extends StatelessWidget {
   final HourlyForecast forecast;
@@ -20,8 +23,16 @@ class HourlyForecastList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Find the first index that is not in the past (current hour or later)
-    final nowHour = DateTime(localNow.year, localNow.month, localNow.day, localNow.hour);
+    // Find the first index that is not in the past (current hour or later).
+    // [localNow] holds the location's wall time in a UTC DateTime, like
+    // `t.add(utcOffset)` below, so build the hour as UTC too. A device-local
+    // DateTime would be off by the device's own UTC offset.
+    final nowHour = DateTime.utc(
+      localNow.year,
+      localNow.month,
+      localNow.day,
+      localNow.hour,
+    );
     final startIndex = forecast.times.indexWhere((t) {
       final localT = t.add(utcOffset);
       return localT.isAtSameMomentAs(nowHour) || localT.isAfter(nowHour);
@@ -37,35 +48,56 @@ class HourlyForecastList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          context.l10n.next24Hours,
-          style: Theme.of(context).textTheme.labelMedium,
-        ),
+        SectionHeader(context.l10n.next24Hours),
         const SizedBox(height: 16),
-        SizedBox(
-          height: cardHeight,
+        // One card around the strip, like the 14-day outlook. Separate tinted
+        // tiles per hour looked like buttons.
+        Container(
+          height: cardHeight + 24,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             itemCount: length,
-            separatorBuilder: (context, index) => const SizedBox(width: 12),
+            separatorBuilder: (context, index) => const SizedBox(width: 4),
             itemBuilder: (context, index) {
               final forecastIndex = actualStartIndex + index;
               final time = forecast.times[forecastIndex].add(utcOffset);
-              final hour = '${time.hour.toString().padLeft(2, '0')}:00';
+              final isNow = time.isAtSameMomentAs(nowHour);
+              final hour = isNow
+                  ? context.l10n.hourlyNow
+                  : '${time.hour.toString().padLeft(2, '0')}:00';
+              final code = forecast.weatherCodes[forecastIndex];
 
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(16),
-                ),
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(hour, style: Theme.of(context).textTheme.bodyMedium),
+                    Text(
+                      hour,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: isNow ? FontWeight.bold : null,
+                      ),
+                    ),
                     Icon(
-                      WeatherUtils.getWeatherIcon(forecast.weatherCodes[forecastIndex]),
-                      color: WeatherUtils.getWeatherColor(forecast.weatherCodes[forecastIndex]),
+                      WeatherUtils.getWeatherIcon(code),
+                      color: WeatherUtils.getWeatherColor(code),
+                      semanticLabel: WeatherUtils.getWeatherDescription(
+                        context.l10n,
+                        code,
+                      ),
                     ),
                     Text(
                       '${forecast.temperatures[forecastIndex].toStringAsFixed(0)}°',
@@ -115,19 +147,16 @@ class _DailyForecastListState extends State<DailyForecastList> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final localNow = DateTime.now().toUtc().add(widget.utcOffset);
-    final displayedCount = _isExpanded ? widget.forecast.times.length : 5;
+    final total = widget.forecast.times.length;
+    const collapsedCount = 5;
+    final displayedCount =
+        _isExpanded ? total : math.min(collapsedCount, total);
+    final hiddenCount = total - collapsedCount;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          l10n.dailyOutlookHeading,
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.5,
-            color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-          ),
-        ),
+        SectionHeader(l10n.dailyOutlookHeading),
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(20),
@@ -172,6 +201,10 @@ class _DailyForecastListState extends State<DailyForecastList> {
                     WeatherUtils.getWeatherIcon(widget.forecast.weatherCodes[index]),
                     color: WeatherUtils.getWeatherColor(widget.forecast.weatherCodes[index]),
                     size: 24,
+                    semanticLabel: WeatherUtils.getWeatherDescription(
+                      l10n,
+                      widget.forecast.weatherCodes[index],
+                    ),
                   ),
                   const Spacer(),
                   Flexible(
@@ -205,6 +238,7 @@ class _DailyForecastListState extends State<DailyForecastList> {
             },
           ),
         ),
+        if (hiddenCount > 0) ...[
         const SizedBox(height: 8),
         Center(
           child: TextButton.icon(
@@ -220,13 +254,14 @@ class _DailyForecastListState extends State<DailyForecastList> {
             label: Text(
               _isExpanded
                   ? l10n.showLess
-                  : l10n.showRemainingDays(widget.forecast.times.length - 5),
+                  : l10n.showRemainingDays(hiddenCount),
             ),
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.primary,
             ),
           ),
         ),
+        ],
       ],
     );
   }

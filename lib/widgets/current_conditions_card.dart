@@ -4,6 +4,7 @@ import '../l10n/l10n.dart';
 import '../models/weather_models.dart';
 import '../theme.dart';
 import '../utils/weather_utils.dart';
+import 'section_header.dart';
 
 class CurrentConditionsCard extends StatelessWidget {
   final CurrentWeather current;
@@ -17,6 +18,8 @@ class CurrentConditionsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final conditionColor = WeatherUtils.getWeatherColor(current.weatherCode);
+    final description =
+        WeatherUtils.getWeatherDescription(l10n, current.weatherCode);
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -34,14 +37,7 @@ class CurrentConditionsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            l10n.currentlyHeading,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.5,
-              color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-            ),
-          ),
+          SectionHeader(l10n.currentlyHeading),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -82,27 +78,36 @@ class CurrentConditionsCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 4),
+          Text(
+            description,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: 20),
+          const Divider(height: 1, thickness: 0.5, color: Colors.black12),
+          const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: _ConditionChip(
+                child: _ConditionStat(
                   icon: Icons.water_drop_rounded,
-                  label: l10n.humidity(current.humidity),
+                  label: l10n.humidityLabel,
+                  value: '${current.humidity}%',
                   color: const Color(0xFF007AFF),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _ConditionChip(
-                  icon: WeatherUtils.getWeatherIcon(current.weatherCode),
-                  label: WeatherUtils.getPrecipitationChipLabel(
-                    l10n,
-                    current.precipitation,
-                    current.weatherCode,
-                  ),
-                  color: WeatherUtils.getWeatherColor(current.weatherCode),
+                child: _ConditionStat(
+                  icon: Icons.umbrella_rounded,
+                  label: l10n.precipitationLabel,
+                  value:
+                      '${WeatherUtils.formatDecimal(l10n, current.precipitation, 1)} mm',
+                  color: const Color(0xFF0056D2),
                 ),
               ),
             ],
@@ -113,35 +118,50 @@ class CurrentConditionsCard extends StatelessWidget {
   }
 }
 
-class _ConditionChip extends StatelessWidget {
+/// A plain label and value. Deliberately no pill or tinted background: it is
+/// information, not a button.
+class _ConditionStat extends StatelessWidget {
   final IconData icon;
   final String label;
+  final String value;
   final Color color;
 
-  const _ConditionChip({required this.icon, required this.label, required this.color});
+  const _ConditionStat({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(20),
-      ),
+    final theme = Theme.of(context);
+    return MergeSemantics(
       child: Row(
         children: [
-          Icon(icon, size: 18, color: color),
+          Icon(icon, size: 20, color: color),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: color,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant
+                        .withValues(alpha: 0.7),
                   ),
+                ),
+                Text(
+                  value,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
