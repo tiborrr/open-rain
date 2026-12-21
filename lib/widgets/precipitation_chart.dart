@@ -278,7 +278,12 @@ class PrecipitationChart extends StatelessWidget {
                                       context,
                                     ).colorScheme.onSurfaceVariant,
                                   ),
-                              labelResolver: (line) => level.label,
+                              labelResolver: (line) => switch (level) {
+                                RainIntensity.light => context.l10n.rainLight,
+                                RainIntensity.moderate =>
+                                  context.l10n.rainModerate,
+                                RainIntensity.heavy => context.l10n.rainHeavy,
+                              },
                             ),
                           ),
                       ],

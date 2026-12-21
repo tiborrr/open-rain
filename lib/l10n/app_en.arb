@@ -113,6 +113,18 @@
   "@chartNow": {
     "description": "Label of the line marking the current time in the precipitation chart, in capitals."
   },
+  "rainLight": "Light",
+  "@rainLight": {
+    "description": "Precipitation chart: label of the line where light rain starts (0.1 mm/h)."
+  },
+  "rainModerate": "Moderate",
+  "@rainModerate": {
+    "description": "Precipitation chart: label of the line where moderate rain starts (2.5 mm/h)."
+  },
+  "rainHeavy": "Heavy",
+  "@rainHeavy": {
+    "description": "Precipitation chart: label of the line where heavy rain starts (10 mm/h)."
+  },
   "next24Hours": "NEXT 24 HOURS",
   "@next24Hours": {
     "description": "Heading of the hourly forecast, in capitals."

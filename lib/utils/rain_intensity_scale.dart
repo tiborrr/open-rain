@@ -1,15 +1,13 @@
 import 'dart:math' as math;
 
 /// How hard it rains, by intensity in mm/h (Met Office / WMO style bands).
+/// The chart labels each level's line with a translated name.
 enum RainIntensity {
-  light('Light', 0.1),
-  moderate('Moderate', 2.5),
-  heavy('Heavy', 10.0);
+  light(0.1),
+  moderate(2.5),
+  heavy(10.0);
 
-  const RainIntensity(this.label, this.minMmPerHour);
-
-  /// Text shown next to the level's line on the precipitation chart.
-  final String label;
+  const RainIntensity(this.minMmPerHour);
 
   /// Lowest intensity (mm/h) that counts as this level.
   final double minMmPerHour;
