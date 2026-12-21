@@ -53,6 +53,9 @@ class LocationService implements LocationProvider {
   Future<ResolvedLocation> getCurrentLocation() async {
     try {
       final position = await getCurrentPosition();
+      // The position stream's first fix is usually this same place: without
+      // this it would trigger a second dashboard load.
+      _lastStreamPosition = position;
       return await _placeAt(position.latitude, position.longitude);
     } catch (_) {
       return const ResolvedLocation(

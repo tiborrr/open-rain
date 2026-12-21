@@ -200,35 +200,6 @@ void main() {
       }
     });
 
-    test(
-        'getNowcast emits the weather first, then the KNMI series and frames',
-        () async {
-      final fakeProvider = _FakeRadarProvider(
-        frames: sampleFrames,
-        centerForecast: knmiForecast,
-      );
-      final weatherProvider = _FakeWeatherProvider(
-        fallbackForecast: fallbackForecast,
-      );
-
-      final service = PrecipitationNowcastService(
-        radarProvider: fakeProvider,
-        weatherProvider: weatherProvider,
-      );
-
-      final events = await service
-          .getNowcast(
-            lat: 52.3676,
-            lon: 4.9041,
-          )
-          .toList();
-
-      expect(events.first.centerForecast, equals(fallbackForecast));
-      expect(events.first.frames, isEmpty);
-      expect(events.last.centerForecast, equals(knmiForecast));
-      expect(events.last.frames.length, equals(sampleFrames.length));
-    });
-
     test('getNowcast does not wait for the radar to show the weather',
         () async {
       final radarAnswer = Completer<void>();
@@ -252,10 +223,12 @@ void main() {
 
       expect(events, hasLength(1));
       expect(events.single.centerForecast, equals(fallbackForecast));
+      expect(events.single.frames, isEmpty);
 
       radarAnswer.complete();
       await pumpEventQueue();
       expect(events.last.centerForecast, equals(knmiForecast));
+      expect(events.last.frames.length, equals(sampleFrames.length));
       await sub.cancel();
     });
 
@@ -274,14 +247,17 @@ void main() {
         weatherProvider: weatherProvider,
       );
 
-      final initial = await service
+      final events = await service
           .getNowcast(
             lat: 52.3676,
             lon: 4.9041,
           )
-          .first;
+          .toList();
 
-      expect(initial.centerForecast, equals(fallbackForecast));
+      // After KNMI answered without a usable series: still Open-Meteo's,
+      // and the radar frames are there.
+      expect(events.last.centerForecast, equals(fallbackForecast));
+      expect(events.last.frames.length, equals(sampleFrames.length));
     });
 
     test('getNowcast emits progressive neighbor updates', () async {
