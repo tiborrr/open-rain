@@ -21,19 +21,11 @@ abstract final class WeatherAlertAnalyzer {
     final upcoming = minutely.precipitation.take(_lookaheadSlots);
     final hasHeavyRain = upcoming.any((p) => p > _heavyRainMmPer15min);
     if (hasHeavyRain) {
-      return WeatherAlert(
-        title: 'Heavy Rain Warning',
-        message: 'Extreme precipitation expected in the next 2 hours.',
-        type: 'danger',
-      );
+      return const WeatherAlert(kind: WeatherAlertKind.heavyRain);
     }
 
     if (current.temperature > _heatAdvisoryC) {
-      return WeatherAlert(
-        title: 'Heat Advisory',
-        message: 'Extreme heat detected. Stay hydrated.',
-        type: 'warning',
-      );
+      return const WeatherAlert(kind: WeatherAlertKind.heat);
     }
 
     return null;

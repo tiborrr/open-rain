@@ -1,0 +1,379 @@
+{
+  "@@locale": "en",
+  "loadFailed": "Failed to load: {error}",
+  "@loadFailed": {
+    "description": "Snackbar when a refresh of the dashboard fails.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "weatherLoadFailed": "Failed to load weather data: {error}",
+  "@weatherLoadFailed": {
+    "description": "Full-screen message when no weather data could be loaded.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "unknownError": "unknown error",
+  "@unknownError": {
+    "description": "Shown in place of an error message when there is none."
+  },
+  "search": "Search",
+  "@search": {
+    "description": "Accessibility label of the place search page."
+  },
+  "searchHint": "Search for city...",
+  "@searchHint": {
+    "description": "Hint in the place search field."
+  },
+  "useCurrentLocation": "Use Current Location",
+  "@useCurrentLocation": {
+    "description": "Search page option to go back to the device location."
+  },
+  "currentLocation": "Current Location",
+  "@currentLocation": {
+    "description": "Title when the device location has no place name."
+  },
+  "fallbackLocationName": "{city} (Default)",
+  "@fallbackLocationName": {
+    "description": "Title when the device location is unavailable and the app shows a default city.",
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "knmiApiKeyTitle": "KNMI API key",
+  "@knmiApiKeyTitle": {
+    "description": "Title of the KNMI API key settings dialog, and label of its text field."
+  },
+  "knmiApiKeyExplanation": "Provide your KNMI WMS API key here for higher request limits. Leave empty to use anonymous access.",
+  "@knmiApiKeyExplanation": {
+    "description": "Settings dialog: what the KNMI API key is for."
+  },
+  "knmiApiKeyHowTo": "How to request one: create/sign in to your KNMI Developer account and request an API key for the Web Map Service (WMS) API.",
+  "@knmiApiKeyHowTo": {
+    "description": "Settings dialog: how to get a KNMI API key."
+  },
+  "knmiOpenApisPage": "Open KNMI APIs page",
+  "@knmiOpenApisPage": {
+    "description": "Settings dialog: button that opens the KNMI developer website."
+  },
+  "knmiApiKeyHint": "Paste your WMS API key",
+  "@knmiApiKeyHint": {
+    "description": "Hint in the KNMI API key text field."
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Button that closes a dialog without saving."
+  },
+  "save": "Save",
+  "@save": {
+    "description": "Button that saves the settings."
+  },
+  "knmiAnonymousAccess": "Switched to anonymous KNMI access.",
+  "@knmiAnonymousAccess": {
+    "description": "Snackbar after the KNMI API key was removed."
+  },
+  "knmiApiKeySaved": "KNMI API key saved.",
+  "@knmiApiKeySaved": {
+    "description": "Snackbar after the KNMI API key was saved."
+  },
+  "knmiApiKeySaveFailed": "Could not save key: {error}",
+  "@knmiApiKeySaveFailed": {
+    "description": "Settings dialog error when the key could not be saved.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "currentlyHeading": "CURRENTLY",
+  "@currentlyHeading": {
+    "description": "Heading of the current conditions card, in capitals."
+  },
+  "humidity": "{percent}% Humidity",
+  "@humidity": {
+    "description": "Current relative humidity chip.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "precipitationHeading": "PRECIPITATION",
+  "@precipitationHeading": {
+    "description": "Heading of the precipitation chart, in capitals."
+  },
+  "chartNow": "NOW",
+  "@chartNow": {
+    "description": "Label of the line marking the current time in the precipitation chart, in capitals."
+  },
+  "rainLight": "Light",
+  "@rainLight": {
+    "description": "Precipitation chart: label of the line where light rain starts (0.1 mm/h)."
+  },
+  "rainModerate": "Moderate",
+  "@rainModerate": {
+    "description": "Precipitation chart: label of the line where moderate rain starts (2.5 mm/h)."
+  },
+  "rainHeavy": "Heavy",
+  "@rainHeavy": {
+    "description": "Precipitation chart: label of the line where heavy rain starts (10 mm/h)."
+  },
+  "next24Hours": "NEXT 24 HOURS",
+  "@next24Hours": {
+    "description": "Heading of the hourly forecast, in capitals."
+  },
+  "dailyOutlookHeading": "14-DAY OUTLOOK",
+  "@dailyOutlookHeading": {
+    "description": "Heading of the daily forecast, in capitals."
+  },
+  "today": "Today",
+  "@today": {
+    "description": "Daily forecast: the current day."
+  },
+  "tomorrow": "Tomorrow",
+  "@tomorrow": {
+    "description": "Daily forecast: the next day."
+  },
+  "showLess": "Show less",
+  "@showLess": {
+    "description": "Button that collapses the daily forecast."
+  },
+  "showRemainingDays": "{count, plural, =1{Show remaining day} other{Show remaining {count} days}}",
+  "@showRemainingDays": {
+    "description": "Button that expands the daily forecast with the hidden days.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "airQualityHeading": "AIR QUALITY & HEALTH",
+  "@airQualityHeading": {
+    "description": "Heading of the air quality card, in capitals."
+  },
+  "airQualityLive": "LIVE",
+  "@airQualityLive": {
+    "description": "Air quality card: badge saying the data is live, in capitals."
+  },
+  "ozone": "OZONE",
+  "@ozone": {
+    "description": "Air quality card: ozone level, in capitals."
+  },
+  "airQualityGood": "Perfect for outdoor activities.",
+  "@airQualityGood": {
+    "description": "Air quality advice when the European AQI is 0-20."
+  },
+  "airQualityFair": "Enjoy your outdoor time.",
+  "@airQualityFair": {
+    "description": "Air quality advice when the European AQI is 21-40."
+  },
+  "airQualityModerate": "Sensitive groups should reduce exertion.",
+  "@airQualityModerate": {
+    "description": "Air quality advice when the European AQI is 41-60."
+  },
+  "airQualityPoor": "Consider moving activities indoors.",
+  "@airQualityPoor": {
+    "description": "Air quality advice when the European AQI is 61-80."
+  },
+  "airQualityVeryPoor": "Stay indoors and keep windows closed.",
+  "@airQualityVeryPoor": {
+    "description": "Air quality advice when the European AQI is above 80."
+  },
+  "heavyRainAlertTitle": "Heavy Rain Warning",
+  "@heavyRainAlertTitle": {
+    "description": "Title of the alert when heavy rain is coming."
+  },
+  "heavyRainAlertMessage": "Extreme precipitation expected in the next 2 hours.",
+  "@heavyRainAlertMessage": {
+    "description": "Text of the alert when heavy rain is coming."
+  },
+  "heatAlertTitle": "Heat Advisory",
+  "@heatAlertTitle": {
+    "description": "Title of the alert when it is very hot."
+  },
+  "heatAlertMessage": "Extreme heat detected. Stay hydrated.",
+  "@heatAlertMessage": {
+    "description": "Text of the alert when it is very hot."
+  },
+  "attributionWeatherData": "Weather data by Open-Meteo.com",
+  "@attributionWeatherData": {
+    "description": "Footer link to the weather data provider."
+  },
+  "attributionRadar": "Radar by KNMI",
+  "@attributionRadar": {
+    "description": "Footer link to the radar data provider."
+  },
+  "attributionOpenStreetMap": "Data from OpenStreetMap",
+  "@attributionOpenStreetMap": {
+    "description": "Footer link to the OpenStreetMap copyright page."
+  },
+  "privacyPolicy": "Privacy policy",
+  "@privacyPolicy": {
+    "description": "Footer link to the privacy policy."
+  },
+  "rainNowTitle": "Rain now",
+  "@rainNowTitle": {
+    "description": "Notification title when rain starts now."
+  },
+  "rainSoonTitle": "Rain in {minutes} min",
+  "@rainSoonTitle": {
+    "description": "Notification title when rain starts in a few minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "rainNowBody": "Rain is starting. Expected to last about {duration} min.",
+  "@rainNowBody": {
+    "description": "Notification text when rain starts now.",
+    "placeholders": {
+      "duration": {
+        "type": "int"
+      }
+    }
+  },
+  "rainSoonBody": "Rain starts in {minutes} min. Expected to last about {duration} min.",
+  "@rainSoonBody": {
+    "description": "Notification text when rain starts in a few minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "duration": {
+        "type": "int"
+      }
+    }
+  },
+  "rainAlertsChannelName": "Rain alerts",
+  "@rainAlertsChannelName": {
+    "description": "Android notification settings: name of the rain alert category."
+  },
+  "rainAlertsChannelDescription": "Notifies you about 20 minutes before rain reaches your location.",
+  "@rainAlertsChannelDescription": {
+    "description": "Android notification settings: what the rain alerts do."
+  },
+  "weatherClearSky": "Clear sky",
+  "@weatherClearSky": {
+    "description": "Weather description for WMO code 0."
+  },
+  "weatherMainlyClear": "Mainly clear",
+  "@weatherMainlyClear": {
+    "description": "Weather description for WMO code 1."
+  },
+  "weatherPartlyCloudy": "Partly cloudy",
+  "@weatherPartlyCloudy": {
+    "description": "Weather description for WMO code 2."
+  },
+  "weatherOvercast": "Overcast",
+  "@weatherOvercast": {
+    "description": "Weather description for WMO code 3."
+  },
+  "weatherFog": "Fog",
+  "@weatherFog": {
+    "description": "Weather description for WMO code 45."
+  },
+  "weatherRimeFog": "Rime fog",
+  "@weatherRimeFog": {
+    "description": "Weather description for WMO code 48."
+  },
+  "weatherLightDrizzle": "Light drizzle",
+  "@weatherLightDrizzle": {
+    "description": "Weather description for WMO code 51."
+  },
+  "weatherModerateDrizzle": "Moderate drizzle",
+  "@weatherModerateDrizzle": {
+    "description": "Weather description for WMO code 53."
+  },
+  "weatherHeavyDrizzle": "Heavy drizzle",
+  "@weatherHeavyDrizzle": {
+    "description": "Weather description for WMO code 55."
+  },
+  "weatherLightFreezingDrizzle": "Light freezing drizzle",
+  "@weatherLightFreezingDrizzle": {
+    "description": "Weather description for WMO code 56."
+  },
+  "weatherDenseFreezingDrizzle": "Dense freezing drizzle",
+  "@weatherDenseFreezingDrizzle": {
+    "description": "Weather description for WMO code 57."
+  },
+  "weatherLightRain": "Light rain",
+  "@weatherLightRain": {
+    "description": "Weather description for WMO code 61."
+  },
+  "weatherModerateRain": "Moderate rain",
+  "@weatherModerateRain": {
+    "description": "Weather description for WMO code 63."
+  },
+  "weatherHeavyRain": "Heavy rain",
+  "@weatherHeavyRain": {
+    "description": "Weather description for WMO code 65."
+  },
+  "weatherLightFreezingRain": "Light freezing rain",
+  "@weatherLightFreezingRain": {
+    "description": "Weather description for WMO code 66."
+  },
+  "weatherHeavyFreezingRain": "Heavy freezing rain",
+  "@weatherHeavyFreezingRain": {
+    "description": "Weather description for WMO code 67."
+  },
+  "weatherLightSnow": "Light snow",
+  "@weatherLightSnow": {
+    "description": "Weather description for WMO code 71."
+  },
+  "weatherModerateSnow": "Moderate snow",
+  "@weatherModerateSnow": {
+    "description": "Weather description for WMO code 73."
+  },
+  "weatherHeavySnow": "Heavy snow",
+  "@weatherHeavySnow": {
+    "description": "Weather description for WMO code 75."
+  },
+  "weatherSnowGrains": "Snow grains",
+  "@weatherSnowGrains": {
+    "description": "Weather description for WMO code 77."
+  },
+  "weatherLightRainShowers": "Light rain showers",
+  "@weatherLightRainShowers": {
+    "description": "Weather description for WMO code 80."
+  },
+  "weatherModerateRainShowers": "Moderate rain showers",
+  "@weatherModerateRainShowers": {
+    "description": "Weather description for WMO code 81."
+  },
+  "weatherViolentRainShowers": "Violent rain showers",
+  "@weatherViolentRainShowers": {
+    "description": "Weather description for WMO code 82."
+  },
+  "weatherLightSnowShowers": "Light snow showers",
+  "@weatherLightSnowShowers": {
+    "description": "Weather description for WMO code 85."
+  },
+  "weatherHeavySnowShowers": "Heavy snow showers",
+  "@weatherHeavySnowShowers": {
+    "description": "Weather description for WMO code 86."
+  },
+  "weatherThunderstorm": "Thunderstorm",
+  "@weatherThunderstorm": {
+    "description": "Weather description for WMO code 95."
+  },
+  "weatherThunderstormAndHail": "Thunderstorm & hail",
+  "@weatherThunderstormAndHail": {
+    "description": "Weather description for WMO code 96."
+  },
+  "weatherSevereThunderstormAndHail": "Severe thunderstorm & hail",
+  "@weatherSevereThunderstormAndHail": {
+    "description": "Weather description for WMO code 99."
+  },
+  "weatherCloudy": "Cloudy",
+  "@weatherCloudy": {
+    "description": "Weather description for an unknown WMO code."
+  }
+}

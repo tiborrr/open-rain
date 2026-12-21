@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../services/location_service.dart';
 import '../utils/result.dart';
 import '../view_models/home_view_model.dart';
@@ -59,8 +60,8 @@ class _LocationSearchOverlayState extends State<LocationSearchOverlay> {
             title: TextField(
               controller: _searchController,
               autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'Search for city...',
+              decoration: InputDecoration(
+                hintText: context.l10n.searchHint,
                 border: InputBorder.none,
               ),
               onChanged: _performSearch,
@@ -72,7 +73,7 @@ class _LocationSearchOverlayState extends State<LocationSearchOverlay> {
               children: [
                 ListTile(
                   leading: const Icon(Icons.my_location),
-                  title: const Text('Use Current Location'),
+                  title: Text(context.l10n.useCurrentLocation),
                   onTap: () {
                     viewModel.resetToGps();
                     Navigator.pop(context);

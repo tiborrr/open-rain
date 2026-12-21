@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/l10n.dart';
 import '../models/weather_models.dart';
 import '../theme.dart';
 import '../utils/weather_utils.dart';
@@ -37,7 +38,7 @@ class HourlyForecastList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'NEXT 24 HOURS',
+          context.l10n.next24Hours,
           style: Theme.of(context).textTheme.labelMedium,
         ),
         const SizedBox(height: 16),
@@ -98,20 +99,21 @@ class DailyForecastList extends StatefulWidget {
 class _DailyForecastListState extends State<DailyForecastList> {
   bool _isExpanded = false;
 
-  String _formatDate(DateTime date, DateTime localNow) {
+  String _formatDate(AppLocalizations l10n, DateTime date, DateTime localNow) {
     final diff = DateTime(date.year, date.month, date.day)
         .difference(DateTime(localNow.year, localNow.month, localNow.day))
         .inDays;
 
     return switch (diff) {
-      0 => 'Today',
-      1 => 'Tomorrow',
-      _ => DateFormat('EEE d').format(date),
+      0 => l10n.today,
+      1 => l10n.tomorrow,
+      _ => DateFormat.E(l10n.localeName).addPattern('d').format(date),
     };
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final localNow = DateTime.now().toUtc().add(widget.utcOffset);
     final displayedCount = _isExpanded ? widget.forecast.times.length : 5;
 
@@ -119,7 +121,7 @@ class _DailyForecastListState extends State<DailyForecastList> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '14-DAY OUTLOOK',
+          l10n.dailyOutlookHeading,
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
             fontWeight: FontWeight.bold,
             letterSpacing: 0.5,
@@ -147,7 +149,7 @@ class _DailyForecastListState extends State<DailyForecastList> {
             separatorBuilder: (context, index) => const Divider(height: 32, thickness: 0.5, color: Colors.black12),
             itemBuilder: (context, index) {
               final date = widget.forecast.times[index].add(widget.utcOffset);
-              final dateStr = _formatDate(date, localNow);
+              final dateStr = _formatDate(l10n, date, localNow);
               
               return Row(
                 children: [
@@ -215,7 +217,11 @@ class _DailyForecastListState extends State<DailyForecastList> {
               _isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, 
               size: 20,
             ),
-            label: Text(_isExpanded ? 'Show less' : 'Show remaining 9 days'),
+            label: Text(
+              _isExpanded
+                  ? l10n.showLess
+                  : l10n.showRemainingDays(widget.forecast.times.length - 5),
+            ),
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(context).colorScheme.primary,
             ),

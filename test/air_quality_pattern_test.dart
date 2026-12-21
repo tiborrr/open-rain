@@ -3,40 +3,20 @@ import 'package:flutter_weather/domain/models/weather_models.dart';
 
 void main() {
   group('AirQuality pattern matching', () {
-    test('status matches relational ranges correctly', () {
-      expect(AirQuality(aqi: 10, pm2_5: 5, ozone: 20).status, 'Good');
-      expect(AirQuality(aqi: 20, pm2_5: 5, ozone: 20).status, 'Good');
-      expect(AirQuality(aqi: 21, pm2_5: 5, ozone: 20).status, 'Fair');
-      expect(AirQuality(aqi: 40, pm2_5: 5, ozone: 20).status, 'Fair');
-      expect(AirQuality(aqi: 41, pm2_5: 5, ozone: 20).status, 'Moderate');
-      expect(AirQuality(aqi: 60, pm2_5: 5, ozone: 20).status, 'Moderate');
-      expect(AirQuality(aqi: 61, pm2_5: 5, ozone: 20).status, 'Poor');
-      expect(AirQuality(aqi: 80, pm2_5: 5, ozone: 20).status, 'Poor');
-      expect(AirQuality(aqi: 81, pm2_5: 5, ozone: 20).status, 'Very Poor');
-      expect(AirQuality(aqi: 150, pm2_5: 5, ozone: 20).status, 'Very Poor');
-    });
+    test('level matches relational ranges correctly', () {
+      AirQualityLevel level(int aqi) =>
+          AirQuality(aqi: aqi, pm2_5: 5, ozone: 20).level;
 
-    test('recommendation matches relational ranges correctly', () {
-      expect(
-        AirQuality(aqi: 15, pm2_5: 5, ozone: 20).recommendation,
-        'Perfect for outdoor activities.',
-      );
-      expect(
-        AirQuality(aqi: 35, pm2_5: 5, ozone: 20).recommendation,
-        'Enjoy your outdoor time.',
-      );
-      expect(
-        AirQuality(aqi: 55, pm2_5: 5, ozone: 20).recommendation,
-        'Sensitive groups should reduce exertion.',
-      );
-      expect(
-        AirQuality(aqi: 75, pm2_5: 5, ozone: 20).recommendation,
-        'Consider moving activities indoors.',
-      );
-      expect(
-        AirQuality(aqi: 95, pm2_5: 5, ozone: 20).recommendation,
-        'Stay indoors and keep windows closed.',
-      );
+      expect(level(10), AirQualityLevel.good);
+      expect(level(20), AirQualityLevel.good);
+      expect(level(21), AirQualityLevel.fair);
+      expect(level(40), AirQualityLevel.fair);
+      expect(level(41), AirQualityLevel.moderate);
+      expect(level(60), AirQualityLevel.moderate);
+      expect(level(61), AirQualityLevel.poor);
+      expect(level(80), AirQualityLevel.poor);
+      expect(level(81), AirQualityLevel.veryPoor);
+      expect(level(150), AirQualityLevel.veryPoor);
     });
   });
 }

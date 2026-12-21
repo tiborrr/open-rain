@@ -33,8 +33,7 @@ void main() {
           precipitation: const [0, 0, 6.0, 0, 0, 0, 0, 0],
         ),
       );
-      expect(alert?.type, 'danger');
-      expect(alert?.title, contains('Heavy Rain'));
+      expect(alert?.kind, WeatherAlertKind.heavyRain);
     });
 
     test('ignores heavy rain past the lookahead', () {
@@ -53,7 +52,7 @@ void main() {
         current: _current(temp: 36),
         minutely: MinutelyForecast(times: const [], precipitation: const []),
       );
-      expect(alert?.type, 'warning');
+      expect(alert?.kind, WeatherAlertKind.heat);
     });
 
     test('rain takes precedence over heat', () {
@@ -64,7 +63,7 @@ void main() {
           precipitation: const [10.0],
         ),
       );
-      expect(alert?.type, 'danger');
+      expect(alert?.kind, WeatherAlertKind.heavyRain);
     });
   });
 }

@@ -86,14 +86,12 @@ void main() {
         lon: 5.0,
         name: 'Utrecht',
         isFallback: true,
-        fallbackMessage: 'Warning',
       );
 
       expect(loc1, equals(loc2));
       expect(loc1.hashCode, equals(loc2.hashCode));
       expect(loc1, isNot(equals(loc3)));
       expect(loc3.isFallback, isTrue);
-      expect(loc3.fallbackMessage, 'Warning');
     });
 
     test('LocationResult equality and getters', () {
@@ -123,7 +121,6 @@ void main() {
       expect(resolved.lat, LocationService.defaultFallbackLat);
       expect(resolved.lon, LocationService.defaultFallbackLon);
       expect(resolved.name, LocationService.defaultFallbackName);
-      expect(resolved.fallbackMessage, contains('Location disabled'));
     });
 
     test('getCurrentLocation returns resolved coordinate and city name on success', () async {
@@ -134,7 +131,6 @@ void main() {
       expect(resolved.lat, 51.9244);
       expect(resolved.lon, 4.4777);
       expect(resolved.name, 'Rotterdam');
-      expect(resolved.fallbackMessage, isNull);
     });
   });
 

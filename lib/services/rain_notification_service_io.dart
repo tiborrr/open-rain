@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../l10n/l10n.dart';
 import 'rain_check_runner.dart';
 import 'rain_forecast_analyzer.dart';
 
@@ -114,38 +115,27 @@ Future<void> _showRainNotification(
   FlutterLocalNotificationsPlugin plugin,
   RainForecast forecast,
 ) async {
-  final untilMin = forecast.untilStart.inMinutes;
-  final durMin = forecast.duration.inMinutes;
+  final l10n = deviceLocalizations();
   await plugin.show(
     id: _notificationId,
-    title: _titleFor(untilMin),
-    body: _bodyFor(untilMin, durMin),
-    notificationDetails: const NotificationDetails(
+    title: rainNotificationTitle(l10n, forecast),
+    body: rainNotificationBody(l10n, forecast),
+    notificationDetails: NotificationDetails(
       android: AndroidNotificationDetails(
         _channelId,
-        _channelName,
-        channelDescription: _channelDescription,
+        l10n.rainAlertsChannelName,
+        channelDescription: l10n.rainAlertsChannelDescription,
         importance: Importance.high,
         priority: Priority.high,
         category: AndroidNotificationCategory.alarm,
       ),
-      iOS: DarwinNotificationDetails(
+      iOS: const DarwinNotificationDetails(
         presentAlert: true,
         presentSound: true,
       ),
     ),
   );
 }
-
-String _titleFor(int untilMin) => switch (untilMin) {
-      <= 1 => 'Rain now',
-      _ => 'Rain in $untilMin min',
-    };
-
-String _bodyFor(int untilMin, int durMin) => switch (untilMin) {
-      <= 1 => 'Rain is starting. Expected to last about $durMin min.',
-      _ => 'Rain starts in $untilMin min. Expected to last about $durMin min.',
-    };
 
 // -----------------------------------------------------------------------------
 // Identifiers. `_periodicUniqueName` MUST match the BGTaskScheduler identifier
@@ -157,7 +147,4 @@ const String _periodicUniqueName = 'com.casteleijn.openrain.rainCheck';
 const String _periodicTaskName = 'rainCheck';
 
 const String _channelId = 'rain_alerts';
-const String _channelName = 'Rain alerts';
-const String _channelDescription =
-    'Notifies you about 20 minutes before rain reaches your location.';
 const int _notificationId = 1001;

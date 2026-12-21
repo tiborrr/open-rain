@@ -25,7 +25,9 @@ class LocationSelection {
 
   final double lat;
   final double lon;
-  final String name;
+
+  /// `null` when the place has no name: the UI shows "Current Location".
+  final String? name;
 }
 
 /// View-model for the dashboard screen.
@@ -80,8 +82,8 @@ class HomeViewModel extends ChangeNotifier {
 
   WeatherData? _weatherData;
   List<RadarFrame> _radarFrames = const [];
-  String _currentLocationName = 'Unknown Location';
-  String? _locationFallbackMessage;
+  String? _currentLocationName;
+  bool _usingFallbackLocation = false;
 
   /// Run the dashboard load. Argument `null` ⇒ resolve via GPS.
   late final Command1<void, LocationSelection?> loadDashboard;
@@ -99,12 +101,14 @@ class HomeViewModel extends ChangeNotifier {
   bool get useGps => _useGps;
   WeatherData? get weatherData => _weatherData;
   List<RadarFrame> get radarFrames => _radarFrames;
-  String get currentLocationName => _currentLocationName;
+  /// `null` when the place has no name: the UI shows "Current Location".
+  String? get currentLocationName => _currentLocationName;
   String? get knmiApiKey => _knmiApiKey;
 
-  /// Soft warning shown when GPS fell back to Amsterdam (the load itself
-  /// still succeeded, so this is *not* the command error).
-  String? get locationFallbackMessage => _locationFallbackMessage;
+  /// True when the device location was unavailable and the dashboard shows
+  /// the default city (the load itself still succeeded, so this is *not* the
+  /// command error).
+  bool get usingFallbackLocation => _usingFallbackLocation;
 
   /// True only on the first load before any data is available.
   bool get isInitialLoading => loadDashboard.running && _weatherData == null;
@@ -117,6 +121,7 @@ class HomeViewModel extends ChangeNotifier {
     _useGps = false;
     _manualLocation = LocationSelection(lat: lat, lon: lon, name: name);
     _currentLocationName = name;
+    _usingFallbackLocation = false;
     final isDifferent = _weatherData == null ||
         _weatherData!.current.lat != lat ||
         _weatherData!.current.lon != lon;
@@ -133,7 +138,7 @@ class HomeViewModel extends ChangeNotifier {
   Future<void> resetToGps() {
     _useGps = true;
     _manualLocation = null;
-    _currentLocationName = 'Current Location';
+    _currentLocationName = null;
     notifyListeners();
     return loadDashboard.execute(null);
   }
@@ -209,7 +214,6 @@ class HomeViewModel extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<Result<void>> _loadDashboard(LocationSelection? selection) async {
-    _locationFallbackMessage = null;
     await _nowcastSubscription?.cancel();
     _nowcastSubscription = null;
 
@@ -222,6 +226,7 @@ class HomeViewModel extends ChangeNotifier {
         _weatherData!.current.lon != lon;
 
     _currentLocationName = resolved.name;
+    _usingFallbackLocation = resolved.isFallback;
     if (isDifferent) {
       _weatherData = null;
       _radarFrames = const [];
@@ -274,7 +279,8 @@ class HomeViewModel extends ChangeNotifier {
   // Helpers
   // ---------------------------------------------------------------------------
 
-  Future<({double lat, double lon, String name})> _resolveLocation(
+  Future<({double lat, double lon, String? name, bool isFallback})>
+      _resolveLocation(
     LocationSelection? selection,
   ) async {
     final effectiveSelection = selection ?? (!_useGps ? _manualLocation : null);
@@ -283,15 +289,16 @@ class HomeViewModel extends ChangeNotifier {
         lat: effectiveSelection.lat,
         lon: effectiveSelection.lon,
         name: effectiveSelection.name,
+        isFallback: false,
       );
     }
 
     final resolved = await _locationProvider.getCurrentLocation();
-    _locationFallbackMessage = resolved.fallbackMessage;
     return (
       lat: resolved.lat,
       lon: resolved.lon,
       name: resolved.name,
+      isFallback: resolved.isFallback,
     );
   }
 }

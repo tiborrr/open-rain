@@ -4,8 +4,10 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../controllers/radar_controller.dart';
+import '../l10n/l10n.dart';
 import '../models/weather_models.dart';
 import '../utils/rain_intensity_scale.dart';
+import '../utils/weather_utils.dart';
 
 /// Layout and axis tuning for the precipitation chart timeline.
 abstract final class _PrecipitationChartLayout {
@@ -93,7 +95,7 @@ class PrecipitationChart extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'PRECIPITATION',
+                context.l10n.precipitationHeading,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: Theme.of(context).colorScheme.onSurface,
@@ -176,9 +178,11 @@ class PrecipitationChart extends StatelessWidget {
                             ).add(utcOffset);
                             final timeStr =
                                 '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-                            final mmStr = RainIntensityScale.fromChartY(
-                              spot.y,
-                            ).toStringAsFixed(1);
+                            final mmStr = WeatherUtils.formatDecimal(
+                              context.l10n,
+                              RainIntensityScale.fromChartY(spot.y),
+                              1,
+                            );
                             return LineTooltipItem(
                               '$timeStr\n',
                               TextStyle(
@@ -274,7 +278,12 @@ class PrecipitationChart extends StatelessWidget {
                                       context,
                                     ).colorScheme.onSurfaceVariant,
                                   ),
-                              labelResolver: (line) => level.label,
+                              labelResolver: (line) => switch (level) {
+                                RainIntensity.light => context.l10n.rainLight,
+                                RainIntensity.moderate =>
+                                  context.l10n.rainModerate,
+                                RainIntensity.heavy => context.l10n.rainHeavy,
+                              },
                             ),
                           ),
                       ],
@@ -300,7 +309,7 @@ class PrecipitationChart extends StatelessWidget {
                                   fontWeight: FontWeight.bold,
                                   fontSize: 9,
                                 ),
-                            labelResolver: (line) => 'NOW',
+                            labelResolver: (line) => context.l10n.chartNow,
                           ),
                         ),
                         if (controller.currentFrame != null)
