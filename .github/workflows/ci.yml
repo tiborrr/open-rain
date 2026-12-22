@@ -56,17 +56,16 @@ jobs:
 
   # A release reaches Google Play only if these build too, so find breakage in
   # the PR. release.yml builds them itself, hence only for pull requests.
+  # macOS and iOS are never built on GitHub runners: they are built on the
+  # owner's MacBook (tool/release_macos.sh, tool/smoke.sh ios).
   other-builds:
     name: Build ${{ matrix.target }}
     if: github.event_name == 'pull_request'
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { target: macos, os: macos-latest }
-          - { target: linux, os: ubuntu-latest }
-          - { target: web, os: ubuntu-latest }
+        target: [ linux, web ]
 
     steps:
       - uses: actions/checkout@v7

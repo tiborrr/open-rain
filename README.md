@@ -57,6 +57,8 @@ The source SVGs for reuse elsewhere are in `branding/`.
 
 Merge a new `version:` in `pubspec.yaml` to `main`. `release.yml` then runs CI, publishes the signed bundle to Google Play (production plus the open and internal testing tracks), and creates the tag and GitHub release. The build number after `+` is ignored; CI assigns it.
 
+macOS and iOS are built on a Mac, not in GitHub Actions. Once the GitHub release exists, run `tool/release_macos.sh` on a Mac to build the macOS app from the release tag and attach `open-rain-<version>-macos.zip` to the release.
+
 To rehearse, run the **Release** workflow by hand with the `internal` track. Google Play access is keyless (Workload Identity Federation), and the signing key lives in the `playstore-release` environment.
 
 ## Attribution
