@@ -32,6 +32,7 @@ class PrecipitationChart extends StatelessWidget {
   final RadarController controller;
   final DateTime localNow;
   final Duration utcOffset;
+  final bool isRadarLoading;
 
   const PrecipitationChart({
     super.key,
@@ -39,6 +40,7 @@ class PrecipitationChart extends StatelessWidget {
     required this.controller,
     required this.localNow,
     this.utcOffset = Duration.zero,
+    this.isRadarLoading = false,
   });
 
   @override
@@ -96,52 +98,96 @@ class PrecipitationChart extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SectionHeader(context.l10n.precipitationHeading),
-                    if (showNoRainMessage) ...[
-                      const SizedBox(height: 2),
-                      // A flat line alone reads like missing data; keep it in
-                      // the header so it never covers the scrubber or tooltip.
-                      Text(
-                        context.l10n.noRainExpected,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          AnimatedBuilder(
+            animation: controller,
+            builder: (context, child) {
+              final hasFrames = controller.frames.isNotEmpty;
+              final waitingForFirstRadar = isRadarLoading && !hasFrames;
+              return Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SectionHeader(context.l10n.precipitationHeading),
+                        if (showNoRainMessage) ...[
+                          const SizedBox(height: 2),
+                          // A flat line alone reads like missing data; keep it in
+                          // the header so it never covers the scrubber or tooltip.
+                          Text(
+                            context.l10n.noRainExpected,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                        if (waitingForFirstRadar) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            context.l10n.loadingPrecipitation,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ] else if (hasFrames) ...[
+                          const SizedBox(height: 2),
+                          // The chart moves the radar, which nothing else hints at.
+                          Text(
+                            context.l10n.chartDragHint,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (waitingForFirstRadar)
+                    IconButton(
+                      tooltip: context.l10n.loadingRadar,
+                      onPressed: null,
+                      icon: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
-                    ],
-                    const SizedBox(height: 2),
-                    // The chart moves the radar, which nothing else hints at.
-                    Text(
-                      context.l10n.chartDragHint,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    )
+                  else
+                    IconButton(
+                      tooltip: controller.isPlaying
+                          ? context.l10n.pauseRadar
+                          : context.l10n.playRadar,
+                      icon: Icon(
+                        controller.isPlaying ? Icons.pause : Icons.play_arrow,
+                        color: hasFrames
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.onSurfaceVariant
+                                .withValues(alpha: 0.38),
                       ),
+                      onPressed: hasFrames
+                          ? () => controller.togglePlay()
+                          : null,
                     ),
-                  ],
-                ),
-              ),
-              AnimatedBuilder(
-                animation: controller,
-                builder: (context, child) => IconButton(
-                  tooltip: controller.isPlaying
-                      ? context.l10n.pauseRadar
-                      : context.l10n.playRadar,
-                  icon: Icon(
-                    controller.isPlaying ? Icons.pause : Icons.play_arrow,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  onPressed: () => controller.togglePlay(),
-                ),
-              ),
-            ],
+                ],
+              );
+            },
           ),
           const SizedBox(height: 8),
           SizedBox(

@@ -22,6 +22,22 @@
   "@unknownError": {
     "description": "Shown in place of an error message when there is none."
   },
+  "findingLocation": "Finding your location…",
+  "@findingLocation": {
+    "description": "Shown on the loading screen while the app looks up the device's location."
+  },
+  "loadingWeather": "Loading weather…",
+  "@loadingWeather": {
+    "description": "Shown on the loading screen while fetching the weather forecast."
+  },
+  "loadingRadar": "Loading radar…",
+  "@loadingRadar": {
+    "description": "Shown on the radar map and play button tooltip while radar data or tiles are loading."
+  },
+  "loadingPrecipitation": "Updating with live radar…",
+  "@loadingPrecipitation": {
+    "description": "Precipitation chart: subtitle shown while waiting for the live KNMI radar precipitation forecast."
+  },
   "search": "Search",
   "@search": {
     "description": "Accessibility label of the place search page."

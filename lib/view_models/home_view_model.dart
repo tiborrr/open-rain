@@ -84,6 +84,9 @@ class HomeViewModel extends ChangeNotifier {
   List<RadarFrame> _radarFrames = const [];
   String? _currentLocationName;
   bool _usingFallbackLocation = false;
+  bool _isResolvingLocation = false;
+  bool _isRadarLoading = false;
+  bool _isUserRefreshPending = false;
 
   /// Run the dashboard load. Argument `null` ⇒ resolve via GPS.
   late final Command1<void, LocationSelection?> loadDashboard;
@@ -113,6 +116,16 @@ class HomeViewModel extends ChangeNotifier {
   /// True only on the first load before any data is available.
   bool get isInitialLoading => loadDashboard.running && _weatherData == null;
 
+  /// True while resolving the device's GPS location before fetching weather.
+  bool get isResolvingLocation => _isResolvingLocation;
+
+  /// True while radar frames and the KNMI precipitation series at the pin
+  /// are still loading in the background.
+  bool get isRadarLoading => _isRadarLoading;
+
+  /// True after an explicit user [refresh] until its radar fetch finishes.
+  bool get isUserRefreshPending => _isUserRefreshPending;
+
   // ---------------------------------------------------------------------------
   // User intent helpers
   // ---------------------------------------------------------------------------
@@ -122,6 +135,9 @@ class HomeViewModel extends ChangeNotifier {
     _manualLocation = LocationSelection(lat: lat, lon: lon, name: name);
     _currentLocationName = name;
     _usingFallbackLocation = false;
+    _isResolvingLocation = false;
+    _isRadarLoading = true;
+    _isUserRefreshPending = false;
     final isDifferent = _weatherData == null ||
         _weatherData!.current.lat != lat ||
         _weatherData!.current.lon != lon;
@@ -139,6 +155,9 @@ class HomeViewModel extends ChangeNotifier {
     _useGps = true;
     _manualLocation = null;
     _currentLocationName = null;
+    _isResolvingLocation = true;
+    _isRadarLoading = true;
+    _isUserRefreshPending = false;
     notifyListeners();
     return loadDashboard.execute(null);
   }
@@ -150,7 +169,10 @@ class HomeViewModel extends ChangeNotifier {
   /// pinned a manual location, we refresh *that* location.
   Future<void> refresh({LocationSelection? selection}) {
     _forceRadarRefresh = true;
+    _isRadarLoading = true;
+    _isUserRefreshPending = true;
     _nowcastService.invalidateCaches();
+    notifyListeners();
     return loadDashboard.execute(selection);
   }
 
@@ -214,10 +236,23 @@ class HomeViewModel extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<Result<void>> _loadDashboard(LocationSelection? selection) async {
-    await _nowcastSubscription?.cancel();
+    _isRadarLoading = true;
+    final needsGps = selection == null && (_useGps || _manualLocation == null);
+    if (needsGps) {
+      _isResolvingLocation = true;
+    }
+    final existingSubscription = _nowcastSubscription;
     _nowcastSubscription = null;
+    if (existingSubscription != null) {
+      await existingSubscription.cancel();
+    }
 
-    final resolved = await _resolveLocation(selection);
+    final ({double lat, double lon, String? name, bool isFallback}) resolved;
+    try {
+      resolved = await _resolveLocation(selection);
+    } finally {
+      _isResolvingLocation = false;
+    }
     final lat = resolved.lat;
     final lon = resolved.lon;
 
@@ -250,8 +285,14 @@ class HomeViewModel extends ChangeNotifier {
         )
         .listen(
           (nowcast) {
-            _radarFrames = nowcast.frames;
+            if (nowcast.frames.isNotEmpty) {
+              _radarFrames = nowcast.frames;
+            }
             _weatherData = nowcast.weather;
+            _isRadarLoading = nowcast.isRadarLoading;
+            if (!nowcast.isRadarLoading) {
+              _isUserRefreshPending = false;
+            }
             notifyListeners();
 
             if (!completer.isCompleted) {
@@ -260,10 +301,23 @@ class HomeViewModel extends ChangeNotifier {
           },
           onError: (Object error) {
             debugPrint('Nowcast stream error: $error');
+            _isRadarLoading = false;
+            _isUserRefreshPending = false;
+            notifyListeners();
             if (!completer.isCompleted) {
               completer.complete(Result<void>.err(
                 error is Exception ? error : Exception(error.toString()),
               ));
+            }
+          },
+          onDone: () {
+            if (_isRadarLoading || _isUserRefreshPending) {
+              _isRadarLoading = false;
+              _isUserRefreshPending = false;
+              notifyListeners();
+            }
+            if (!completer.isCompleted) {
+              completer.complete(const Result<void>.ok(null));
             }
           },
         );

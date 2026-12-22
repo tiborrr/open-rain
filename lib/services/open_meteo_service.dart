@@ -51,42 +51,46 @@ class OpenMeteoService implements WeatherProvider {
     final dailyKey = 'weather_daily_${lat}_$lon';
     final airQualityKey = 'weather_air_quality_${lat}_$lon';
 
-    // 1. Optimistic / SWR: check if cached entries exist for core weather data
-    final cachedMinutely = await _cache.readStale(minutelyKey);
-    final cachedHourly = await _cache.readStale(hourlyKey);
-    final cachedDaily = await _cache.readStale(dailyKey);
-    final cachedAirQuality = await _cache.readStale(airQualityKey);
-
+    // 1. Optimistic / SWR: check if cached entries exist for core weather data.
+    // On an explicit forceRefresh, skip emitting stale cached data so the UI
+    // keeps showing its refresh indicator until fresh network data arrives (and
+    // surfaces network errors instead of silently succeeding with stale data).
     var emittedCached = false;
-    if ((cachedMinutely, cachedHourly, cachedDaily) case (
-      final Map<dynamic, dynamic> minutely,
-      final Map<dynamic, dynamic> hourly,
-      final Map<dynamic, dynamic> daily,
-    )) {
-      try {
-        final weather = _parseWeatherData(
-          minutelyJson: Map<String, dynamic>.from(minutely),
-          hourlyJson: Map<String, dynamic>.from(hourly),
-          dailyJson: Map<String, dynamic>.from(daily),
-          airQualityJson: switch (cachedAirQuality) {
-            final Map<dynamic, dynamic> aq => Map<String, dynamic>.from(aq),
-            _ => const <String, dynamic>{},
-          },
-        );
-        yield Result.ok(weather);
-        emittedCached = true;
-      } catch (e) {
-        debugPrint('OpenMeteoService: failed to parse cached weather: $e');
-      }
-    }
+    if (!forceRefresh) {
+      final cachedMinutely = await _cache.readStale(minutelyKey);
+      final cachedHourly = await _cache.readStale(hourlyKey);
+      final cachedDaily = await _cache.readStale(dailyKey);
+      final cachedAirQuality = await _cache.readStale(airQualityKey);
 
-    // If not force refreshing, check if all cached data is fresh
-    if (!forceRefresh && emittedCached) {
-      final minFresh = await _cache.read(minutelyKey) != null;
-      final hrFresh = await _cache.read(hourlyKey) != null;
-      final dailyFresh = await _cache.read(dailyKey) != null;
-      if (minFresh && hrFresh && dailyFresh) {
-        return;
+      if ((cachedMinutely, cachedHourly, cachedDaily) case (
+        final Map<dynamic, dynamic> minutely,
+        final Map<dynamic, dynamic> hourly,
+        final Map<dynamic, dynamic> daily,
+      )) {
+        try {
+          final weather = _parseWeatherData(
+            minutelyJson: Map<String, dynamic>.from(minutely),
+            hourlyJson: Map<String, dynamic>.from(hourly),
+            dailyJson: Map<String, dynamic>.from(daily),
+            airQualityJson: switch (cachedAirQuality) {
+              final Map<dynamic, dynamic> aq => Map<String, dynamic>.from(aq),
+              _ => const <String, dynamic>{},
+            },
+          );
+          yield Result.ok(weather);
+          emittedCached = true;
+        } catch (e) {
+          debugPrint('OpenMeteoService: failed to parse cached weather: $e');
+        }
+      }
+
+      if (emittedCached) {
+        final minFresh = await _cache.read(minutelyKey) != null;
+        final hrFresh = await _cache.read(hourlyKey) != null;
+        final dailyFresh = await _cache.read(dailyKey) != null;
+        if (minFresh && hrFresh && dailyFresh) {
+          return;
+        }
       }
     }
 

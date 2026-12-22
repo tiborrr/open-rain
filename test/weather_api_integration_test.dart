@@ -212,5 +212,22 @@ void main() {
           .first;
       expect(result, isA<Ok<WeatherData>>());
     });
+
+    test('forceRefresh skips stale cache emission and waits for network',
+        () async {
+      // Populate the cache first.
+      final initial = await weatherProvider
+          .fetchWeather(lat: 52.3676, lon: 4.9041)
+          .toList();
+      expect(initial, hasLength(1));
+
+      // A forced refresh must emit only the fresh network result (1 event),
+      // not an immediate cached emission followed by network.
+      final refreshed = await weatherProvider
+          .fetchWeather(lat: 52.3676, lon: 4.9041, forceRefresh: true)
+          .toList();
+      expect(refreshed, hasLength(1));
+      expect(refreshed.single, isA<Ok<WeatherData>>());
+    });
   });
 }

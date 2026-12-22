@@ -12,6 +12,7 @@ class PrecipitationNowcast {
   const PrecipitationNowcast({
     required this.weather,
     required this.frames,
+    this.isRadarLoading = false,
   });
 
   /// Full weather data for the location (current, hourly, daily, minutely nowcast, and neighbors).
@@ -19,6 +20,10 @@ class PrecipitationNowcast {
 
   /// Radar frames clipped to the visible forecast time window.
   final List<RadarFrame> frames;
+
+  /// True while radar frames and the radar precipitation series at the pin
+  /// are still being fetched.
+  final bool isRadarLoading;
 
   /// Convenience getter for the primary precipitation series.
   MinutelyForecast get centerForecast => weather.minutely;
@@ -29,10 +34,12 @@ class PrecipitationNowcast {
   PrecipitationNowcast copyWith({
     WeatherData? weather,
     List<RadarFrame>? frames,
+    bool? isRadarLoading,
   }) {
     return PrecipitationNowcast(
       weather: weather ?? this.weather,
       frames: frames ?? this.frames,
+      isRadarLoading: isRadarLoading ?? this.isRadarLoading,
     );
   }
 
@@ -42,8 +49,10 @@ class PrecipitationNowcast {
       other is PrecipitationNowcast &&
           runtimeType == other.runtimeType &&
           weather == other.weather &&
-          listEquals(frames, other.frames);
+          listEquals(frames, other.frames) &&
+          isRadarLoading == other.isRadarLoading;
 
   @override
-  int get hashCode => weather.hashCode ^ Object.hashAll(frames);
+  int get hashCode =>
+      Object.hash(weather, Object.hashAll(frames), isRadarLoading);
 }

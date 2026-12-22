@@ -75,10 +75,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<RadarFrame> _syncedFrames = const [];
 
   /// Radar frames arrive after the dashboard is already showing, once KNMI
-  /// has answered. Hand new ones to the animation as they come.
+  /// has answered. Hand new ones to the animation as they come, and clear the
+  /// animation only when switching locations (when weatherData is cleared).
   void _syncRadarFrames() {
     final frames = _viewModel?.radarFrames ?? const <RadarFrame>[];
-    if (frames.isEmpty || listEquals(frames, _syncedFrames)) return;
+    if (frames.isEmpty && _viewModel?.weatherData != null) return;
+    if (listEquals(frames, _syncedFrames)) return;
     _syncedFrames = frames;
     _radarController.updateFrames(frames, initialTime: DateTime.now().toUtc());
   }
@@ -114,7 +116,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           listenable: vm.loadDashboard,
           builder: (context, _) {
             if (vm.isInitialLoading) {
-              return const Center(child: CircularProgressIndicator());
+              final status = vm.isResolvingLocation
+                  ? context.l10n.findingLocation
+                  : context.l10n.loadingWeather;
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 16),
+                      if (vm.currentLocationName != null) ...[
+                        Text(
+                          vm.currentLocationName!,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+                      Text(
+                        status,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              );
             }
             final data = vm.weatherData;
             if (data == null) {
@@ -144,6 +176,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   ) {
     final weather = vm.weatherData!;
     final loading = vm.loadDashboard.running;
+    final refreshing = loading || vm.isUserRefreshPending;
 
     return RefreshIndicator(
       onRefresh: () => context.read<HomeViewModel>().refresh(),
@@ -247,19 +280,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   lon: weather.current.lon,
                   controller: _radarController,
                   provider: radarProvider,
+                  isLoading: vm.isRadarLoading && vm.radarFrames.isEmpty,
                 ),
                 Positioned(
                   top: 4,
                   right: 4,
                   child: IconButton(
                     tooltip: context.l10n.refresh,
-                    onPressed: _refreshFromUser,
+                    onPressed: refreshing ? null : _refreshFromUser,
                     style: IconButton.styleFrom(
                       backgroundColor: Theme.of(
                         context,
                       ).colorScheme.surfaceContainerHighest,
+                      disabledBackgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
                     ),
-                    icon: const Icon(Icons.refresh, size: 20),
+                    icon: refreshing
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          )
+                        : const Icon(Icons.refresh, size: 20),
                   ),
                 ),
               ],
@@ -269,6 +315,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               controller: _radarController,
               localNow: weather.localNow,
               utcOffset: weather.utcOffset,
+              isRadarLoading: vm.isRadarLoading,
             ),
             const SizedBox(height: 32),
             CurrentConditionsCard(
@@ -378,39 +425,66 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text(l10n.cancel),
-                ),
-                FilledButton(
-                  onPressed: () async {
-                    final key = controller.text.trim();
-                    await vm.updateKnmiApiKey.execute(
-                      key.isEmpty ? null : key,
-                    );
-                    if (!mounted) return;
-                    if (vm.updateKnmiApiKey.completed) {
-                      if (dialogContext.mounted) {
-                        Navigator.of(dialogContext).pop();
-                      }
-                      scaffoldMessenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            key.isEmpty
-                                ? l10n.knmiAnonymousAccess
-                                : l10n.knmiApiKeySaved,
-                          ),
+                ListenableBuilder(
+                  listenable: vm.updateKnmiApiKey,
+                  builder: (context, _) {
+                    final saving = vm.updateKnmiApiKey.running;
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton(
+                          onPressed: saving
+                              ? null
+                              : () => Navigator.of(dialogContext).pop(),
+                          child: Text(l10n.cancel),
                         ),
-                      );
-                    } else if (vm.updateKnmiApiKey.error) {
-                      setState(() {
-                        saveError = l10n.knmiApiKeySaveFailed(
-                          '${vm.updateKnmiApiKey.errorObject}',
-                        );
-                      });
-                    }
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: saving
+                              ? null
+                              : () async {
+                                  final key = controller.text.trim();
+                                  await vm.updateKnmiApiKey.execute(
+                                    key.isEmpty ? null : key,
+                                  );
+                                  if (!mounted) return;
+                                  if (vm.updateKnmiApiKey.completed) {
+                                    if (dialogContext.mounted) {
+                                      Navigator.of(dialogContext).pop();
+                                    }
+                                    scaffoldMessenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          key.isEmpty
+                                              ? l10n.knmiAnonymousAccess
+                                              : l10n.knmiApiKeySaved,
+                                        ),
+                                      ),
+                                    );
+                                  } else if (vm.updateKnmiApiKey.error) {
+                                    setState(() {
+                                      saveError = l10n.knmiApiKeySaveFailed(
+                                        '${vm.updateKnmiApiKey.errorObject}',
+                                      );
+                                    });
+                                  }
+                                },
+                          child: saving
+                              ? SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onPrimary,
+                                  ),
+                                )
+                              : Text(l10n.save),
+                        ),
+                      ],
+                    );
                   },
-                  child: Text(l10n.save),
                 ),
               ],
             );

@@ -12,8 +12,10 @@ void main() {
         persistedKnmiApiKey: null,
       ),
     );
-    // The app starts in loading/initial state — a progress indicator is shown.
+    // The app starts in loading/initial state — a progress indicator and
+    // status label are shown.
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Finding your location…'), findsOneWidget);
   });
 
   testWidgets('HomeScreen respects system insets via SafeArea', (

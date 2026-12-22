@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/controllers/radar_controller.dart';
 import 'package:flutter_weather/l10n/l10n.dart';
+import 'package:flutter_weather/models/radar_frame.dart';
 import 'package:flutter_weather/models/weather_models.dart';
 import 'package:flutter_weather/widgets/precipitation_chart.dart';
 import 'package:material_ui/material_ui.dart';
@@ -67,6 +68,56 @@ void main() {
     expect(find.text('No rain expected'), findsNothing);
   });
 
+  testWidgets('shows loading state while waiting for radar frames and enables play once loaded', (
+    tester,
+  ) async {
+    final controller = RadarController();
+    addTearDown(controller.dispose);
+    final now = DateTime.utc(2026, 12, 21, 19, 30);
+
+    await tester.pumpWidget(
+      _app(
+        PrecipitationChart(
+          forecast: _forecast([0.0, 0.5, 1.0]),
+          controller: controller,
+          localNow: now,
+          isRadarLoading: true,
+        ),
+      ),
+    );
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Updating with live radar…'), findsOneWidget);
+    expect(find.byIcon(Icons.play_arrow), findsNothing);
+    expect(find.text('Drag across the chart to move the radar'), findsNothing);
+
+    // Once radar frames arrive, playback controls and drag hint appear.
+    controller.setFrames([
+      RadarFrame(frameId: 'f1', time: now),
+      RadarFrame(frameId: 'f2', time: now.add(const Duration(minutes: 5))),
+    ]);
+    await tester.pumpWidget(
+      _app(
+        PrecipitationChart(
+          forecast: _forecast([0.0, 0.5, 1.0]),
+          controller: controller,
+          localNow: now,
+        ),
+      ),
+    );
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+    expect(find.text('Drag across the chart to move the radar'), findsOneWidget);
+
+    // When radar finished without frames, play button is disabled and drag hint is hidden.
+    controller.updateFrames(const []);
+    await tester.pump();
+    final playButton = tester.widget<IconButton>(find.byType(IconButton));
+    expect(playButton.onPressed, isNull);
+    expect(find.text('Drag across the chart to move the radar'), findsNothing);
+  });
+
   testWidgets('renders without overflow on narrow width and 2x text scale', (
     tester,
   ) async {
@@ -79,29 +130,32 @@ void main() {
     final now = DateTime.utc(2026, 12, 21, 19, 30);
 
     for (final locale in AppLocalizations.supportedLocales) {
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          locale: locale,
-          home: MediaQuery(
-            data: const MediaQueryData(
-              size: Size(320, 600),
-              textScaler: TextScaler.linear(2.0),
-            ),
-            child: Scaffold(
-              body: SingleChildScrollView(
-                child: PrecipitationChart(
-                  forecast: _forecast(List.filled(24, 0.0)),
-                  controller: controller,
-                  localNow: now,
+      for (final isRadarLoading in [true, false]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: locale,
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(320, 600),
+                textScaler: TextScaler.linear(2.0),
+              ),
+              child: Scaffold(
+                body: SingleChildScrollView(
+                  child: PrecipitationChart(
+                    forecast: _forecast(List.filled(24, 0.0)),
+                    controller: controller,
+                    localNow: now,
+                    isRadarLoading: isRadarLoading,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
+        );
+        expect(tester.takeException(), isNull);
+      }
     }
   });
 }
