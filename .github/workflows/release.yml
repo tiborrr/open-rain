@@ -3,7 +3,9 @@ name: Release
 # Every push to main whose pubspec.yaml version has no GitHub release yet is
 # released: CI → builds → Google Play (production, open and internal testing) →
 # tag + GitHub release.
-# To ship, merge a version bump. Nothing else is manual.
+# To ship, merge a version bump. The macOS zip is the one manual step: it is
+# built on the owner's MacBook, never on a GitHub runner, and attached to the
+# release afterwards with tool/release_macos.sh.
 #
 # Run it by hand to send the current main to Play's internal track (a rehearsal,
 # no GitHub release), or to retry production.
@@ -144,39 +146,6 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks" android/key.properties
 
-  # ── macOS App ────────────────────────────────────────────────────────────────
-  macos:
-    name: Build macOS App
-    needs: [ plan, ci ]
-    if: needs.plan.outputs.track == 'production'
-    runs-on: macos-latest
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: ${{ env.FLUTTER_CHANNEL }}
-          cache: true
-
-      - run: flutter pub get
-
-      - name: Build macOS
-        run: flutter build macos --release
-
-      - name: Archive .app as zip
-        run: |
-          mkdir -p dist
-          cd build/macos/Build/Products/Release
-          zip -r --symlinks \
-            "$GITHUB_WORKSPACE/dist/open-rain-${{ needs.plan.outputs.version }}-macos.zip" \
-            flutter_weather.app
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: macos-app
-          path: dist/open-rain-${{ needs.plan.outputs.version }}-macos.zip
-
   # ── Linux Bundle ─────────────────────────────────────────────────────────────
   linux:
     name: Build Linux Bundle
@@ -253,8 +222,8 @@ jobs:
   # ── Google Play ──────────────────────────────────────────────────────────────
   play:
     name: Publish to Google Play
-    needs: [ plan, android, macos, linux, web ]
-    # The desktop and web builds are skipped for an internal-track run.
+    needs: [ plan, android, linux, web ]
+    # The Linux and web builds are skipped for an internal-track run.
     if: ${{ !cancelled() && !failure() && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     environment: playstore-release
@@ -312,6 +281,5 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             artifacts/android/open-rain-${{ needs.plan.outputs.version }}.apk
-            artifacts/macos-app/open-rain-${{ needs.plan.outputs.version }}-macos.zip
             artifacts/linux-bundle/open-rain-${{ needs.plan.outputs.version }}-linux.zip
             artifacts/web-build/open-rain-${{ needs.plan.outputs.version }}-web.zip

@@ -13,8 +13,9 @@ Before marking any task complete or notifying the user:
 - The first start of the app shows the system's notification prompt and waits for an answer. The smoke test skips it, so test that prompt by hand.
 - KNMI's anonymous server can be slow or return errors. The dashboard does not wait for it: it shows as soon as Open-Meteo answers, and the radar and the KNMI rain series follow, which can take up to a minute. Check the KNMI errors in the log before you look for a bug.
 - `flutter test` does not draw the map. Only the smoke test shows whether the background map works.
-- PR CI builds Android, macOS, Linux and web. A release publishes to Google Play only if all of them build. Nothing in CI builds iOS.
-- Merging a new `version:` to `main` publishes to Google Play production.
+- PR CI builds Android, Linux and web. A release publishes to Google Play only if all of them build.
+- **macOS and iOS are built on the user's MacBook, never on GitHub runners** (hosted or self-hosted). Do not add `macos-*` runners or a self-hosted runner to any workflow: the repo is public and macOS runners are often unavailable. For macOS/iOS changes, build and test locally (`tool/flutter build macos`, `tool/smoke.sh ios`).
+- Merging a new `version:` to `main` publishes to Google Play production. After the release workflow has created the GitHub release, run `tool/release_macos.sh` on the MacBook to build the macOS app and attach `open-rain-<version>-macos.zip` to it (`--dry-run` builds without uploading).
 
 ## Tool Execution Protocol
 - **Chunk Replacement**: Always inspect tool responses from `multi_replace_file_content`. If any chunk reports `target content not found in file`, re-read the target file with `view_file` and resolve line mismatches before proceeding.
