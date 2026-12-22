@@ -224,11 +224,42 @@ void main() {
       expect(events, hasLength(1));
       expect(events.single.centerForecast, equals(fallbackForecast));
       expect(events.single.frames, isEmpty);
+      expect(events.single.isRadarLoading, isTrue);
 
       radarAnswer.complete();
       await pumpEventQueue();
       expect(events.last.centerForecast, equals(knmiForecast));
       expect(events.last.frames.length, equals(sampleFrames.length));
+      expect(events.last.isRadarLoading, isFalse);
+      await sub.cancel();
+    });
+
+    test('getNowcast clears isRadarLoading when radar returns empty frames',
+        () async {
+      final radarAnswer = Completer<void>();
+      final fakeProvider = _SlowRadarProvider(
+        radarAnswer.future,
+      );
+      final service = PrecipitationNowcastService(
+        radarProvider: fakeProvider,
+        weatherProvider: _FakeWeatherProvider(
+          fallbackForecast: fallbackForecast,
+        ),
+      );
+
+      final events = <PrecipitationNowcast>[];
+      final sub = service
+          .getNowcast(lat: 52.3676, lon: 4.9041)
+          .listen(events.add);
+      await pumpEventQueue();
+
+      expect(events, hasLength(1));
+      expect(events.single.isRadarLoading, isTrue);
+
+      radarAnswer.complete();
+      await pumpEventQueue();
+      expect(events.last.isRadarLoading, isFalse);
+      expect(events.last.frames, isEmpty);
       await sub.cancel();
     });
 

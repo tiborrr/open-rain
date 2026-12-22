@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/models/radar_frame.dart';
 import 'package:flutter_weather/models/radar_layer_config.dart';
@@ -128,6 +130,30 @@ class _NoKnmiSeriesRadar extends _KnmiStyleRadar {
   }) async => const Result.ok(null);
 }
 
+class _DelayedRadar extends _KnmiStyleRadar {
+  _DelayedRadar(this.gate);
+  Completer<void> gate;
+
+  @override
+  Future<Result<List<RadarFrame>>> fetchRadarFrames({
+    bool forceRefresh = false,
+  }) async {
+    await gate.future;
+    return super.fetchRadarFrames(forceRefresh: forceRefresh);
+  }
+}
+
+class _DelayedLocationProvider extends _FixedLocationProvider {
+  _DelayedLocationProvider(this.gate);
+  final Completer<void> gate;
+
+  @override
+  Future<ResolvedLocation> getCurrentLocation() async {
+    await gate.future;
+    return super.getCurrentLocation();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -225,6 +251,110 @@ void main() {
 
       await future;
       expect(vm.currentLocationName, 'Test'); // from _FixedLocationProvider
+    },
+  );
+
+  test(
+    'HomeViewModel keeps isRadarLoading true after weather arrives until radar finishes',
+    () async {
+      final radarGate = Completer<void>();
+      final vm = HomeViewModel(
+        nowcastService: PrecipitationNowcastService(
+          radarProvider: _DelayedRadar(radarGate),
+          weatherProvider: _OpenMeteoWithMinutely(),
+        ),
+        locationProvider: _FixedLocationProvider(),
+      );
+
+      await vm.loadDashboard.execute(
+        const LocationSelection(lat: 52.0, lon: 5.0, name: 'Test'),
+      );
+
+      // Dashboard is already visible with weather, while radar is still loading.
+      expect(vm.weatherData, isNotNull);
+      expect(vm.loadDashboard.running, isFalse);
+      expect(vm.isRadarLoading, isTrue);
+      expect(vm.radarFrames, isEmpty);
+
+      radarGate.complete();
+      await pumpEventQueue();
+      expect(vm.isRadarLoading, isFalse);
+      expect(vm.radarFrames, isNotEmpty);
+    },
+  );
+
+  test(
+    'HomeViewModel preserves existing radar frames during same-location reload',
+    () async {
+      final radar = _DelayedRadar(Completer<void>()..complete());
+      final vm = HomeViewModel(
+        nowcastService: PrecipitationNowcastService(
+          radarProvider: radar,
+          weatherProvider: _OpenMeteoWithMinutely(),
+        ),
+        locationProvider: _FixedLocationProvider(),
+      );
+
+      await vm.loadDashboard.execute(null);
+      await pumpEventQueue();
+      expect(vm.radarFrames, isNotEmpty);
+      final initialFrames = List<RadarFrame>.from(vm.radarFrames);
+
+      // Simulate a background poll / app resume at the same location with slow KNMI.
+      final nextRadarGate = Completer<void>();
+      radar.gate = nextRadarGate;
+      await vm.loadDashboard.execute(null);
+
+      // Existing frames must stay available while the new radar fetch is in flight,
+      // and background polls do not flag an explicit user refresh.
+      expect(vm.radarFrames, equals(initialFrames));
+      expect(vm.isRadarLoading, isTrue);
+      expect(vm.isUserRefreshPending, isFalse);
+
+      nextRadarGate.complete();
+      await pumpEventQueue();
+      expect(vm.isRadarLoading, isFalse);
+      expect(vm.radarFrames, isNotEmpty);
+
+      // Explicit user refresh keeps isUserRefreshPending true until radar completes.
+      final refreshRadarGate = Completer<void>();
+      radar.gate = refreshRadarGate;
+      await vm.refresh();
+
+      expect(vm.loadDashboard.running, isFalse);
+      expect(vm.isRadarLoading, isTrue);
+      expect(vm.isUserRefreshPending, isTrue);
+      expect(vm.radarFrames, equals(initialFrames));
+
+      refreshRadarGate.complete();
+      await pumpEventQueue();
+      expect(vm.isRadarLoading, isFalse);
+      expect(vm.isUserRefreshPending, isFalse);
+    },
+  );
+
+  test(
+    'HomeViewModel tracks isResolvingLocation while waiting for GPS',
+    () async {
+      final gpsGate = Completer<void>();
+      final vm = HomeViewModel(
+        nowcastService: PrecipitationNowcastService(
+          radarProvider: _KnmiStyleRadar(),
+          weatherProvider: _OpenMeteoWithMinutely(),
+        ),
+        locationProvider: _DelayedLocationProvider(gpsGate),
+      );
+
+      final future = vm.loadDashboard.execute(null);
+      await pumpEventQueue();
+
+      expect(vm.isInitialLoading, isTrue);
+      expect(vm.isResolvingLocation, isTrue);
+
+      gpsGate.complete();
+      await future;
+      expect(vm.isResolvingLocation, isFalse);
+      expect(vm.weatherData, isNotNull);
     },
   );
 }

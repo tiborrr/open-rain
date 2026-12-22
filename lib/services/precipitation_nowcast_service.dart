@@ -79,6 +79,7 @@ class PrecipitationNowcastService {
     WeatherData? weather;
     var frames = const <RadarFrame>[];
     MinutelyForecast? radarSeries;
+    var radarLoading = true;
     final neighbors = <LatLng, MinutelyForecast>{};
 
     MinutelyForecast series() => radarSeries ?? fallback ?? weather!.minutely;
@@ -93,6 +94,7 @@ class PrecipitationNowcastService {
             neighbors: Map.unmodifiable(neighbors),
           ),
           frames: _alignFramesToMinutely(frames, minutely),
+          isRadarLoading: radarLoading,
         ),
       );
     }
@@ -118,18 +120,22 @@ class PrecipitationNowcastService {
     }
 
     Future<void> loadRadar() async {
-      final allFrames =
-          preloadedFrames ?? await getRadarFrames(forceRefresh: forceRefresh);
-      if (done() || allFrames.isEmpty) return;
-      final center = await _fetchCenterSeries(
-        lat: lat,
-        lon: lon,
-        frames: allFrames,
-      );
-      if (done()) return;
-      frames = allFrames;
-      radarSeries = center;
-      emit();
+      try {
+        final allFrames =
+            preloadedFrames ?? await getRadarFrames(forceRefresh: forceRefresh);
+        if (done() || allFrames.isEmpty) return;
+        final center = await _fetchCenterSeries(
+          lat: lat,
+          lon: lon,
+          frames: allFrames,
+        );
+        if (done()) return;
+        frames = allFrames;
+        radarSeries = center;
+      } finally {
+        radarLoading = false;
+        emit();
+      }
     }
 
     void run() async {

@@ -24,9 +24,15 @@ class KnmiTileProvider extends TileProvider {
   static void bumpImageCacheGeneration() => _imageCacheGeneration++;
 
   final int _cacheGeneration;
+  final VoidCallback? onNetworkLoadStart;
+  final VoidCallback? onNetworkLoadEnd;
 
-  KnmiTileProvider({required this.apiClient, Map<String, String>? headers})
-      : _cacheGeneration = _imageCacheGeneration,
+  KnmiTileProvider({
+    required this.apiClient,
+    Map<String, String>? headers,
+    this.onNetworkLoadStart,
+    this.onNetworkLoadEnd,
+  })  : _cacheGeneration = _imageCacheGeneration,
         super(headers: headers ?? {});
 
   @override
@@ -37,6 +43,8 @@ class KnmiTileProvider extends TileProvider {
       apiClient: apiClient,
       headers: headers,
       cacheGeneration: _cacheGeneration,
+      onNetworkLoadStart: onNetworkLoadStart,
+      onNetworkLoadEnd: onNetworkLoadEnd,
     );
   }
 }
@@ -47,12 +55,16 @@ class _KnmiTileImage extends ImageProvider<_KnmiTileImage> {
   final KnmiApiClient apiClient;
   final Map<String, String>? headers;
   final int cacheGeneration;
+  final VoidCallback? onNetworkLoadStart;
+  final VoidCallback? onNetworkLoadEnd;
 
   const _KnmiTileImage(
     this.url, {
     required this.apiClient,
     this.headers,
     required this.cacheGeneration,
+    this.onNetworkLoadStart,
+    this.onNetworkLoadEnd,
   });
 
   @override
@@ -83,6 +95,7 @@ class _KnmiTileImage extends ImageProvider<_KnmiTileImage> {
     StreamController<ImageChunkEvent> chunkEvents,
     ImageDecoderCallback decode,
   ) async {
+    var notifiedNetworkStart = false;
     try {
       final cached = KnmiRasterTileCache.instance.get(key.url);
       if (cached != null && cached.isNotEmpty) {
@@ -94,6 +107,11 @@ class _KnmiTileImage extends ImageProvider<_KnmiTileImage> {
           PaintingBinding.instance.imageCache.evict(key);
         });
         return await _transparent();
+      }
+
+      if (key.onNetworkLoadStart != null) {
+        notifiedNetworkStart = true;
+        scheduleMicrotask(key.onNetworkLoadStart!);
       }
 
       final result = await key.apiClient.get(
@@ -124,6 +142,9 @@ class _KnmiTileImage extends ImageProvider<_KnmiTileImage> {
       });
       rethrow;
     } finally {
+      if (notifiedNetworkStart && key.onNetworkLoadEnd != null) {
+        scheduleMicrotask(key.onNetworkLoadEnd!);
+      }
       unawaited(chunkEvents.close());
     }
   }

@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../controllers/radar_controller.dart';
+import '../l10n/l10n.dart';
 import '../models/radar_frame.dart';
 import '../providers/radar_provider.dart';
 import '../utils/throttled_tile_provider.dart';
@@ -35,6 +36,7 @@ class RadarMap extends StatefulWidget {
   final double lon;
   final RadarController controller;
   final RadarProvider provider;
+  final bool isLoading;
 
   const RadarMap({
     super.key,
@@ -42,6 +44,7 @@ class RadarMap extends StatefulWidget {
     required this.lon,
     required this.controller,
     required this.provider,
+    this.isLoading = false,
   });
 
   @override
@@ -51,8 +54,13 @@ class RadarMap extends StatefulWidget {
 class _RadarMapState extends State<RadarMap> {
   final MapController _mapController = MapController();
   final Set<String> _mountedFrameIds = <String>{};
+  int _pendingTileRequests = 0;
+  bool _hasLoadedRadarTile = false;
 
   static const double _initialZoom = 8.0;
+
+  bool get _showLoadingOverlay =>
+      widget.isLoading || (!_hasLoadedRadarTile && _pendingTileRequests > 0);
 
   /// Radar tint applied to every tile (desaturates red/green, saturates blue)
   /// so precipitation stands out against the basemap.
@@ -66,7 +74,11 @@ class _RadarMapState extends State<RadarMap> {
   @override
   void didUpdateWidget(RadarMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.isLoading && !oldWidget.isLoading) {
+      _hasLoadedRadarTile = false;
+    }
     if (widget.lat != oldWidget.lat || widget.lon != oldWidget.lon) {
+      _hasLoadedRadarTile = false;
       // Reading [MapController.camera] before [FlutterMap] has rendered once
       // throws (see flutter_map MapControllerImpl). Location can update on the
       // first dashboard frame while the map is still attaching — defer the move.
@@ -75,6 +87,25 @@ class _RadarMapState extends State<RadarMap> {
         final zoom = _mapController.camera.zoom;
         _mapController.move(LatLng(widget.lat, widget.lon), zoom);
       });
+    }
+  }
+
+  void _onTileLoadStart() {
+    if (!mounted) return;
+    final wasShowing = _showLoadingOverlay;
+    _pendingTileRequests++;
+    if (!wasShowing && _showLoadingOverlay) {
+      setState(() {});
+    }
+  }
+
+  void _onTileLoadEnd() {
+    if (!mounted) return;
+    final wasShowing = _showLoadingOverlay;
+    if (_pendingTileRequests > 0) _pendingTileRequests--;
+    _hasLoadedRadarTile = true;
+    if (wasShowing && !_showLoadingOverlay) {
+      setState(() {});
     }
   }
 
@@ -97,36 +128,108 @@ class _RadarMapState extends State<RadarMap> {
         ),
       ),
       clipBehavior: Clip.antiAlias,
-      child: AnimatedBuilder(
-        animation: widget.controller,
-        builder: (context, _) => FlutterMap(
-          mapController: _mapController,
-          options: MapOptions(
-            initialCenter: center,
-            initialZoom: _initialZoom,
-            interactionOptions: const InteractionOptions(
-              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-            ),
-          ),
-          children: [
-            const BasemapLayer(),
-            ..._buildRadarFrameLayers(),
-            MarkerLayer(
-              markers: [
-                Marker(
-                  point: center,
-                  width: 40,
-                  height: 40,
-                  child: const Icon(
-                    Icons.location_on,
-                    color: Colors.red,
-                    size: 40,
-                  ),
+      child: Stack(
+        children: [
+          AnimatedBuilder(
+            animation: widget.controller,
+            builder: (context, _) => FlutterMap(
+              mapController: _mapController,
+              options: MapOptions(
+                initialCenter: center,
+                initialZoom: _initialZoom,
+                interactionOptions: const InteractionOptions(
+                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                ),
+              ),
+              children: [
+                const BasemapLayer(),
+                ..._buildRadarFrameLayers(),
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: center,
+                      width: 40,
+                      height: 40,
+                      child: const Icon(
+                        Icons.location_on,
+                        color: Colors.red,
+                        size: 40,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
+          ),
+          if (_showLoadingOverlay) ...[
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 12,
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surface.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            context.l10n.loadingRadar,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: LinearProgressIndicator(
+                minHeight: 2.5,
+                backgroundColor: Colors.transparent,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -185,6 +288,8 @@ class _RadarMapState extends State<RadarMap> {
           ? KnmiTileProvider(
               apiClient: config.apiClient!,
               headers: config.headers,
+              onNetworkLoadStart: _onTileLoadStart,
+              onNetworkLoadEnd: _onTileLoadEnd,
             )
           : NetworkTileProvider(headers: config.headers ?? {}),
       // Disable the default 100ms fade-in so tiles show up the moment they
