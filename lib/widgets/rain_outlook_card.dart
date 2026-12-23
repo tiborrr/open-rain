@@ -19,7 +19,11 @@ String rainOutlookTitle(
   PrecipitationType type = PrecipitationType.rain,
   bool isUncertain = false,
 }) {
-  final precipitation = precipitationName(l10n, outlook.intensity, type: type);
+  final precipitation = precipitationName(
+    l10n,
+    outlook.intensityNow ?? outlook.intensity,
+    type: type,
+  );
   return switch (outlook) {
     RainOutlook(kind: RainOutlookKind.unknown) => l10n.rainOutlookUnknown,
     RainOutlook(kind: RainOutlookKind.dry, :final horizon) => l10n.dryUntil(
@@ -62,7 +66,9 @@ String weatherOutlookTitle(
     type: weather.typeAt(isLater ? outlook.start! : now),
     // The radar sees the rain coming, whatever the model's chance.
     isUncertain:
-        !weather.minutely.isRadar && chance != null && chance < likelyRainChance,
+        !weather.minutely.isRadar &&
+        chance != null &&
+        chance < likelyRainChance,
   );
 }
 
@@ -98,6 +104,14 @@ class RainOutlookCard extends StatelessWidget {
         clock.at(utc, utcOffset: weather.utcOffset, nowUtc: now);
 
     final title = weatherOutlookTitle(context, weather, nowUtc: now);
+
+    /// Rain that is likely after the series ends.
+    String? likelyRain() {
+      final next = nextLikelyRain(weather.hourly, afterUtc: outlook.horizon!);
+      return next == null || next.chance < likelyRainChance
+          ? null
+          : l10n.rainLikelyFrom(formatTime(next.time), next.chance);
+    }
 
     /// The next real chance of rain, or [otherwise].
     String nextRain({required String otherwise}) {
@@ -137,11 +151,19 @@ class RainOutlookCard extends StatelessWidget {
       RainOutlook(:final end?) =>
         outlook.hasDropsAfter
             ? l10n.untilThenDrops(formatTime(end))
-            : l10n.dryFrom(formatTime(end)),
+            : [
+                l10n.dryFrom(formatTime(end)),
+                ?likelyRain(),
+              ].join(' · '),
       RainOutlook(:final horizon) => l10n.rainLastsUntil(formatTime(horizon!)),
     };
 
+    final isGettingHeavier =
+        outlook.intensityNow != null &&
+        outlook.intensityNow != outlook.intensity;
     final detail = switch (outlook.dropsStart) {
+      null when isGettingHeavier =>
+        '${l10n.heavierAround(precipitationName(l10n, outlook.intensity, type: weather.typeAt(outlook.peakAt!)), formatTime(outlook.peakAt!))} · $after',
       null => after,
       final start when start.isAfter(now) =>
         '${l10n.dropsBeforeFrom(formatTime(start))} · $after',

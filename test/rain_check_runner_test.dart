@@ -9,6 +9,8 @@ import 'package:flutter_weather/providers/radar_provider.dart';
 import 'package:flutter_weather/services/rain_check_runner.dart';
 import 'package:flutter_weather/services/rain_forecast_analyzer.dart';
 import 'package:flutter_weather/utils/result.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -87,6 +89,8 @@ Future<RainForecast?> _check({
 }
 
 void main() {
+  setUpAll(initializeDateFormatting);
+
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
@@ -108,14 +112,17 @@ void main() {
     expect(fakeProvider.lastLat, isNull);
   });
 
-  test('returns null when weather provider returns an error', () async {
+  test('fails without any answer, so that the system tries again', () async {
     await RainCheckRunner.saveLocation(52.3676, 4.9041);
     final fakeProvider = _FakeWeatherProvider(
       minutelyResult: Result.err(Exception('Network error')),
     );
 
-    final result = await _check(weatherProvider: fakeProvider);
-    expect(result, isNull);
+    await expectLater(
+      _check(weatherProvider: fakeProvider),
+      throwsA(isA<RainCheckFailed>()),
+    );
+    expect(await RainCheckRunner.lastChecked(), isNull);
     expect(fakeProvider.lastLat, 52.3676);
     expect(fakeProvider.lastLon, 4.9041);
     expect(fakeProvider.lastUseCache, isFalse);
@@ -152,8 +159,10 @@ void main() {
       rainNotificationTitle(
         lookupAppLocalizations(const Locale('en')),
         firstResult,
+        alwaysUse24Hour: true,
       ),
-      'Amsterdam: Light rain in 10 min',
+      'Amsterdam: Light rain from '
+      '${DateFormat.Hm().format(rainStart.toLocal())}',
     );
 
     // Second check within same event is deduped

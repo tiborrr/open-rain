@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../l10n/l10n.dart';
@@ -97,6 +98,8 @@ void _rainCheckCallbackDispatcher() {
     // be re-initialized before touching any MethodChannel-backed plugins.
     DartPluginRegistrant.ensureInitialized();
     try {
+      // The app's own localizations do this, but there is no app here.
+      await initializeDateFormatting();
       final forecast = await RainCheckRunner.check();
       if (forecast != null) {
         final plugin = FlutterLocalNotificationsPlugin();
@@ -120,9 +123,14 @@ Future<void> _showRainNotification(
   RainForecast forecast,
 ) async {
   final l10n = deviceLocalizations();
+  final title = rainNotificationTitle(
+    l10n,
+    forecast,
+    alwaysUse24Hour: await RainCheckRunner.uses24Hour(),
+  );
   await plugin.show(
     id: _notificationId,
-    title: rainNotificationTitle(l10n, forecast),
+    title: title,
     body: rainNotificationBody(l10n, forecast),
     notificationDetails: NotificationDetails(
       android: AndroidNotificationDetails(

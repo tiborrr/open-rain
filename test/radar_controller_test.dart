@@ -103,6 +103,10 @@ void main() {
       controller.updateFrames(frames, now: frames[0].time);
       controller.followNow(frames[1].time);
       expect(controller.currentIndex, 1);
+      controller.followNow(
+        frames[2].time.subtract(const Duration(minutes: 1)),
+      );
+      expect(controller.currentIndex, 1, reason: 'not what is still to come');
       controller.updateFrames(frames, now: frames[2].time);
       expect(controller.currentIndex, 2);
 

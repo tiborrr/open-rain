@@ -644,9 +644,9 @@ class _RadarLegend extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final (i, (from, color)) in RadarPalette.of(
+            for (final (from, color) in RadarPalette.of(
               theme.brightness,
-            ).legend.indexed)
+            ).legend)
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -657,23 +657,6 @@ class _RadarLegend extends StatelessWidget {
                       units.rainStep(l10n, from),
                       style: style,
                       textScaler: scaler,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 3),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          // The words of the chart, about where they start.
-                          switch (i) {
-                            1 => l10n.rainLight,
-                            3 => l10n.rainModerate,
-                            4 => l10n.rainHeavy,
-                            _ => '',
-                          },
-                          style: style?.copyWith(letterSpacing: 0),
-                          textScaler: scaler,
-                        ),
-                      ),
                     ),
                   ],
                 ),

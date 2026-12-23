@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -39,11 +40,22 @@ class RadarController extends ChangeNotifier {
   RadarImageState Function(RadarFrame frame)? stateOf;
 
   /// True until the user plays or moves the radar: it then shows the present.
+  bool get followsNow => _followsNow;
   bool _followsNow = true;
+
+  /// True while playback waits for an image.
+  bool get isWaiting => isPlaying && _isWaiting;
+  bool _isWaiting = false;
+
+  void _setWaiting(bool value) {
+    if (_isWaiting == value) return;
+    _isWaiting = value;
+    notifyListeners();
+  }
 
   /// Updates the active frame timeline.
   ///
-  /// Shows the frame closest to [now], or, once the user played or moved the
+  /// Shows the last frame before [now], or, once the user played or moved the
   /// radar, stays at the same time. Playback goes on.
   void updateFrames(List<RadarFrame> newFrames, {DateTime? now}) {
     if (newFrames.isEmpty) {
@@ -61,8 +73,11 @@ class RadarController extends ChangeNotifier {
     if (shown == null || shown.isBefore(newFrames.first.time)) {
       _followsNow = !isPlaying;
     }
-    final target = _followsNow ? now : shown;
-    _currentIndex = target == null ? 0 : _findClosestFrameIndex(_frames, target);
+    _currentIndex = switch ((_followsNow, now, shown)) {
+      (true, final now?, _) => _latestFrameIndex(_frames, now),
+      (false, _, final shown?) => _findClosestFrameIndex(_frames, shown),
+      _ => 0,
+    };
     notifyListeners();
   }
 
@@ -76,7 +91,7 @@ class RadarController extends ChangeNotifier {
       _followsNow = true;
     }
     if (!_followsNow || _frames.isEmpty) return;
-    final index = _findClosestFrameIndex(_frames, now);
+    final index = _latestFrameIndex(_frames, now);
     if (index == _currentIndex) return;
     _currentIndex = index;
     notifyListeners();
@@ -88,6 +103,7 @@ class RadarController extends ChangeNotifier {
   void play() {
     if (_frames.isEmpty) return;
     _followsNow = false;
+    _isWaiting = false;
     _timer?.cancel();
     _timer = Timer.periodic(_frameDuration, (_) => _advance());
     notifyListeners();
@@ -98,11 +114,13 @@ class RadarController extends ChangeNotifier {
       final index = (_currentIndex + step) % _frames.length;
       switch (stateOf?.call(_frames[index]) ?? RadarImageState.current) {
         case RadarImageState.loading:
+          _setWaiting(true);
           return;
         case RadarImageState.missing:
           continue;
         case RadarImageState.current || RadarImageState.old:
           _currentIndex = index;
+          _isWaiting = false;
           notifyListeners();
           return;
       }
@@ -148,6 +166,10 @@ class RadarController extends ChangeNotifier {
     if (_frames.isEmpty) return;
     seekTo(_frames[(_currentIndex + frames).clamp(0, _frames.length - 1)].time);
   }
+
+  /// The present: a later frame would show rain that is still to come.
+  static int _latestFrameIndex(List<RadarFrame> frames, DateTime now) =>
+      math.max(0, frames.lastIndexWhere((f) => !f.time.isAfter(now)));
 
   static int _findClosestFrameIndex(List<RadarFrame> frames, DateTime target) {
     var closestIndex = 0;

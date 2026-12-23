@@ -54,6 +54,10 @@ enum RadarPalette {
     for (final (i, (from, _)) in _knmiColors.indexed) (from, _colors[i]),
   ];
 
+  /// The colour on the map of [mmPerHour], which is at least drizzle.
+  Color colorOf(double mmPerHour) =>
+      legend.lastWhere((c) => mmPerHour >= c.$1, orElse: () => legend.first).$2;
+
   /// One of KNMI's images in these colours.
   Uint8List apply(Uint8List png) => recolorPng(png, (r, g, b) {
     final index = _knmiColors.indexWhere(

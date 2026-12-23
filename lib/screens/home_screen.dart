@@ -375,6 +375,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   vm.useGps && !vm.usingFallbackLocation
                       ? Icons.near_me
                       : Icons.location_city,
+                  semanticLabel: vm.useGps && !vm.usingFallbackLocation
+                      ? context.l10n.currentLocation
+                      : context.l10n.chosenCity,
                   size: 22,
                   color: theme.colorScheme.primary,
                 ),

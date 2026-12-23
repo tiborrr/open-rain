@@ -291,9 +291,13 @@ class _DailyForecastListState extends State<DailyForecastList> {
             constraints: BoxConstraints(minWidth: scaler.scale(40)),
             child: chance,
           ),
-        if (sum != null && sum >= 0.1) ...[
+        if (sum != null &&
+            (sum >= 0.1 ||
+                (forecast.rainChanceAt(index) ?? 0) >= likelyRainChance)) ...[
           Text(
-            widget.units.rain(l10n, sum),
+            sum < 0.1
+                ? '< ${widget.units.rain(l10n, 0.1)}'
+                : widget.units.rain(l10n, sum),
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),

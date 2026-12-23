@@ -250,27 +250,6 @@
   "@privacyPolicy": {
     "description": "Footer link to the privacy policy."
   },
-  "rainNowBody": "Rain is starting. Expected to last about {duration} min.",
-  "@rainNowBody": {
-    "description": "Notification text when rain starts now.",
-    "placeholders": {
-      "duration": {
-        "type": "int"
-      }
-    }
-  },
-  "rainSoonBody": "Rain starts in {minutes} min. Expected to last about {duration} min.",
-  "@rainSoonBody": {
-    "description": "Notification text when rain starts in a few minutes.",
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      },
-      "duration": {
-        "type": "int"
-      }
-    }
-  },
   "rainAlertsChannelName": "Rain alerts",
   "@rainAlertsChannelName": {
     "description": "Android notification settings: name of the rain alert category."
@@ -633,27 +612,6 @@
       }
     }
   },
-  "snowNowBody": "Snow is starting. Expected to last about {duration} min.",
-  "@snowNowBody": {
-    "description": "Notification text: snow is starting.",
-    "placeholders": {
-      "duration": {
-        "type": "int"
-      }
-    }
-  },
-  "snowSoonBody": "Snow starts in {minutes} min. Expected to last about {duration} min.",
-  "@snowSoonBody": {
-    "description": "Notification text: snow soon.",
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      },
-      "duration": {
-        "type": "int"
-      }
-    }
-  },
   "dropsNow": "A few drops possible",
   "@dropsNow": {
     "description": "Headline: too little rain to call it rain."
@@ -806,27 +764,6 @@
       }
     }
   },
-  "iceNowBody": "Roads can turn slippery. Expected to last about {duration} min.",
-  "@iceNowBody": {
-    "description": "Notification text for iceNowTitle",
-    "placeholders": {
-      "duration": {
-        "type": "int"
-      }
-    }
-  },
-  "iceSoonBody": "Freezing rain starts in {minutes} min and can make roads slippery. Expected to last about {duration} min.",
-  "@iceSoonBody": {
-    "description": "Notification text for iceSoonTitle",
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      },
-      "duration": {
-        "type": "int"
-      }
-    }
-  },
   "iceAlertTitle": "Ice Warning",
   "@iceAlertTitle": {
     "description": "Title of the warning for freezing rain"
@@ -870,18 +807,6 @@
   "stormAlertMessage": "Thunderstorms are possible in the next 2 hours.",
   "@stormAlertMessage": {
     "description": "Text of the warning for thunderstorms"
-  },
-  "precipitationSoon": "{precipitation} in {minutes} min",
-  "@precipitationSoon": {
-    "description": "Notification title, such as \"Heavy rain in 10 min\"",
-    "placeholders": {
-      "precipitation": {
-        "type": "String"
-      },
-      "minutes": {
-        "type": "int"
-      }
-    }
   },
   "dropsBeforeFrom": "A few drops from {time}",
   "@dropsBeforeFrom": {
@@ -989,5 +914,43 @@
         "type": "String"
       }
     }
+  },
+  "lastsAbout": "Expected to last about {duration} min.",
+  "@lastsAbout": {
+    "description": "Rain notification: how long the rain lasts.",
+    "placeholders": {
+      "duration": {
+        "type": "int"
+      }
+    }
+  },
+  "lastsAtLeast": "Expected to last at least {duration} min.",
+  "@lastsAtLeast": {
+    "description": "Rain notification: the rain goes on for as long as the forecast looks ahead.",
+    "placeholders": {
+      "duration": {
+        "type": "int"
+      }
+    }
+  },
+  "iceWarning": "Roads can turn slippery.",
+  "@iceWarning": {
+    "description": "Notification for freezing rain, before how long it lasts."
+  },
+  "heavierAround": "{precipitation} around {time}",
+  "@heavierAround": {
+    "description": "Under the headline \"Light rain now\": when it rains hardest. {precipitation} is such as \"Heavy rain\".",
+    "placeholders": {
+      "precipitation": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chosenCity": "Chosen city",
+  "@chosenCity": {
+    "description": "Screen readers: the icon before the name of a city the user picked."
   }
 }

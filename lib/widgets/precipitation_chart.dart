@@ -9,6 +9,7 @@ import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../utils/clock_format.dart';
+import '../utils/radar_palette.dart';
 import '../utils/rain_intensity_scale.dart';
 import '../utils/weather_units.dart';
 import 'rain_outlook_card.dart';
@@ -233,7 +234,17 @@ class _ChartHeader extends StatelessWidget {
         else
           IconButton(
             tooltip: controller.isPlaying ? l10n.pauseRadar : l10n.playRadar,
-            icon: Icon(controller.isPlaying ? Icons.pause : Icons.play_arrow),
+            icon: controller.isWaiting
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: colors.primary,
+                      semanticsLabel: l10n.loadingRadar,
+                    ),
+                  )
+                : Icon(controller.isPlaying ? Icons.pause : Icons.play_arrow),
             color: colors.primary,
             onPressed: hasRadar ? controller.togglePlay : null,
           ),
@@ -352,6 +363,7 @@ class _RainPlot extends StatelessWidget {
     final l10n = context.l10n;
     final style = _labelStyle(context);
     final maxY = RainIntensityScale.maxChartY(peak);
+    final palette = RadarPalette.of(Theme.of(context).brightness);
     return Padding(
       padding: EdgeInsets.only(bottom: axisHeight(context)),
       child: Stack(
@@ -366,14 +378,29 @@ class _RainPlot extends StatelessWidget {
                 // line.
                 child: FractionalTranslation(
                   translation: Offset(0, 0.5 - y / maxY),
-                  child: Text(
-                    switch (level) {
-                      RainIntensity.light => l10n.rainLight,
-                      RainIntensity.moderate => l10n.rainModerate,
-                      RainIntensity.heavy => l10n.rainHeavy,
-                    },
-                    style: style,
-                    textScaler: TextScaler.noScaling,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // The map's colour for this much rain.
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: palette.colorOf(level.minMmPerHour),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        switch (level) {
+                          RainIntensity.light => l10n.rainLight,
+                          RainIntensity.moderate => l10n.rainModerate,
+                          RainIntensity.heavy => l10n.rainHeavy,
+                        },
+                        style: style,
+                        textScaler: TextScaler.noScaling,
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -466,10 +493,12 @@ class _RainPlot extends StatelessWidget {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final labelStyle = _labelStyle(context);
-    // Where the radar's line is, seen from now: the label goes past it when it
-    // would run through.
-    final frame = controller.hasImages ? controller.currentFrame : null;
-    final radarGap = frame == null
+    // While the radar shows the present, the line of now is enough.
+    final frame = controller.hasImages && !controller.followsNow
+        ? controller.currentFrame
+        : null;
+    // No label where the radar's line would run through it.
+    final gap = frame == null
         ? double.infinity
         : (_x(frame.time) - _x(nowUtc)) * pixelsPerMs;
     return ExtraLinesData(
@@ -490,12 +519,9 @@ class _RainPlot extends StatelessWidget {
           strokeWidth: 1.5,
           dashArray: [3, 3],
           label: VerticalLineLabel(
-            show: true,
+            show: gap < 0 || gap > 40,
             alignment: Alignment.topRight,
-            padding: EdgeInsets.only(
-              left: radarGap > -3 && radarGap < 40 ? radarGap + 6 : 5,
-              bottom: 6,
-            ),
+            padding: const EdgeInsets.only(left: 5, bottom: 6),
             style: labelStyle?.copyWith(fontWeight: FontWeight.bold),
             labelResolver: (_) => l10n.chartNow,
           ),

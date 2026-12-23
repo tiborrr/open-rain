@@ -76,6 +76,15 @@ void main() {
     expect(toHorizon.end, isNull, reason: 'it may go on');
   });
 
+  test('"now" is how hard it rains now, with the peak apart', () {
+    final outlook = RainOutlook.from(_series([1, 1, 3, 4, 0, 0, 0]), _start);
+    expect(outlook.intensityNow, RainIntensity.light);
+    expect(outlook.intensity, RainIntensity.moderate);
+    expect(outlook.peakAt, _at(10));
+    final later = RainOutlook.from(_series([0, 1, 3, 0, 0, 0]), _start);
+    expect(later.intensityNow, isNull);
+  });
+
   test('rain that is over does not count', () {
     final outlook = RainOutlook.from(_series([9, 9, 0, 0, 0]), _at(12));
     expect(outlook.kind, RainOutlookKind.dry);

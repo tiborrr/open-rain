@@ -102,6 +102,9 @@ class RainAlertsController extends ChangeNotifier {
   /// Reads the choice made before and resumes the checks if alerts are on.
   Future<void> load() => _guard(() async {
     if (!_platform.isSupported) return;
+    await RainCheckRunner.saveUses24Hour(
+      PlatformDispatcher.instance.alwaysUse24HourFormat,
+    );
     _place ??= await RainCheckRunner.readLocation();
     _followsDevice = await RainCheckRunner.followsDevice() ?? false;
     _lastChecked = await RainCheckRunner.lastChecked();

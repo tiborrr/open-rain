@@ -1,6 +1,7 @@
 import '../domain/models/rain_outlook.dart';
 import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
+import '../utils/clock_format.dart';
 import '../utils/precipitation_name.dart';
 import '../utils/rain_intensity_scale.dart';
 
@@ -16,7 +17,11 @@ class RainForecast {
     this.placeName,
     this.type = PrecipitationType.rain,
     this.intensity,
+    this.isOpenEnded = false,
   });
+
+  /// Whether the rain goes on until the forecast ends, so maybe longer.
+  final bool isOpenEnded;
 
   final PrecipitationType type;
 
@@ -71,37 +76,42 @@ abstract final class RainForecastAnalyzer {
       duration: (outlook.end ?? outlook.horizon!).difference(start),
       placeName: placeName,
       intensity: outlook.intensity,
+      isOpenEnded: outlook.end == null,
       type: minutely.typeAt(minutely.times.indexOf(start)),
     );
   }
 }
 
-/// Notification title for [forecast], e.g. "Utrecht: Heavy rain in 10 min".
-String rainNotificationTitle(AppLocalizations l10n, RainForecast forecast) {
-  final untilMin = forecast.untilStart.inMinutes;
+/// Notification title for [forecast], such as "Utrecht: Heavy rain from 14:45".
+/// A clock time stays true when the user reads it later.
+String rainNotificationTitle(
+  AppLocalizations l10n,
+  RainForecast forecast, {
+  required bool alwaysUse24Hour,
+}) {
   final precipitation = precipitationName(
     l10n,
     forecast.intensity,
     type: forecast.type,
   );
-  final title = untilMin <= 1
-      ? l10n.rainNow(precipitation)
-      : l10n.precipitationSoon(precipitation, untilMin);
+  final clock = ClockFormat.forDevice(
+    l10n.localeName,
+    alwaysUse24Hour: alwaysUse24Hour,
+  );
+  // On the user's own clock, whatever the place.
+  final title = l10n.rainFrom(
+    precipitation,
+    clock.time(forecast.startUtc.toLocal()),
+  );
   final place = forecast.placeName;
   return place == null ? title : '$place: $title';
 }
 
-/// Notification text for [forecast]: when the rain starts and how long it
-/// lasts.
+/// Notification text for [forecast]: how long the rain lasts.
 String rainNotificationBody(AppLocalizations l10n, RainForecast forecast) {
-  final untilMin = forecast.untilStart.inMinutes;
-  final durMin = forecast.duration.inMinutes;
-  return switch ((untilMin <= 1, forecast.type)) {
-    (true, PrecipitationType.rain) => l10n.rainNowBody(durMin),
-    (false, PrecipitationType.rain) => l10n.rainSoonBody(untilMin, durMin),
-    (true, PrecipitationType.snow) => l10n.snowNowBody(durMin),
-    (false, PrecipitationType.snow) => l10n.snowSoonBody(untilMin, durMin),
-    (true, PrecipitationType.ice) => l10n.iceNowBody(durMin),
-    (false, PrecipitationType.ice) => l10n.iceSoonBody(untilMin, durMin),
-  };
+  final minutes = forecast.duration.inMinutes;
+  return [
+    if (forecast.type == PrecipitationType.ice) l10n.iceWarning,
+    forecast.isOpenEnded ? l10n.lastsAtLeast(minutes) : l10n.lastsAbout(minutes),
+  ].join(' ');
 }

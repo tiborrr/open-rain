@@ -23,6 +23,11 @@ class RainCheckLocation {
   final String? name;
 }
 
+/// Neither KNMI nor Open-Meteo gave an answer.
+class RainCheckFailed implements Exception {
+  const RainCheckFailed();
+}
+
 /// Platform-agnostic rain check.
 ///
 /// The background task (Android WorkManager / iOS BGTaskScheduler / a Timer
@@ -50,6 +55,7 @@ abstract final class RainCheckRunner {
   static const String _kFollowsDeviceKey = 'rain_alerts_follow_device';
   static const String _kAlertsEnabledKey = 'rain_alerts_enabled';
   static const String _kCheckedKey = 'rain_alerts_last_checked_ms';
+  static const String _k24HourKey = 'device_uses_24_hour_clock';
   static const String _kQuietKey = 'rain_alerts_quiet_at_night';
   static const String _kAlertsOfferedKey = 'rain_alerts_offered';
   static const String _kLastShowerKey = 'rain_check_last_shower';
@@ -88,6 +94,13 @@ abstract final class RainCheckRunner {
 
   static Future<void> setAlertsEnabled(bool enabled) =>
       _prefs.setBool(_kAlertsEnabledKey, enabled);
+
+  /// The device's clock setting, which a background check cannot see itself.
+  static Future<bool> uses24Hour() async =>
+      await _prefs.getBool(_k24HourKey) ?? false;
+
+  static Future<void> saveUses24Hour(bool uses24Hour) =>
+      _prefs.setBool(_k24HourKey, uses24Hour);
 
   /// When a check last got an answer (UTC), or `null` when none did.
   static Future<DateTime?> lastChecked() async {
@@ -137,9 +150,11 @@ abstract final class RainCheckRunner {
   /// Returns the forecast to notify on, or `null` when either:
   ///   * the user turned alerts off, or wants none at night, or
   ///   * no location has been cached yet, or
-  ///   * upstream weather provider returned an error, or
   ///   * the analyzer found no imminent rain, or
   ///   * we already notified for the same rain event, unless it gets heavier.
+  ///
+  /// Throws [RainCheckFailed] when there is no forecast to look at, so that the
+  /// system tries again.
   ///
   /// Call [markNotified] once the user got the notification, so that later
   /// checks do not announce the same shower again.
@@ -168,7 +183,7 @@ abstract final class RainCheckRunner {
 
     // The radar first, like the headline in the app.
     final minutely = radar == null ? model : _withModel(radar, model);
-    if (minutely == null) return null;
+    if (minutely == null) throw const RainCheckFailed();
     await _prefs.setInt(_kCheckedKey, now.millisecondsSinceEpoch);
     final forecast = RainForecastAnalyzer.analyze(
       minutely: minutely,

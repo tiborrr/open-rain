@@ -67,7 +67,12 @@ class PlatformRainNotificationService implements RainAlertsPlatform {
   void _show(RainForecast forecast) {
     final l10n = deviceLocalizations();
     web.Notification(
-      rainNotificationTitle(l10n, forecast),
+      rainNotificationTitle(
+        l10n,
+        forecast,
+        alwaysUse24Hour:
+            PlatformDispatcher.instance.alwaysUse24HourFormat,
+      ),
       web.NotificationOptions(
         body: rainNotificationBody(l10n, forecast),
         tag: 'rain_alerts',

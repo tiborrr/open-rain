@@ -8,15 +8,23 @@ class ClockFormat {
   const ClockFormat({required this.localeName, required this.use24Hour});
 
   factory ClockFormat.of(BuildContext context) {
-    final localeName = context.l10n.localeName;
-    return ClockFormat(
-      localeName: localeName,
-      use24Hour:
-          MediaQuery.alwaysUse24HourFormatOf(context) ||
-          // Dutch, German and French have no AM and PM.
-          !(DateFormat.jm(localeName).pattern ?? '').contains('a'),
+    return ClockFormat.forDevice(
+      context.l10n.localeName,
+      alwaysUse24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
     );
   }
+
+  /// [alwaysUse24Hour] is the device's own setting.
+  factory ClockFormat.forDevice(
+    String localeName, {
+    required bool alwaysUse24Hour,
+  }) => ClockFormat(
+    localeName: localeName,
+    use24Hour:
+        alwaysUse24Hour ||
+        // Dutch, German and French have no AM and PM.
+        !(DateFormat.jm(localeName).pattern ?? '').contains('a'),
+  );
 
   final String localeName;
   final bool use24Hour;

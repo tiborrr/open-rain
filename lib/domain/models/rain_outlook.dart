@@ -28,6 +28,8 @@ class RainOutlook {
     this.end,
     this.horizon,
     this.intensity,
+    this.intensityNow,
+    this.peakAt,
     this.next,
     this.dropsStart,
     this.hasDropsAfter = false,
@@ -54,6 +56,12 @@ class RainOutlook {
 
   /// The heaviest rain in the coming shower.
   final RainIntensity? intensity;
+
+  /// How hard it rains now, for [RainOutlookKind.rainNow].
+  final RainIntensity? intensityNow;
+
+  /// When the shower first reaches [intensity] (UTC).
+  final DateTime? peakAt;
 
   /// The shower after [end], if any. Its times are like [start] and [end].
   final ({DateTime start, DateTime? end, RainIntensity intensity})? next;
@@ -125,8 +133,7 @@ class RainOutlook {
     // A short tail of drops belongs to the rain; a long one the user should
     // know about.
     final hasLongTail =
-        nextWet == null &&
-        step * after.where(hasDrops).length > _shortBreak;
+        nextWet == null && step * after.where(hasDrops).length > _shortBreak;
     final tail = nextWet == null && !hasLongTail
         ? after.takeWhile(hasDrops).lastOrNull
         : null;
@@ -146,6 +153,16 @@ class RainOutlook {
       end: end.isBefore(horizon) ? end : null,
       horizon: horizon,
       intensity: RainIntensity.of(peak),
+      intensityNow: start.isAfter(nowUtc)
+          ? null
+          : RainIntensity.of(forecast.precipitation[first]),
+      peakAt:
+          forecast.times[ahead.firstWhere(
+            (i) =>
+                i >= first &&
+                forecast.precipitation[i] >=
+                    math.min(peak, RainIntensity.of(peak).minMmPerHour),
+          )],
       next: nextWet == null
           ? null
           : (
