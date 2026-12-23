@@ -223,7 +223,12 @@ class WeatherData {
     if (mmPerHour < RainIntensity.dropsMinMmPerHour) {
       return isWet ? _overcastCode : code;
     }
-    if (isWet) return code;
+    // Real rain on the radar is more than the model's drizzle.
+    final isDrizzle = code == 51 || code == 53 || code == 55;
+    if (isWet &&
+        !(isDrizzle && mmPerHour >= RainIntensity.light.minMmPerHour)) {
+      return code;
+    }
     final isSnow = temperature <= _snowMaxC;
     if (mmPerHour < RainIntensity.light.minMmPerHour) return isSnow ? 71 : 51;
     return switch (RainIntensity.of(mmPerHour)) {

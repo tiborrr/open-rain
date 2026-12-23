@@ -33,6 +33,8 @@ void main() {
     expect(codeNow(3, 1), 61);
     expect(codeNow(0, 4), 63);
     expect(codeNow(3, 20), 65);
+    expect(codeNow(51, 0.2), 51);
+    expect(codeNow(51, 1), 61, reason: 'more than drizzle');
   });
 
   test('"Currently" says no rain when the radar sees none', () {
