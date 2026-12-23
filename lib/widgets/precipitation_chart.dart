@@ -204,12 +204,14 @@ class _ChartHeader extends StatelessWidget {
                   color: colors.primary,
                 ),
               ),
-              Text(
-                frame.isMeasured ? l10n.radarMeasured : l10n.radarForecast,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
+              // The heading needs the width when the text is large.
+              if (MediaQuery.textScalerOf(context).scale(10) <= 13)
+                Text(
+                  frame.isMeasured ? l10n.radarMeasured : l10n.radarForecast,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
-              ),
             ],
           ),
         if (isWaiting)
@@ -460,11 +462,7 @@ class _RainPlot extends StatelessWidget {
     );
   }
 
-  ExtraLinesData _lines(
-    BuildContext context,
-    double pixelsPerMs,
-    double minX,
-  ) {
+  ExtraLinesData _lines(BuildContext context, double pixelsPerMs, double minX) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final labelStyle = _labelStyle(context);

@@ -658,18 +658,21 @@ class _RadarLegend extends StatelessWidget {
                       style: style,
                       textScaler: scaler,
                     ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        // The words of the chart, about where they start.
-                        switch (i) {
-                          1 => l10n.rainLight,
-                          3 => l10n.rainModerate,
-                          4 => l10n.rainHeavy,
-                          _ => '',
-                        },
-                        style: style,
-                        textScaler: scaler,
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          // The words of the chart, about where they start.
+                          switch (i) {
+                            1 => l10n.rainLight,
+                            3 => l10n.rainModerate,
+                            4 => l10n.rainHeavy,
+                            _ => '',
+                          },
+                          style: style,
+                          textScaler: scaler,
+                        ),
                       ),
                     ),
                   ],

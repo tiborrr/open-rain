@@ -180,6 +180,6 @@
   "snowShort": "Schnee",
   "seenOnRadar": "auf dem Radar zu sehen",
   "radarMeasured": "Gemessen",
-  "radarForecast": "Vorhersage",
+  "radarForecast": "Prognose",
   "rainAlertsChecked": "Zuletzt nachgesehen: {time}"
 }
