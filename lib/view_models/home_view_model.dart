@@ -2,16 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../constants/knmi_radar_constants.dart';
 import '../data/repositories/settings_repository.dart';
-import '../models/precipitation_nowcast.dart';
-import '../models/radar_frame.dart';
-import '../models/weather_models.dart';
+import '../domain/models/precipitation_nowcast.dart';
+import '../domain/models/radar_frame.dart';
+import '../domain/models/weather_models.dart';
 import '../providers/location_provider.dart';
 import '../providers/radar_provider.dart';
-import '../services/knmi_service.dart';
 import '../services/precipitation_nowcast_service.dart';
 import '../utils/command.dart';
 import '../utils/result.dart';
+import '../utils/weather_units.dart';
 
 /// User intent for the dashboard load command.
 ///
@@ -30,6 +31,21 @@ class LocationSelection {
   final String? name;
 }
 
+/// Reports a place the dashboard shows. [isDevice] is true for the device's
+/// own location, false for a city the user picked.
+typedef PlaceListener =
+    Future<void> Function(
+      double lat,
+      double lon,
+      String? name, {
+      required bool isDevice,
+    });
+
+/// KNMI refuses the API key the user entered.
+class KnmiKeyRejected implements Exception {
+  const KnmiKeyRejected();
+}
+
 /// View-model for the dashboard screen.
 ///
 /// State (data, name, error message) is plain fields. Async work is
@@ -46,17 +62,25 @@ class HomeViewModel extends ChangeNotifier {
     required LocationProvider locationProvider,
     SettingsRepository? settingsRepository,
     RadarProvider? radarProvider,
-    Future<void> Function(double lat, double lon)? onLocationResolved,
+    PlaceListener? onLocationResolved,
   })  : _nowcastService = nowcastService,
         _locationProvider = locationProvider,
         _settingsRepository = settingsRepository ?? SharedPreferencesSettingsRepository(),
         _radarProvider = radarProvider,
         _onLocationResolved = onLocationResolved {
-    loadDashboard = Command1<void, LocationSelection?>(_loadDashboard);
-    searchCities = Command1<List<LocationResult>, String>(_searchCities);
+    // Both use the newest call: picking a city must not be ignored because
+    // the previous one still loads.
+    loadDashboard = Command1<void, LocationSelection?>(
+      _loadDashboard,
+      latestWins: true,
+    );
+    searchCities = Command1<List<LocationResult>, String>(
+      _searchCities,
+      latestWins: true,
+    );
     updateKnmiApiKey = Command1<void, String?>(_updateKnmiApiKey);
-    _initLocationListener();
-    _loadInitialSettings();
+    loadDashboard.addListener(_applyPendingLocation);
+    _settingsLoaded = _loadInitialSettings();
   }
 
   final PrecipitationNowcastService _nowcastService;
@@ -66,13 +90,29 @@ class HomeViewModel extends ChangeNotifier {
   String? _knmiApiKey;
 
   /// Optional callback fired whenever the dashboard has resolved a
-  /// concrete (lat, lon). The rain notification service subscribes to this
-  /// so the background task always has a recent coordinate to query.
-  final Future<void> Function(double lat, double lon)? _onLocationResolved;
+  /// concrete (lat, lon). The rain alerts use it to follow the device.
+  /// Not called for the fallback city: nobody asked for alerts there.
+  final PlaceListener? _onLocationResolved;
+
+  static const int _maxRecentPlaces = 5;
+  late final Future<void> _settingsLoaded;
+  List<LocationResult> _recentPlaces = const [];
 
   StreamSubscription<ResolvedLocation>? _locationSubscription;
   StreamSubscription<PrecipitationNowcast>? _nowcastSubscription;
   bool _useGps = true;
+
+  /// Where the device moved to while a load was running.
+  LocationSelection? _pendingLocation;
+
+  /// Set by [resetToGps]: the user asked for their location, so the system
+  /// may now ask for permission.
+  bool _mayAskPermission = false;
+  bool _hasAskedPermission = false;
+  bool _needsLocationChoice = false;
+  WeatherUnits _units = WeatherUnits.forLocale(
+    PlatformDispatcher.instance.locale,
+  );
   LocationSelection? _manualLocation;
 
   /// Set by [refresh] so the *next* dashboard load bypasses the radar cache.
@@ -80,13 +120,22 @@ class HomeViewModel extends ChangeNotifier {
   /// refreshes on subsequent background polls.
   bool _forceRadarRefresh = false;
 
+  /// Counts dashboard loads: a load that is no longer the newest stops.
+  int _loadId = 0;
+  Completer<Result<void>>? _pendingLoad;
+  bool _loadFailed = false;
+
   WeatherData? _weatherData;
   List<RadarFrame> _radarFrames = const [];
   String? _currentLocationName;
+
+  /// Whether [weatherData] is for where the device is, or was.
+  bool _showsDevice = false;
   bool _usingFallbackLocation = false;
   bool _isResolvingLocation = false;
   bool _isRadarLoading = false;
   bool _isUserRefreshPending = false;
+  bool _disposed = false;
 
   /// Run the dashboard load. Argument `null` ⇒ resolve via GPS.
   late final Command1<void, LocationSelection?> loadDashboard;
@@ -102,11 +151,24 @@ class HomeViewModel extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   bool get useGps => _useGps;
+  WeatherUnits get units => _units;
+
+  /// True at the first start: the app explains why it wants the location, and
+  /// the user picks between that and a city. There is no weather yet.
+  bool get needsLocationChoice => _needsLocationChoice && _weatherData == null;
   WeatherData? get weatherData => _weatherData;
   List<RadarFrame> get radarFrames => _radarFrames;
   /// `null` when the place has no name: the UI shows "Current Location".
   String? get currentLocationName => _currentLocationName;
   String? get knmiApiKey => _knmiApiKey;
+
+  /// Places picked before, newest first.
+  List<LocationResult> get recentPlaces => _recentPlaces;
+
+  /// True when newer weather could not be fetched. [weatherData] is then
+  /// older data, or `null` when there is none at all.
+  bool get updateFailed =>
+      _loadFailed || (_weatherData?.updateFailed ?? false);
 
   /// True when the device location was unavailable and the dashboard shows
   /// the default city (the load itself still succeeded, so this is *not* the
@@ -129,6 +191,69 @@ class HomeViewModel extends ChangeNotifier {
   // ---------------------------------------------------------------------------
   // User intent helpers
   // ---------------------------------------------------------------------------
+
+  /// Shows [place] and remembers it for the next start.
+  Future<void> selectPlace(LocationResult place) {
+    _recentPlaces = [
+      place,
+      for (final p in _recentPlaces)
+        if (p != place) p,
+    ].take(_maxRecentPlaces).toList();
+    unawaited(_save(() async {
+      await _settingsRepository.saveSelectedPlace(place);
+      await _settingsRepository.saveRecentPlaces(_recentPlaces);
+    }));
+    return setManualLocation(place.lat, place.lon, place.name);
+  }
+
+  /// Reloads in the background (timer, app resume). Leaves a load that is
+  /// already running alone.
+  Future<void> poll() async {
+    if (loadDashboard.running) return;
+    if (needsLocationChoice && await _locationProvider.needsPermission()) {
+      return;
+    }
+    await loadDashboard.execute(null);
+  }
+
+  Future<void> setUnits(WeatherUnits units) {
+    _units = units;
+    notifyListeners();
+    return _save(
+      () => _settingsRepository.saveUseImperialUnits(
+        units == WeatherUnits.imperial,
+      ),
+    );
+  }
+
+  /// Loads again soon when there is no weather, or no radar where there should
+  /// be one, instead of at the next [poll]. Meant to be called every minute.
+  Future<void> pollIfIncomplete() async {
+    final weather = _weatherData;
+    if (weather == null) return poll();
+    final lacksRadar =
+        !weather.minutely.isRadar &&
+        KnmiRadarConstants.covers(weather.current.lat, weather.current.lon);
+    final lastLoad = _lastLoadAt;
+    if (!lacksRadar ||
+        _isRadarLoading ||
+        (lastLoad != null &&
+            DateTime.now().difference(lastLoad) < _radarRetryInterval)) {
+      return;
+    }
+    await poll();
+  }
+
+  static const Duration _radarRetryInterval = Duration(minutes: 3);
+  DateTime? _lastLoadAt;
+
+  Future<void> _save(Future<void> Function() write) async {
+    try {
+      await write();
+    } catch (e) {
+      debugPrint('HomeViewModel: could not save the place: $e');
+    }
+  }
 
   Future<void> setManualLocation(double lat, double lon, String name) {
     _useGps = false;
@@ -153,8 +278,11 @@ class HomeViewModel extends ChangeNotifier {
 
   Future<void> resetToGps() {
     _useGps = true;
+    _mayAskPermission = true;
     _manualLocation = null;
+    unawaited(_save(() => _settingsRepository.saveSelectedPlace(null)));
     _currentLocationName = null;
+    _usingFallbackLocation = false;
     _isResolvingLocation = true;
     _isRadarLoading = true;
     _isUserRefreshPending = false;
@@ -180,19 +308,19 @@ class HomeViewModel extends ChangeNotifier {
   // Lifecycle
   // ---------------------------------------------------------------------------
 
-  void _initLocationListener() {
-    _locationSubscription = _locationProvider
+  /// Follows the device from the first position on. Not earlier: without
+  /// permission the stream ends, and in a browser it asks for permission.
+  void _followDevice() {
+    _locationSubscription ??= _locationProvider
         .getSignificantLocationUpdates()
         .listen(
       (location) {
-        if (!_useGps || loadDashboard.running) return;
-        loadDashboard.execute(
-          LocationSelection(
-            lat: location.lat,
-            lon: location.lon,
-            name: location.name,
-          ),
+        _pendingLocation = LocationSelection(
+          lat: location.lat,
+          lon: location.lon,
+          name: location.name,
         );
+        _applyPendingLocation();
       },
       onError: (Object error) {
         debugPrint('Location stream error: $error');
@@ -200,8 +328,22 @@ class HomeViewModel extends ChangeNotifier {
     );
   }
 
+  void _applyPendingLocation() {
+    final location = _pendingLocation;
+    if (location == null || loadDashboard.running) return;
+    _pendingLocation = null;
+    final shown = _weatherData?.current;
+    if (!_useGps ||
+        (shown?.lat == location.lat && shown?.lon == location.lon)) {
+      return;
+    }
+    unawaited(loadDashboard.execute(location));
+  }
+
   @override
   void dispose() {
+    _disposed = true;
+    _loadId++;
     _locationSubscription?.cancel();
     _nowcastSubscription?.cancel();
     loadDashboard.dispose();
@@ -212,17 +354,35 @@ class HomeViewModel extends ChangeNotifier {
 
   Future<void> _loadInitialSettings() async {
     _knmiApiKey = await _settingsRepository.getKnmiApiKey();
+    final place = await _settingsRepository.getSelectedPlace();
+    final recent = await _settingsRepository.getRecentPlaces();
+    final useImperial = await _settingsRepository.getUseImperialUnits();
+    if (_disposed) return;
+    if (useImperial != null) {
+      _units = useImperial ? WeatherUnits.imperial : WeatherUnits.metric;
+    }
+    // The user may already have picked a place while this was loading.
+    if (_recentPlaces.isEmpty) _recentPlaces = recent;
+    if (place != null && _useGps && _manualLocation == null) {
+      _useGps = false;
+      _manualLocation = LocationSelection(
+        lat: place.lat,
+        lon: place.lon,
+        name: place.name,
+      );
+    }
     notifyListeners();
   }
 
   Future<Result<void>> _updateKnmiApiKey(String? key) async {
     try {
+      final radar = _radarProvider;
+      if (key != null && !(await radar?.acceptsKey(key) ?? true)) {
+        return const Result.err(KnmiKeyRejected());
+      }
       await _settingsRepository.saveKnmiApiKey(key);
       _knmiApiKey = (key == null || key.trim().isEmpty) ? null : key.trim();
-      final radar = _radarProvider;
-      if (radar is KNMIService) {
-        radar.setWmsApiKey(_knmiApiKey);
-      }
+      radar?.setApiKey(_knmiApiKey);
       notifyListeners();
       await refresh();
       return const Result.ok(null);
@@ -236,23 +396,52 @@ class HomeViewModel extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<Result<void>> _loadDashboard(LocationSelection? selection) async {
+    final loadId = ++_loadId;
+    _lastLoadAt = DateTime.now();
+    bool isReplaced() => loadId != _loadId;
+    // Release whoever waits for the load this one replaces.
+    if (_pendingLoad case final pending? when !pending.isCompleted) {
+      pending.complete(const Result.ok(null));
+    }
+    _pendingLoad = null;
     _isRadarLoading = true;
     final needsGps = selection == null && (_useGps || _manualLocation == null);
     if (needsGps) {
       _isResolvingLocation = true;
     }
-    final existingSubscription = _nowcastSubscription;
+    // No events come after `cancel`, so there is no need to wait for it.
+    unawaited(_nowcastSubscription?.cancel());
     _nowcastSubscription = null;
-    if (existingSubscription != null) {
-      await existingSubscription.cancel();
+    if (selection == null) await _settingsLoaded;
+    if (isReplaced()) return const Result.ok(null);
+
+    final mayAskPermission = _mayAskPermission;
+    _mayAskPermission = false;
+    _hasAskedPermission |= mayAskPermission;
+    _needsLocationChoice = false;
+    if (selection == null && _useGps && !_hasAskedPermission) {
+      final needsPermission = await _locationProvider.needsPermission();
+      if (isReplaced()) return const Result.ok(null);
+      if (needsPermission) {
+        _needsLocationChoice = true;
+        _isResolvingLocation = false;
+        _isRadarLoading = false;
+        _isUserRefreshPending = false;
+        notifyListeners();
+        return const Result.ok(null);
+      }
     }
 
     final ({double lat, double lon, String? name, bool isFallback}) resolved;
     try {
-      resolved = await _resolveLocation(selection);
+      resolved = await _resolveLocation(
+        selection,
+        askPermission: mayAskPermission,
+      );
     } finally {
-      _isResolvingLocation = false;
+      if (!isReplaced()) _isResolvingLocation = false;
     }
+    if (isReplaced()) return const Result.ok(null);
     final lat = resolved.lat;
     final lon = resolved.lon;
 
@@ -260,22 +449,46 @@ class HomeViewModel extends ChangeNotifier {
         _weatherData!.current.lat != lat ||
         _weatherData!.current.lon != lon;
 
-    _currentLocationName = resolved.name;
-    _usingFallbackLocation = resolved.isFallback;
-    if (isDifferent) {
-      _weatherData = null;
-      _radarFrames = const [];
+    final isDevice = _useGps && !resolved.isFallback;
+    void showPlace() {
+      _currentLocationName = resolved.name;
+      _usingFallbackLocation = resolved.isFallback;
+      _showsDevice = isDevice;
+    }
+
+    // On the move the page stays, with its own place name, until the weather
+    // of the new place is there. Otherwise it would go blank every kilometre.
+    final isMove = isDifferent && _weatherData != null && isDevice && _showsDevice;
+    if (!isMove) {
+      showPlace();
+      if (isDifferent) {
+        _weatherData = null;
+        _radarFrames = const [];
+      }
     }
     notifyListeners();
 
     // Let the rain notification service know where we are. We don't await
     // — a slow SharedPreferences write should not delay dashboard rendering.
-    unawaited(_onLocationResolved?.call(lat, lon) ?? Future<void>.value());
+    if (!resolved.isFallback) {
+      if (_useGps) _followDevice();
+      unawaited(
+        _save(
+          () async => _onLocationResolved?.call(
+            lat,
+            lon,
+            resolved.name,
+            isDevice: _useGps,
+          ),
+        ),
+      );
+    }
 
     final forceRadar = _forceRadarRefresh;
     _forceRadarRefresh = false;
 
-    final completer = Completer<Result<void>>();
+    final completer = _pendingLoad = Completer<Result<void>>();
+    var hasError = false;
 
     _nowcastSubscription = _nowcastService
         .getNowcast(
@@ -285,10 +498,17 @@ class HomeViewModel extends ChangeNotifier {
         )
         .listen(
           (nowcast) {
+            // Saved weather comes first. After a failed update that is what is
+            // on screen already, so the notice stays until newer weather is in.
+            final isStillOld =
+                updateFailed &&
+                nowcast.weather.updatedAt == _weatherData?.updatedAt;
+            showPlace();
             if (nowcast.frames.isNotEmpty) {
               _radarFrames = nowcast.frames;
             }
             _weatherData = nowcast.weather;
+            _loadFailed = isStillOld;
             _isRadarLoading = nowcast.isRadarLoading;
             if (!nowcast.isRadarLoading) {
               _isUserRefreshPending = false;
@@ -300,7 +520,9 @@ class HomeViewModel extends ChangeNotifier {
             }
           },
           onError: (Object error) {
+            hasError = true;
             debugPrint('Nowcast stream error: $error');
+            _loadFailed = true;
             _isRadarLoading = false;
             _isUserRefreshPending = false;
             notifyListeners();
@@ -311,7 +533,10 @@ class HomeViewModel extends ChangeNotifier {
             }
           },
           onDone: () {
-            if (_isRadarLoading || _isUserRefreshPending) {
+            // Now the weather itself tells whether it is old.
+            final hadFailed = _loadFailed;
+            if (!hasError) _loadFailed = false;
+            if (hadFailed || _isRadarLoading || _isUserRefreshPending) {
               _isRadarLoading = false;
               _isUserRefreshPending = false;
               notifyListeners();
@@ -335,8 +560,9 @@ class HomeViewModel extends ChangeNotifier {
 
   Future<({double lat, double lon, String? name, bool isFallback})>
       _resolveLocation(
-    LocationSelection? selection,
-  ) async {
+    LocationSelection? selection, {
+    required bool askPermission,
+  }) async {
     final effectiveSelection = selection ?? (!_useGps ? _manualLocation : null);
     if (effectiveSelection != null) {
       return (
@@ -347,7 +573,9 @@ class HomeViewModel extends ChangeNotifier {
       );
     }
 
-    final resolved = await _locationProvider.getCurrentLocation();
+    final resolved = await _locationProvider.getCurrentLocation(
+      askPermission: askPermission,
+    );
     return (
       lat: resolved.lat,
       lon: resolved.lon,

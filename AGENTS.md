@@ -8,7 +8,7 @@ Before marking any task complete or notifying the user:
 ## Setup and Testing
 - Run `tool/setup.sh` first in a fresh checkout or worktree. It is safe to repeat.
 - Use `tool/flutter` instead of `flutter`. The project needs the Flutter version in `pubspec.yaml`; if the installed one is older, the wrapper downloads the right one to `~/.cache/open-rain`.
-- To see a UI change in seconds, without a device: `tool/flutter test test/screens_test.dart`. It runs the whole app on canned weather and saves each full page to `build/screens/`: rain, dry, no KNMI quota, offline, and German at 2x text. Add a `screen(...)` line for another state. Use the smoke test only when the change is ready.
+- To see a UI change in seconds, without a device: `tool/flutter test test/screens_test.dart`. It runs the whole app on canned weather and saves each full page to `build/screens/`: rain, rain in the dark theme and on a wide screen, dry, no KNMI quota, offline, and German at 2x text. Add a `screen(...)` line for another state. Use the smoke test only when the change is ready.
 - `tool/smoke.sh` runs `integration_test/app_test.dart`: the real app with live data on a simulator or emulator, with location set to Utrecht. It starts and picks the device itself.
 - `SMOKE_WEATHER=rain tool/smoke.sh ios` runs it on the same canned weather (`test/support/canned_weather.dart`), with rain on the radar. Use it to check the radar and the map: live, the radar is empty in dry weather and when KNMI's shared quota is used up. If the app asks Open-Meteo for a new variable, add it there.
 - The smoke test prints only its steps. The full log is `build/smoke.log`, and `build/screenshots.previous/` has the run before, to compare.
@@ -29,7 +29,8 @@ Before marking any task complete or notifying the user:
 - **Single Page View**: Keep weather, radar, precipitation chart, and forecast controls on the primary dashboard. Do not introduce multi-screen routing or bottom navigation bars.
 - **Web Constraints**: Preserve the centered `maxWidth: 1000` layout constraint on web targets (`main.dart`).
 - **Map Base Layer**: Use OpenFreeMap's Positron style through MapLibre (`lib/widgets/basemap_layer.dart`). It needs no API key. Keep its attribution in `AttributionFooter`. Do not configure public OpenStreetMap tile endpoints (`tile.openstreetmap.org`).
-- **Radar Animation**: Toggle layer `Opacity` across preloaded frames. Do not unmount or recreate `TileLayer` widgets during playback ticks.
+- **Radar Animation**: Toggle layer `Opacity` across preloaded frames. Do not unmount or recreate the radar layers during playback ticks.
+- **Radar Requests**: KNMI's anonymous limit is small. Load one image of the whole radar area per frame, only the current frame at first, and the rest on play.
 - **Timezone Normalization**: Store and compare timestamps in UTC milliseconds. Parse Open-Meteo local strings through `WeatherData.parseTime(t, offsetSeconds)` rather than appending `'Z'`.
 - **No Built-in Keys**: Do not build API keys into the app; it is public, so anyone could extract them. A KNMI key comes only from the user, in the settings.
 - **Android Location**: Request approximate location only. `ACCESS_FINE_LOCATION` must stay out of the merged manifest (Google Play policy).

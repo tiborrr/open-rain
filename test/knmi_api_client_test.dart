@@ -93,4 +93,40 @@ void main() {
       expect(error.body, contains('timed out'));
     });
   });
+
+  test('a refused key: says so, and anonymous access takes over', () async {
+    final client = KnmiApiClient(
+      httpClient: MockClient(
+        (request) async => request.headers['Authorization'] == 'good' ||
+                request.url.host.startsWith('anonymous')
+            ? http.Response('ok', 200)
+            : http.Response('{"error": "disallowed"}', 403),
+      ),
+    );
+    addTearDown(client.close);
+    final uri = Uri.parse('https://api.dataplatform.knmi.nl/wms');
+    expect(await client.acceptsKey(uri, 'bad'), isFalse);
+    expect(await client.acceptsKey(uri, 'good'), isTrue);
+    final result = await client.get(uri, headers: {'Authorization': 'bad'});
+    expect(result, isA<KnmiSuccess>());
+  });
+
+  test('knows when the free limit is used up', () async {
+    var isUsedUp = true;
+    final client = KnmiApiClient(
+      httpClient: MockClient(
+        (_) async => isUsedUp
+            ? http.Response('{"error": "Quota exceeded"}', 403)
+            : http.Response('ok', 200),
+      ),
+    );
+    addTearDown(client.close);
+    final uri = Uri.parse('https://anonymous.api.dataplatform.knmi.nl/wms');
+    await client.get(uri);
+    expect(client.isOverQuota, isTrue);
+    isUsedUp = false;
+    client.resetFallback();
+    await client.get(uri);
+    expect(client.isOverQuota, isFalse);
+  });
 }

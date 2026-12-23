@@ -9,8 +9,10 @@ import '../l10n/l10n.dart';
 /// dedicated weather glyphs (`rainy_light`, `rainy_heavy`, `snowing_heavy`,
 /// `weather_mix`, `weather_hail`, …) instead of overloaded Material Icons.
 class WeatherUtils {
-  static IconData getWeatherIcon(int code) {
+  static IconData getWeatherIcon(int code, {bool isDay = true}) {
     return switch (code) {
+      0 when !isDay => Symbols.clear_night_rounded,
+      1 || 2 when !isDay => Symbols.partly_cloudy_night_rounded,
       0 => Symbols.sunny_rounded,
       1 || 2 => Symbols.partly_cloudy_day_rounded,
       3 => Symbols.cloud_rounded,
@@ -37,9 +39,24 @@ class WeatherUtils {
     };
   }
 
-  static Color getWeatherColor(int code) {
+  /// The colour of a weather icon, lighter on a dark theme.
+  static Color getWeatherColor(
+    int code, {
+    Brightness brightness = Brightness.light,
+    bool isDay = true,
+  }) {
+    final color = _lightWeatherColor(code == 0 && !isDay ? 1 : code);
+    if (brightness == Brightness.light) return color;
+    final hsl = HSLColor.fromColor(color);
+    return hsl
+        .withLightness(hsl.lightness.clamp(0.72, 1.0))
+        .withSaturation(hsl.saturation.clamp(0.0, 0.85))
+        .toColor();
+  }
+
+  static Color _lightWeatherColor(int code) {
     return switch (code) {
-      0 => const Color(0xFFE6A300),
+      0 => const Color(0xFFB87A00),
       1 || 2 || 3 => const Color(0xFF565E6D),
       45 || 48 => const Color(0xFF7D8592),
       51 || 53 || 55 => const Color(0xFF4A8FE8),
@@ -89,6 +106,13 @@ class WeatherUtils {
       _ => l10n.weatherCloudy,
     };
   }
+
+  /// Whole degrees, without the "-0" that rounding -0.4 would give.
+  static String formatDegrees(double value) => '${value.round()}';
+
+  /// Whole percents in the language's notation (`68%`, `68 %`).
+  static String formatPercent(AppLocalizations l10n, int percent) =>
+      NumberFormat.percentPattern(l10n.localeName).format(percent / 100);
 
   /// A number with [digits] decimals in the language's notation (`1.2`,
   /// `1,2`).

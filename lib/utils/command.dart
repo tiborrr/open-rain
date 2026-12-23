@@ -17,10 +17,19 @@ typedef CommandAction1<T, A> = Future<Result<T>> Function(A);
 ///
 /// - Listeners (e.g. `ListenableBuilder`) react to running/error/completed.
 /// - Re-entrant execution is blocked while [running] is true (prevents
-///   double-tap firing the same action twice).
+///   double-tap firing the same action twice), unless the command is created
+///   with `latestWins`: then the newest call counts and the results of older
+///   ones are dropped.
 /// - The most recent [Result] is exposed via [result] until cleared.
 abstract class Command<T> extends ChangeNotifier {
+  Command({this.latestWins = false});
+
+  /// Whether a new call replaces the one in flight instead of being ignored.
+  final bool latestWins;
+
   bool _running = false;
+  bool _disposed = false;
+  int _latestRun = 0;
 
   /// Whether the wrapped action is currently in flight.
   bool get running => _running;
@@ -56,34 +65,42 @@ abstract class Command<T> extends ChangeNotifier {
   }
 
   Future<void> _execute(CommandAction0<T> action) async {
-    if (_running) return;
+    if (_running && !latestWins) return;
 
+    final run = ++_latestRun;
     _running = true;
     _result = null;
     notifyListeners();
 
+    Result<T>? result;
     try {
-      _result = await action();
+      result = await action();
     } finally {
-      _running = false;
-      notifyListeners();
+      if (run == _latestRun && !_disposed) {
+        _result = result;
+        _running = false;
+        notifyListeners();
+      }
     }
   }
-}
 
-/// [Command] with no arguments.
-final class Command0<T> extends Command<T> {
-  Command0(this._action);
+  /// Drops the run in flight, if any: its result will not be used.
+  void cancel() {
+    _latestRun++;
+    _running = false;
+    clearResult();
+  }
 
-  final CommandAction0<T> _action;
-
-  /// Run the action.
-  Future<void> execute() => _execute(_action);
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 }
 
 /// [Command] taking a single argument [A].
 final class Command1<T, A> extends Command<T> {
-  Command1(this._action);
+  Command1(this._action, {super.latestWins});
 
   final CommandAction1<T, A> _action;
 

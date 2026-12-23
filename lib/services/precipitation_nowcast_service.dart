@@ -1,31 +1,62 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:latlong2/latlong.dart';
 
-import '../constants/neighbor_sampling_constants.dart';
-import '../models/precipitation_nowcast.dart';
-import '../models/radar_frame.dart';
-import '../models/weather_models.dart';
+import '../constants/knmi_radar_constants.dart';
+import '../domain/models/precipitation_nowcast.dart';
+import '../domain/models/radar_frame.dart';
+import '../domain/models/weather_models.dart';
+import '../domain/repositories/weather_repository.dart';
 import '../providers/radar_provider.dart';
-import '../providers/weather_provider.dart';
 import '../utils/result.dart';
+import 'weather_alert_analyzer.dart';
 
 /// Service coordinating short-term precipitation nowcasts.
 ///
-/// Coordinates [RadarProvider] and [WeatherProvider] to fuse radar imagery
-/// frames with high-resolution point precipitation series, weather conditions,
-/// and progressive spatial neighbor samples.
+/// Coordinates [RadarProvider] and [WeatherRepository] to fuse radar imagery
+/// frames with high-resolution point precipitation series and weather
+/// conditions.
 class PrecipitationNowcastService {
   PrecipitationNowcastService({
     required RadarProvider radarProvider,
-    required WeatherProvider weatherProvider,
+    required WeatherRepository weatherProvider,
   })  : _radarProvider = radarProvider,
         _weatherProvider = weatherProvider;
 
   final RadarProvider _radarProvider;
-  final WeatherProvider _weatherProvider;
+  final WeatherRepository _weatherProvider;
+
+  /// The newest radar series, to use while the next one loads.
+  ({double lat, double lon, MinutelyForecast series})? _lastRadar;
+
+  /// The last radar series for ([lat], [lon]) if it is still good. Without it
+  /// every reload would show Open-Meteo's answer first and then change it.
+  MinutelyForecast? _recentRadarSeries(double lat, double lon) {
+    final last = _lastRadar;
+    return last == null || last.lat != lat || last.lon != lon
+        ? null
+        : _ifRecent(last.series);
+  }
+
+  /// The same after a new start of the app.
+  Future<MinutelyForecast?> _savedRadarSeries(double lat, double lon) async {
+    try {
+      return _ifRecent(
+        await _radarProvider.lastPrecipitationSeries(lat: lat, lon: lon),
+      );
+    } catch (e) {
+      debugPrint('PrecipitationNowcastService: no saved radar series: $e');
+      return null;
+    }
+  }
+
+  static MinutelyForecast? _ifRecent(MinutelyForecast? series) {
+    final issuedAt = series?.issuedAt;
+    return issuedAt == null ||
+            DateTime.now().difference(issuedAt) > RadarFreshness.maxAge
+        ? null
+        : series;
+  }
 
   /// Fetch radar frames directly from the underlying provider.
   Future<List<RadarFrame>> getRadarFrames({bool forceRefresh = false}) async {
@@ -54,12 +85,11 @@ class PrecipitationNowcastService {
   /// 1. As soon as Open-Meteo answers (from its cache, that is at once), the
   ///    weather is emitted with Open-Meteo's own precipitation series and no
   ///    radar frames, so the dashboard can show.
+  ///    A recent radar series for the same place stays in use meanwhile.
   /// 2. When KNMI has answered, the series at the pin is replaced by KNMI's
   ///    radar nowcast and the radar frames are added.
-  /// 3. Then spatial neighbor samples follow one by one, nearest first.
   ///
-  /// Canceling the returned stream subscription immediately stops pending
-  /// neighbor queries to conserve rate limits.
+  /// Canceling the returned stream subscription stops further requests.
   Stream<PrecipitationNowcast> getNowcast({
     required double lat,
     required double lon,
@@ -78,11 +108,19 @@ class PrecipitationNowcastService {
 
     WeatherData? weather;
     var frames = const <RadarFrame>[];
-    MinutelyForecast? radarSeries;
+    var radarSeries = _recentRadarSeries(lat, lon);
     var radarLoading = true;
-    final neighbors = <LatLng, MinutelyForecast>{};
 
-    MinutelyForecast series() => radarSeries ?? fallback ?? weather!.minutely;
+    MinutelyForecast series() {
+      final other = fallback ?? weather!.minutely;
+      final radar = radarSeries;
+      if (radar == null) return other;
+      // A cached radar series can be over while Open-Meteo still looks ahead.
+      final now = DateTime.now().toUtc();
+      bool isOver(MinutelyForecast f) =>
+          f.times.isEmpty || f.times.last.add(f.step).isBefore(now);
+      return isOver(radar) && !isOver(other) ? other : radar;
+    }
 
     void emit() {
       if (weather == null || done()) return;
@@ -91,23 +129,31 @@ class PrecipitationNowcastService {
         PrecipitationNowcast(
           weather: weather!.copyWith(
             minutely: minutely,
-            neighbors: Map.unmodifiable(neighbors),
+            // From the series on screen, or a downpour only the radar sees
+            // would give no warning.
+            alert: () => WeatherAlertAnalyzer.analyze(
+              current: weather!.current,
+              minutely: minutely,
+              hourly: weather!.hourly,
+              currentAt: weather!.updatedAt,
+              nowUtc: DateTime.now().toUtc(),
+            ),
           ),
-          frames: _alignFramesToMinutely(frames, minutely),
+          frames: _mapFrames(frames, minutely),
           isRadarLoading: radarLoading,
         ),
       );
     }
 
-    // Resolves to whether any weather arrived; throws if the first result is
-    // an error.
-    Future<bool> loadWeather() async {
+    // Throws if the first result is an error.
+    Future<void> loadWeather() async {
+      radarSeries ??= await _savedRadarSeries(lat, lon);
       await for (final result in _weatherProvider.fetchWeather(
         lat: lat,
         lon: lon,
         forceRefresh: forceRefresh,
       )) {
-        if (done()) return false;
+        if (done()) return;
         switch (result) {
           case Ok(:final value):
             weather = value;
@@ -116,7 +162,6 @@ class PrecipitationNowcastService {
             if (weather == null) throw error;
         }
       }
-      return weather != null;
     }
 
     Future<void> loadRadar() async {
@@ -128,10 +173,14 @@ class PrecipitationNowcastService {
           lat: lat,
           lon: lon,
           frames: allFrames,
+          forceRefresh: forceRefresh,
         );
         if (done()) return;
         frames = allFrames;
-        radarSeries = center;
+        if (_ifRecent(center) != null) {
+          radarSeries = center;
+          _lastRadar = (lat: lat, lon: lon, series: center!);
+        }
       } finally {
         radarLoading = false;
         emit();
@@ -144,26 +193,8 @@ class PrecipitationNowcastService {
         final radar = loadRadar().catchError((Object e, StackTrace st) {
           debugPrint('PrecipitationNowcastService: radar failed: $e\n$st');
         });
-        final hasWeather = await loadWeather();
+        await loadWeather();
         await radar;
-        if (done() || !hasWeather) return;
-
-        final neighborFrames = _alignFramesToMinutely(frames, series());
-        if (neighborFrames.isNotEmpty) {
-          for (final point in computeNeighborPoints(lat, lon)) {
-            if (done()) return;
-            final result = await _radarProvider.fetchPrecipitationSeries(
-              lat: point.latitude,
-              lon: point.longitude,
-              frames: neighborFrames,
-            );
-            if (done()) return;
-            if (result case Ok(value: final MinutelyForecast forecast)) {
-              neighbors[point] = forecast;
-              emit();
-            }
-          }
-        }
       } catch (e, st) {
         debugPrint(
           'PrecipitationNowcastService: Error running nowcast pipeline: $e\n$st',
@@ -178,50 +209,26 @@ class PrecipitationNowcastService {
     return controller.stream;
   }
 
-  /// Calculates the 8 spatial grid neighbor coordinates around ([lat], [lon])
-  /// sorted in ascending order by distance from the center.
-  @visibleForTesting
-  static List<LatLng> computeNeighborPoints(double lat, double lon) {
-    const step = NeighborSamplingConstants.gridStepDegrees;
-    final offsets = [-step, 0.0, step];
-    final points = <LatLng>[
-      for (final dLat in offsets)
-        for (final dLon in offsets)
-          if (dLat != 0 || dLon != 0) LatLng(lat + dLat, lon + dLon),
-    ];
-
-    points.sort((a, b) {
-      final distA = Geolocator.distanceBetween(
-        lat,
-        lon,
-        a.latitude,
-        a.longitude,
-      );
-      final distB = Geolocator.distanceBetween(
-        lat,
-        lon,
-        b.latitude,
-        b.longitude,
-      );
-      return distA.compareTo(distB);
-    });
-
-    return points;
-  }
-
   /// KNMI's radar series at the pin, or null when KNMI has none usable.
   Future<MinutelyForecast?> _fetchCenterSeries({
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
+    required bool forceRefresh,
   }) async {
     final result = await _radarProvider.fetchPrecipitationSeries(
       lat: lat,
       lon: lon,
       frames: frames,
+      forceRefresh: forceRefresh,
     );
     return switch (result) {
-      Ok(:final value) when _isUsableForecast(value) => value!,
+      Ok(:final value) when _isUsableForecast(value) => MinutelyForecast(
+          times: value!.times,
+          precipitation: value.precipitation,
+          isRadar: true,
+          issuedAt: value.issuedAt ?? DateTime.now().toUtc(),
+        ),
       Ok() => null,
       Err(:final error) => () {
         debugPrint(
@@ -239,12 +246,25 @@ class PrecipitationNowcastService {
         _ => false,
       };
 
-  static List<RadarFrame> _alignFramesToMinutely(
+  static List<RadarFrame> _mapFrames(
     List<RadarFrame> frames,
     MinutelyForecast minutely,
   ) {
+    // KNMI's frames are closer together than the map needs.
+    const interval = KnmiRadarConstants.mapFrameIntervalMinutes;
+    if (frames.length > 1 &&
+        frames[1].time.difference(frames[0].time).inMinutes < interval) {
+      frames = [
+        for (final f in frames)
+          if (f.time.minute % interval == 0) f,
+      ];
+    }
     if (frames.isEmpty || minutely.times.isEmpty) return frames;
-    final start = minutely.times.first;
+    // Also what was measured just before the series starts: it shows where the
+    // rain comes from.
+    final start = minutely.times.first.subtract(
+      KnmiRadarConstants.shownHistory,
+    );
     final end = minutely.times.last;
     return [
       for (final f in frames)

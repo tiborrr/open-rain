@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/utils/cache_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -74,6 +77,21 @@ void main() {
       expect(value, 'ok');
     });
 
+    test('tells that a value is old because fetching failed', () async {
+      final store = CacheStore();
+      final before = DateTime.now();
+      await store.write('k', 'old', before.add(const Duration(hours: 1)));
+      final value = await store.getOrFetchDated(
+        key: 'k',
+        expiresAt: before.add(const Duration(hours: 1)),
+        fetch: () async => throw Exception('network down'),
+        forceRefresh: true,
+      );
+      expect(value.data, 'old');
+      expect(value.fetchFailed, isTrue);
+      expect(value.savedAt.isBefore(before), isFalse);
+    });
+
     test('rethrows when there is no stale value', () async {
       final store = CacheStore();
       expect(
@@ -87,78 +105,38 @@ void main() {
     });
   });
 
-  group('CacheStore.streamOrFetch and readStale', () {
-    test('readStale returns expired value', () async {
-      final store = CacheStore();
-      await store.write(
-        'expired_k',
-        {'cached': true},
-        DateTime.now().subtract(const Duration(minutes: 5)),
-      );
+  test('readStaleDated returns an expired value with its age', () async {
+    final store = CacheStore();
+    await store.write(
+      'k',
+      {'cached': true},
+      DateTime.now().subtract(const Duration(minutes: 5)),
+    );
+    expect(await store.read('k'), isNull);
+    final stale = await store.readStaleDated('k');
+    expect(stale!.data, {'cached': true});
+    expect(DateTime.now().difference(stale.savedAt).inMinutes, 0);
+  });
 
-      final stale = await store.readStale('expired_k');
-      expect(stale, {'cached': true});
-
-      final fresh = await store.read('expired_k');
-      expect(fresh, isNull);
-    });
-
-    test('streamOrFetch yields stale then fresh when expired', () async {
-      final store = CacheStore();
-      await store.write(
-        'k_swr',
-        'stale_val',
-        DateTime.now().subtract(const Duration(minutes: 5)),
-      );
-
-      final emissions = await store.streamOrFetch(
-        key: 'k_swr',
-        expiresAt: DateTime.now().add(const Duration(hours: 1)),
-        fetch: () async => 'fresh_val',
-      ).toList();
-
-      expect(emissions, ['stale_val', 'fresh_val']);
-    });
-
-    test('streamOrFetch yields only fresh cache when not expired', () async {
-      final store = CacheStore();
-      await store.write(
-        'k_fresh',
-        'fresh_val',
-        DateTime.now().add(const Duration(hours: 1)),
-      );
-
-      var fetchCalled = false;
-      final emissions = await store.streamOrFetch(
-        key: 'k_fresh',
-        expiresAt: DateTime.now().add(const Duration(hours: 1)),
-        fetch: () async {
-          fetchCalled = true;
-          return 'network_val';
-        },
-      ).toList();
-
-      expect(emissions, ['fresh_val']);
-      expect(fetchCalled, isFalse);
-    });
-
-    test('streamOrFetch yields stale and fresh when forceRefresh is true', () async {
-      final store = CacheStore();
-      await store.write(
-        'k_forced',
-        'stale_val',
-        DateTime.now().add(const Duration(hours: 1)),
-      );
-
-      final emissions = await store.streamOrFetch(
-        key: 'k_forced',
-        expiresAt: DateTime.now().add(const Duration(hours: 1)),
-        fetch: () async => 'forced_fresh_val',
-        forceRefresh: true,
-      ).toList();
-
-      expect(emissions, ['stale_val', 'forced_fresh_val']);
-    });
+  test('prune removes old entries and nothing else', () async {
+    final store = CacheStore();
+    final prefs = SharedPreferencesAsync();
+    await store.write('recent', 1, DateTime.now());
+    await prefs.setString(
+      'old',
+      json.encode({
+        'data': 1,
+        'expiresAt': '2020-01-01T00:00:00',
+        'savedAt': '2020-01-01T00:00:00',
+      }),
+    );
+    await prefs.setString('knmi_wms_api_key', 'secret');
+    await prefs.setBool('rain_alerts_enabled', true);
+    await store.prune();
+    expect(
+      await prefs.getKeys(),
+      {'recent', 'knmi_wms_api_key', 'rain_alerts_enabled'},
+    );
   });
 
   group('CacheExpiration.alignedNext', () {

@@ -1,12 +1,10 @@
 import 'package:flutter/foundation.dart';
-import 'package:latlong2/latlong.dart';
 
 import 'radar_frame.dart';
 import 'weather_models.dart';
 
 /// Represents a short-term precipitation projection for a location,
-/// synchronizing radar imagery frames with enriched weather conditions
-/// and spatial neighbor samples.
+/// synchronizing radar imagery frames with enriched weather conditions.
 @immutable
 class PrecipitationNowcast {
   const PrecipitationNowcast({
@@ -15,7 +13,7 @@ class PrecipitationNowcast {
     this.isRadarLoading = false,
   });
 
-  /// Full weather data for the location (current, hourly, daily, minutely nowcast, and neighbors).
+  /// Full weather data for the location (current, hourly, daily, and minutely nowcast).
   final WeatherData weather;
 
   /// Radar frames clipped to the visible forecast time window.
@@ -27,9 +25,6 @@ class PrecipitationNowcast {
 
   /// Convenience getter for the primary precipitation series.
   MinutelyForecast get centerForecast => weather.minutely;
-
-  /// Convenience getter for the spatial neighbor samples.
-  Map<LatLng, MinutelyForecast> get neighbors => weather.neighbors;
 
   PrecipitationNowcast copyWith({
     WeatherData? weather,

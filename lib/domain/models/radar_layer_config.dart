@@ -1,21 +1,27 @@
 import 'package:flutter_map/flutter_map.dart';
+
 import '../../utils/knmi_api_client.dart';
 
+/// Where the map gets the radar of one frame: map tiles ([urlTemplate]), or
+/// one image of the whole radar area ([imageUri] at [imageBounds]).
 class RadarLayerConfig {
-  final String? urlTemplate;
-  final WMSTileLayerOptions? wmsOptions;
-  final Map<String, String>? headers;
-  /// The shared API client to use for fetching tiles. When provided, the tile
-  /// provider will route all requests through it (rate limiting + circuit breaker).
-  final KnmiApiClient? apiClient;
+  RadarLayerConfig.tiles(String this.urlTemplate, {this.headers})
+    : imageUri = null,
+      imageBounds = null,
+      apiClient = null;
 
-  RadarLayerConfig({
-    this.urlTemplate,
-    this.wmsOptions,
+  RadarLayerConfig.image(
+    Uri this.imageUri, {
+    required LatLngBounds this.imageBounds,
+    required KnmiApiClient this.apiClient,
     this.headers,
-    this.apiClient,
-  }) : assert(urlTemplate != null || wmsOptions != null,
-            'Either urlTemplate or wmsOptions must be provided');
+  }) : urlTemplate = null;
 
-  bool get isWms => wmsOptions != null;
+  final String? urlTemplate;
+  final Uri? imageUri;
+  final LatLngBounds? imageBounds;
+  final Map<String, String>? headers;
+
+  /// Loads the image (rate limit and pauses included).
+  final KnmiApiClient? apiClient;
 }

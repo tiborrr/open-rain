@@ -34,8 +34,8 @@ void main() {
 
       expect(requestedUri.host, 'api.open-meteo.com');
       expect(requestedUri.path, '/v1/forecast');
-      expect(requestedUri.queryParameters['latitude'], '52.0');
-      expect(requestedUri.queryParameters['longitude'], '5.0');
+      expect(requestedUri.queryParameters['latitude'], '52.00');
+      expect(requestedUri.queryParameters['longitude'], '5.00');
       expect(requestedUri.queryParameters['forecast_minutely_15'], '8');
       expect(result['latitude'], 52.0);
       expect((result['minutely_15'] as Map)['precipitation'], [0.0, 0.5]);

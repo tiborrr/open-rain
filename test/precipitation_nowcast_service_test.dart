@@ -1,30 +1,23 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_weather/constants/neighbor_sampling_constants.dart';
-import 'package:flutter_weather/models/precipitation_nowcast.dart';
-import 'package:flutter_weather/models/radar_frame.dart';
-import 'package:flutter_weather/models/radar_layer_config.dart';
-import 'package:flutter_weather/models/weather_models.dart';
+import 'package:flutter_weather/domain/models/precipitation_nowcast.dart';
+import 'package:flutter_weather/domain/models/radar_frame.dart';
+import 'package:flutter_weather/domain/models/radar_layer_config.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
+import 'package:flutter_weather/domain/repositories/weather_repository.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
-import 'package:flutter_weather/providers/weather_provider.dart';
 import 'package:flutter_weather/services/precipitation_nowcast_service.dart';
 import 'package:flutter_weather/utils/result.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:latlong2/latlong.dart';
 
-class _FakeRadarProvider implements RadarProvider {
+class _FakeRadarProvider extends RadarProvider {
   _FakeRadarProvider({
     this.frames = const [],
     this.centerForecast,
-    this.neighborForecasts = const {},
-    this.onFetchPrecipitation,
   });
 
   List<RadarFrame> frames;
   MinutelyForecast? centerForecast;
-  Map<LatLng, MinutelyForecast> neighborForecasts;
-  void Function(double lat, double lon)? onFetchPrecipitation;
 
   @override
   void invalidateCaches() {}
@@ -41,14 +34,8 @@ class _FakeRadarProvider implements RadarProvider {
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
+    bool forceRefresh = false,
   }) async {
-    onFetchPrecipitation?.call(lat, lon);
-    for (final entry in neighborForecasts.entries) {
-      if ((entry.key.latitude - lat).abs() < 0.0001 &&
-          (entry.key.longitude - lon).abs() < 0.0001) {
-        return Result.ok(entry.value);
-      }
-    }
     if ((lat - 52.3676).abs() < 0.0001 && (lon - 4.9041).abs() < 0.0001) {
       return Result.ok(centerForecast);
     }
@@ -57,7 +44,7 @@ class _FakeRadarProvider implements RadarProvider {
 
   @override
   RadarLayerConfig getLayerConfig(RadarFrame frame) =>
-      RadarLayerConfig(urlTemplate: '');
+      RadarLayerConfig.tiles('');
 }
 
 class _SlowRadarProvider extends _FakeRadarProvider {
@@ -74,7 +61,7 @@ class _SlowRadarProvider extends _FakeRadarProvider {
   }
 }
 
-class _FakeWeatherProvider implements WeatherProvider {
+class _FakeWeatherProvider implements WeatherRepository {
   _FakeWeatherProvider({required this.fallbackForecast});
   final MinutelyForecast fallbackForecast;
 
@@ -82,7 +69,6 @@ class _FakeWeatherProvider implements WeatherProvider {
   Stream<Result<WeatherData>> fetchWeather({
     required double lat,
     required double lon,
-    DateTime? startTime,
     DateTime? endTime,
     bool forceRefresh = false,
   }) async* {
@@ -148,58 +134,6 @@ void main() {
   final knmiForecast = makeForecast([1.0, 2.0, 3.0]);
 
   group('PrecipitationNowcastService', () {
-    test('computeNeighborPoints returns 8 points strictly ordered by distance',
-        () {
-      const centerLat = 52.3676;
-      const centerLon = 4.9041;
-      const step = NeighborSamplingConstants.gridStepDegrees;
-
-      final points = PrecipitationNowcastService.computeNeighborPoints(
-        centerLat,
-        centerLon,
-      );
-
-      expect(points.length, equals(8));
-
-      // Assert strictly ascending or equal distance ordering
-      for (var i = 0; i < points.length - 1; i++) {
-        final d1 = Geolocator.distanceBetween(
-          centerLat,
-          centerLon,
-          points[i].latitude,
-          points[i].longitude,
-        );
-        final d2 = Geolocator.distanceBetween(
-          centerLat,
-          centerLon,
-          points[i + 1].latitude,
-          points[i + 1].longitude,
-        );
-        expect(
-          d1 <= d2,
-          isTrue,
-          reason: 'Point $i ($d1 m) must be <= point ${i + 1} ($d2 m)',
-        );
-      }
-
-      // The 4 cardinal neighbors (N, S, E, W) must come before diagonal points
-      final cardinalPoints = [
-        const LatLng(centerLat + step, centerLon),
-        const LatLng(centerLat - step, centerLon),
-        const LatLng(centerLat, centerLon + step),
-        const LatLng(centerLat, centerLon - step),
-      ];
-
-      for (var i = 0; i < 4; i++) {
-        final match = cardinalPoints.any(
-          (c) =>
-              (c.latitude - points[i].latitude).abs() < 1e-6 &&
-              (c.longitude - points[i].longitude).abs() < 1e-6,
-        );
-        expect(match, isTrue);
-      }
-    });
-
     test('getNowcast does not wait for the radar to show the weather',
         () async {
       final radarAnswer = Completer<void>();
@@ -228,8 +162,13 @@ void main() {
 
       radarAnswer.complete();
       await pumpEventQueue();
-      expect(events.last.centerForecast, equals(knmiForecast));
-      expect(events.last.frames.length, equals(sampleFrames.length));
+      expect(
+        events.last.centerForecast.precipitation,
+        equals(knmiForecast.precipitation),
+      );
+      expect(events.last.centerForecast.isRadar, isTrue);
+      // The chart uses every step, the map one per 10 minutes.
+      expect(events.last.frames.map((f) => f.frameId), ['f1', 'f3']);
       expect(events.last.isRadarLoading, isFalse);
       await sub.cancel();
     });
@@ -288,91 +227,8 @@ void main() {
       // After KNMI answered without a usable series: still Open-Meteo's,
       // and the radar frames are there.
       expect(events.last.centerForecast, equals(fallbackForecast));
-      expect(events.last.frames.length, equals(sampleFrames.length));
-    });
-
-    test('getNowcast emits progressive neighbor updates', () async {
-      const centerLat = 52.3676;
-      const centerLon = 4.9041;
-      final neighborPoints = PrecipitationNowcastService.computeNeighborPoints(
-        centerLat,
-        centerLon,
-      );
-
-      final neighborMap = <LatLng, MinutelyForecast>{
-        neighborPoints[0]: makeForecast([0.5, 0.5, 0.5]),
-        neighborPoints[1]: makeForecast([0.8, 0.8, 0.8]),
-      };
-
-      final fakeProvider = _FakeRadarProvider(
-        frames: sampleFrames,
-        centerForecast: knmiForecast,
-        neighborForecasts: neighborMap,
-      );
-      final weatherProvider = _FakeWeatherProvider(
-        fallbackForecast: fallbackForecast,
-      );
-
-      final service = PrecipitationNowcastService(
-        radarProvider: fakeProvider,
-        weatherProvider: weatherProvider,
-      );
-
-      final events = await service
-          .getNowcast(
-            lat: centerLat,
-            lon: centerLon,
-          )
-          .toList();
-
-      // Weather, then KNMI series, then 2 neighbor updates
-      expect(events.length, equals(4));
-      expect(events[1].neighbors.isEmpty, isTrue);
-      expect(events[2].neighbors.length, equals(1));
-      expect(events[3].neighbors.length, equals(2));
-    });
-
-    test('canceling stream subscription aborts subsequent neighbor fetches',
-        () async {
-      const centerLat = 52.3676;
-      const centerLon = 4.9041;
-      int fetchCount = 0;
-
-      final fakeProvider = _FakeRadarProvider(
-        frames: sampleFrames,
-        centerForecast: knmiForecast,
-        onFetchPrecipitation: (lat, lon) {
-          fetchCount++;
-        },
-      );
-      final weatherProvider = _FakeWeatherProvider(
-        fallbackForecast: fallbackForecast,
-      );
-
-      final service = PrecipitationNowcastService(
-        radarProvider: fakeProvider,
-        weatherProvider: weatherProvider,
-      );
-
-      final stream = service.getNowcast(
-        lat: centerLat,
-        lon: centerLon,
-      );
-
-      late StreamSubscription<PrecipitationNowcast> sub;
-      final completer = Completer<void>();
-
-      sub = stream.listen((event) async {
-        // Cancel immediately on initial emission
-        await sub.cancel();
-        completer.complete();
-      });
-
-      await completer.future;
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-
-      // Center query was made (1), but neighbor loop was aborted immediately
-      expect(fetchCount, lessThan(3));
+      // The chart uses every step, the map one per 10 minutes.
+      expect(events.last.frames.map((f) => f.frameId), ['f1', 'f3']);
     });
   });
 }

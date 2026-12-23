@@ -1,0 +1,3 @@
+/* Shown when iOS asks for location access. */
+NSLocationWhenInUseUsageDescription = "Affiche la météo et le radar de pluie là où vous êtes.";
+NSLocationAlwaysUsageDescription = "Affiche la météo et le radar de pluie là où vous êtes.";

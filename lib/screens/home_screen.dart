@@ -1,23 +1,31 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../constants/knmi_radar_constants.dart';
 import '../controllers/radar_controller.dart';
+import '../controllers/rain_alerts_controller.dart';
+import '../domain/models/radar_frame.dart';
+import '../domain/models/radar_fusion.dart';
+import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
-import '../models/radar_frame.dart';
 import '../providers/radar_provider.dart';
+import '../utils/clock_format.dart';
 import '../view_models/home_view_model.dart';
 import '../widgets/air_quality_card.dart';
 import '../widgets/attribution_footer.dart';
 import '../widgets/current_conditions_card.dart';
 import '../widgets/forecast_widgets.dart';
 import '../widgets/location_search_overlay.dart';
+import '../widgets/notice_card.dart';
 import '../widgets/precipitation_chart.dart';
 import '../widgets/radar_map.dart';
+import '../widgets/rain_outlook_card.dart';
+import '../widgets/settings_dialog.dart';
 import '../widgets/severe_alert_card.dart';
 
 /// Dashboard screen.
@@ -26,7 +34,7 @@ import '../widgets/severe_alert_card.dart';
 /// `main.dart`). The screen owns short-lived UI state only:
 ///   * a [RadarController] driving the radar animation
 ///   * a polling [Timer] for background reloads
-///   * a listener that prints command errors as a `SnackBar`
+///   * a clock [Timer], because the texts say how far away the rain is
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -37,6 +45,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final RadarController _radarController = RadarController();
   Timer? _pollingTimer;
+  Timer? _clockTimer;
   HomeViewModel? _viewModel;
 
   @override
@@ -47,20 +56,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final vm = context.read<HomeViewModel>();
     _viewModel = vm;
     vm.addListener(_syncRadarFrames);
-    vm.loadDashboard.addListener(_onLoadDashboardChanged);
     vm.loadDashboard.execute(null);
     _pollingTimer = Timer.periodic(
-      KnmiRadarConstants.dashboardBackgroundPollInterval,
-      (_) => vm.loadDashboard.execute(null),
+      KnmiRadarConstants.dashboardPollInterval,
+      (_) {
+        if (_isVisible) vm.poll();
+      },
     );
+    _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      setState(() {});
+      _radarController.followNow(DateTime.now());
+      if (_isVisible) vm.pollIfIncomplete();
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _pollingTimer?.cancel();
+    _clockTimer?.cancel();
     _viewModel?.removeListener(_syncRadarFrames);
-    _viewModel?.loadDashboard.removeListener(_onLoadDashboardChanged);
     _radarController.dispose();
     super.dispose();
   }
@@ -68,9 +83,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _viewModel?.loadDashboard.execute(null);
+      _viewModel?.poll();
+      _radarController.followNow(DateTime.now());
+      // The user may come back from the system's notification settings.
+      context.read<RainAlertsController>().load();
     }
   }
+
+  /// No requests for a page nobody sees; a resume polls at once.
+  bool get _isVisible => switch (WidgetsBinding.instance.lifecycleState) {
+    AppLifecycleState.hidden ||
+    AppLifecycleState.paused ||
+    AppLifecycleState.detached => false,
+    _ => true,
+  };
 
   List<RadarFrame> _syncedFrames = const [];
 
@@ -82,261 +108,241 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (frames.isEmpty && _viewModel?.weatherData != null) return;
     if (listEquals(frames, _syncedFrames)) return;
     _syncedFrames = frames;
-    _radarController.updateFrames(frames, initialTime: DateTime.now().toUtc());
-  }
-
-  /// Surface transient dashboard load errors as a snackbar.
-  void _onLoadDashboardChanged() {
-    final vm = _viewModel;
-    if (vm == null) return;
-
-    if (vm.loadDashboard.error) {
-      final err = vm.loadDashboard.errorObject;
-      vm.loadDashboard.clearResult();
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      messenger?.showSnackBar(
-        SnackBar(content: Text(context.l10n.loadFailed('$err'))),
-      );
-    }
-  }
-
-  /// User-initiated refresh.
-  void _refreshFromUser() {
-    context.read<HomeViewModel>().refresh();
+    _radarController.updateFrames(frames, now: DateTime.now());
   }
 
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<HomeViewModel>();
-    final radarProvider = context.read<RadarProvider>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: vm.loadDashboard,
-          builder: (context, _) {
-            if (vm.isInitialLoading) {
-              final status = vm.isResolvingLocation
-                  ? context.l10n.findingLocation
-                  : context.l10n.loadingWeather;
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircularProgressIndicator(),
-                      const SizedBox(height: 16),
-                      if (vm.currentLocationName != null) ...[
-                        Text(
-                          vm.currentLocationName!,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 4),
-                      ],
-                      Text(
-                        status,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }
-            final data = vm.weatherData;
-            if (data == null) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Text(
-                    context.l10n.weatherLoadFailed(
-                      '${vm.loadDashboard.errorObject ?? context.l10n.unknownError}',
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              );
-            }
-            return _buildDashboard(context, vm, radarProvider);
-          },
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.transparent,
+          ),
+      child: Scaffold(
+        body: SafeArea(
+          // The dashboard scrolls under the home indicator.
+          bottom: false,
+          child: ListenableBuilder(
+            listenable: vm.loadDashboard,
+            builder: (context, _) {
+              if (vm.isInitialLoading) return _buildLoading(context, vm);
+              if (vm.needsLocationChoice) return _buildWelcome(context, vm);
+              final weather = vm.weatherData;
+              return weather == null
+                  ? _buildError(context, vm)
+                  : _buildDashboard(context, vm, weather);
+            },
+          ),
         ),
       ),
     );
   }
 
+  Widget _buildLoading(BuildContext context, HomeViewModel vm) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            if (vm.currentLocationName case final name?) ...[
+              Text(
+                name,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 4),
+            ],
+            Text(
+              vm.isResolvingLocation
+                  ? context.l10n.findingLocation
+                  : context.l10n.loadingWeather,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The first start: why the app wants the location, before it asks.
+  Widget _buildWelcome(BuildContext context, HomeViewModel vm) => _buildMessage(
+    context,
+    icon: Icons.umbrella,
+    title: context.l10n.welcomeTitle,
+    message: context.l10n.welcomeMessage,
+    actionLabel: context.l10n.useMyLocation,
+    onAction: vm.resetToGps,
+  );
+
+  Widget _buildError(BuildContext context, HomeViewModel vm) => _buildMessage(
+    context,
+    icon: Icons.cloud_off,
+    title: context.l10n.weatherErrorTitle,
+    message: context.l10n.weatherErrorMessage,
+    actionLabel: context.l10n.retry,
+    onAction: vm.refresh,
+  );
+
+  /// A full screen message with one action, or choosing a city instead.
+  Widget _buildMessage(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String message,
+    required String actionLabel,
+    required VoidCallback onAction,
+  }) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: theme.colorScheme.primary),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: theme.textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 24),
+            FilledButton(onPressed: onAction, child: Text(actionLabel)),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: _showSearchOverlay,
+              child: Text(l10n.chooseCity),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// From this width cards stand next to each other.
+  static const double _wideWidth = 700;
+
   Widget _buildDashboard(
     BuildContext context,
     HomeViewModel vm,
-    RadarProvider radarProvider,
+    WeatherData weather,
   ) {
-    final weather = vm.weatherData!;
-    final loading = vm.loadDashboard.running;
-    final refreshing = loading || vm.isUserRefreshPending;
+    final now = DateTime.now().toUtc();
+    final isWide = MediaQuery.sizeOf(context).width >= _wideWidth;
+    final conditions = CurrentConditionsCard(
+      current: weather.current,
+      heading: _conditionsHeading(context, weather),
+      units: vm.units,
+      weatherCode: weather.codeNow(now),
+      radarMmPerHour: weather.minutely.isRadar
+          ? weather.minutely.intensityAt(now)
+          : null,
+    );
+    final airQuality = switch (weather.airQuality) {
+      final airQuality? => AirQualityCard(airQuality: airQuality),
+      null => null,
+    };
+    final refreshing = vm.loadDashboard.running || vm.isUserRefreshPending;
 
     return RefreshIndicator(
-      onRefresh: () => context.read<HomeViewModel>().refresh(),
+      onRefresh: vm.refresh,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4.0),
-              child: Row(
-                children: [
-                  Image.asset('assets/images/logo.png', height: 40),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Semantics(
-                        button: true,
-                        label: context.l10n.changeLocation,
-                        child: InkWell(
-                          onTap: () => _showSearchOverlay(context),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    _locationTitle(context, vm),
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .headlineLarge
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 28,
-                                        ),
-                                  ),
-                                ),
-                                const Icon(Icons.expand_more, size: 28),
-                                if (loading) ...[
-                                  const SizedBox(width: 8),
-                                  const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: context.l10n.searchLocation,
-                    icon: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.search, size: 20),
-                    ),
-                    onPressed: () => _showSearchOverlay(context),
-                  ),
-                  IconButton(
-                    tooltip: context.l10n.knmiApiKeyTitle,
-                    icon: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.settings, size: 20),
-                    ),
-                    onPressed: _showKnmiSettingsDialog,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            if (weather.alert != null) ...[
-              SevereAlertCard(alert: weather.alert!),
-              const SizedBox(height: 16),
+            _buildHeader(context, vm, refreshing: refreshing),
+            const SizedBox(height: 12),
+            for (final notice in _buildNotices(context, vm, weather)) ...[
+              notice,
+              const SizedBox(height: 12),
             ],
-            Stack(
-              children: [
-                RadarMap(
-                  lat: weather.current.lat,
-                  lon: weather.current.lon,
-                  controller: _radarController,
-                  provider: radarProvider,
-                  isLoading: vm.isRadarLoading && vm.radarFrames.isEmpty,
-                ),
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: IconButton(
-                    tooltip: context.l10n.refresh,
-                    onPressed: refreshing ? null : _refreshFromUser,
-                    style: IconButton.styleFrom(
-                      backgroundColor: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
-                      disabledBackgroundColor: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
-                    ),
-                    icon: refreshing
-                        ? SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                          )
-                        : const Icon(Icons.refresh, size: 20),
+            RainOutlookCard(
+              weather: weather,
+              units: vm.units,
+              isRadarLoading:
+                  vm.isRadarLoading &&
+                  KnmiRadarConstants.covers(
+                    weather.current.lat,
+                    weather.current.lon,
                   ),
-                ),
-              ],
+            ),
+            const SizedBox(height: 12),
+            RadarMap(
+              lat: weather.current.lat,
+              lon: weather.current.lon,
+              controller: _radarController,
+              provider: context.read<RadarProvider>(),
+              isLoading: vm.isRadarLoading && vm.radarFrames.isEmpty,
+              utcOffset: weather.utcOffset,
+              units: vm.units,
+              onUseOwnKey: () => _showSettings(showsKey: true),
+              isTall: isWide,
             ),
             PrecipitationChart(
               forecast: weather.minutely,
+              units: vm.units,
               controller: _radarController,
               localNow: weather.localNow,
               utcOffset: weather.utcOffset,
               isRadarLoading: vm.isRadarLoading,
+              outlookTitle: weatherOutlookTitle(context, weather),
             ),
-            const SizedBox(height: 32),
-            CurrentConditionsCard(
-              current: weather.current,
-            ),
-            const SizedBox(height: 32),
+            if (_buildAlertsOffer(context, vm) case final offer?) ...[
+              const SizedBox(height: 12),
+              offer,
+            ],
+            const SizedBox(height: 24),
+            if (isWide && airQuality != null)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: conditions),
+                  const SizedBox(width: 16),
+                  Expanded(child: airQuality),
+                ],
+              )
+            else
+              conditions,
+            const SizedBox(height: 24),
             HourlyForecastList(
-              forecast: weather.hourly,
+              forecast: weather.hourlyFrom(now),
               utcOffset: weather.utcOffset,
               localNow: weather.localNow,
+              units: vm.units,
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
             DailyForecastList(
-              forecast: weather.daily,
+              forecast: weather.dailyFrom(now),
               utcOffset: weather.utcOffset,
+              units: vm.units,
             ),
-            if (weather.airQuality != null) ...[
-              const SizedBox(height: 32),
-              AirQualityCard(airQuality: weather.airQuality!),
+            if (!isWide && airQuality != null) ...[
+              const SizedBox(height: 16),
+              airQuality,
             ],
-            const SizedBox(height: 8),
             const AttributionFooter(),
           ],
         ),
@@ -344,155 +350,206 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  Widget _buildHeader(
+    BuildContext context,
+    HomeViewModel vm, {
+    required bool refreshing,
+  }) {
+    final theme = Theme.of(context);
+    // Next to the buttons a name in large text would not fit.
+    final isLargeText = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final title = Align(
+      alignment: Alignment.centerLeft,
+      child: Semantics(
+        button: true,
+        hint: context.l10n.changeLocation,
+        child: InkWell(
+          onTap: _showSearchOverlay,
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  vm.useGps && !vm.usingFallbackLocation
+                      ? Icons.near_me
+                      : Icons.location_city,
+                  semanticLabel: vm.useGps && !vm.usingFallbackLocation
+                      ? context.l10n.currentLocation
+                      : context.l10n.chosenCity,
+                  size: 22,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    _locationTitle(context, vm),
+                    maxLines: isLargeText ? 3 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const Icon(Icons.expand_more, size: 28),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final buttons = [
+      IconButton(
+        tooltip: context.l10n.refresh,
+        onPressed: refreshing ? null : vm.refresh,
+        icon: refreshing
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.refresh),
+      ),
+      IconButton(
+        tooltip: context.l10n.search,
+        icon: const Icon(Icons.search),
+        onPressed: _showSearchOverlay,
+      ),
+      IconButton(
+        tooltip: context.l10n.settings,
+        icon: const Icon(Icons.settings_outlined),
+        onPressed: _showSettings,
+      ),
+    ];
+    return isLargeText
+        ? Column(
+            children: [
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: buttons),
+              title,
+            ],
+          )
+        : Row(children: [Expanded(child: title), ...buttons]);
+  }
+
+  /// What the user should know before reading the weather, most urgent first.
+  List<Widget> _buildNotices(
+    BuildContext context,
+    HomeViewModel vm,
+    WeatherData weather,
+  ) {
+    final l10n = context.l10n;
+    return [
+      if (weather.alert case final alert?) SevereAlertCard(alert: alert),
+      if (vm.updateFailed)
+        NoticeCard(
+          icon: Icons.cloud_off,
+          isWarning: true,
+          message: l10n.updateFailedNotice(_updateTime(context, weather)),
+          actions: [TextButton(onPressed: vm.refresh, child: Text(l10n.retry))],
+        ),
+      if (vm.usingFallbackLocation)
+        NoticeCard(
+          icon: Icons.location_off,
+          message: l10n.locationUnavailable(vm.currentLocationName ?? ''),
+          actions: [
+            // The app checks again when the user comes back.
+            if (!kIsWeb)
+              TextButton(
+                onPressed: Geolocator.openAppSettings,
+                child: Text(l10n.openSystemSettings),
+              ),
+            TextButton(
+              onPressed: _showSearchOverlay,
+              child: Text(l10n.chooseCity),
+            ),
+          ],
+        ),
+    ];
+  }
+
+  /// Offers rain alerts, or `null` when the user has decided. Comes after the
+  /// rain itself: the answer goes before the question.
+  Widget? _buildAlertsOffer(BuildContext context, HomeViewModel vm) {
+    final l10n = context.l10n;
+    final alerts = context.watch<RainAlertsController>();
+    // Alerts need a real place first.
+    if (vm.usingFallbackLocation || alerts.status != RainAlertsStatus.offered) {
+      return null;
+    }
+    return NoticeCard(
+      icon: Icons.notifications_outlined,
+      message: l10n.rainAlertsOffer,
+      actions: [
+        TextButton(onPressed: alerts.turnOff, child: Text(l10n.notNow)),
+        TextButton(
+          onPressed: () => _turnOnAlerts(alerts),
+          child: Text(l10n.rainAlertsTurnOn),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _turnOnAlerts(RainAlertsController alerts) async {
+    await alerts.turnOn();
+    if (!mounted || alerts.status != RainAlertsStatus.blocked) return;
+    // The offer is gone now, so say why there will be no alerts.
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(context.l10n.rainAlertsBlocked),
+        action: SnackBarAction(
+          label: context.l10n.openSystemSettings,
+          onPressed: Geolocator.openAppSettings,
+        ),
+      ),
+    );
+  }
+
+  String _updateTime(BuildContext context, WeatherData weather) {
+    final now = DateTime.now().toUtc();
+    return ClockFormat.of(
+      context,
+    ).at(weather.updatedAt ?? now, utcOffset: weather.utcOffset, nowUtc: now);
+  }
+
+  /// "Currently", or the time of the weather when it is over an hour old.
+  String _conditionsHeading(BuildContext context, WeatherData weather) {
+    final updatedAt = weather.updatedAt;
+    final isOld =
+        updatedAt != null &&
+        DateTime.now().toUtc().difference(updatedAt) > const Duration(hours: 1);
+    return isOld
+        ? context.l10n.weatherAsOf(_updateTime(context, weather))
+        : context.l10n.currentlyHeading;
+  }
+
   /// The place name, or a translated name when the app has none of its own.
   String _locationTitle(BuildContext context, HomeViewModel vm) {
     final name = vm.currentLocationName;
-    if (name == null) return context.l10n.currentLocation;
+    if (name == null) {
+      return vm.isResolvingLocation
+          ? context.l10n.findingLocation
+          : context.l10n.currentLocation;
+    }
     return vm.usingFallbackLocation
         ? context.l10n.fallbackLocationName(name)
         : name;
   }
 
-  void _showSearchOverlay(BuildContext context) {
-    final vm = context.read<HomeViewModel>();
-    showGeneralDialog(
+  void _showSettings({bool showsKey = false}) {
+    showDialog<void>(
       context: context,
-      barrierColor: Colors.black12,
-      barrierDismissible: true,
-      barrierLabel: context.l10n.search,
-      transitionDuration: const Duration(milliseconds: 300),
-      pageBuilder: (context, animation, secondaryAnimation) {
-        return ChangeNotifierProvider.value(
-          value: vm,
-          child: const LocationSearchOverlay(),
-        );
-      },
+      builder: (_) => SettingsDialog(showsKey: showsKey),
     );
   }
 
-  Future<void> _showKnmiSettingsDialog() async {
-    final vm = context.read<HomeViewModel>();
-    final l10n = context.l10n;
-    final scaffoldMessenger = ScaffoldMessenger.of(context);
-    final currentKey = vm.knmiApiKey ?? '';
-    final controller = TextEditingController(text: currentKey);
-    var saveError = '';
-    const requestKeyUrl = 'https://developer.dataplatform.knmi.nl/apis/';
-
-    await showDialog<void>(
+  void _showSearchOverlay() {
+    showGeneralDialog<void>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return AlertDialog(
-              title: Text(l10n.knmiApiKeyTitle),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l10n.knmiApiKeyExplanation),
-                    const SizedBox(height: 6),
-                    Text(l10n.knmiApiKeyHowTo),
-                    const SizedBox(height: 8),
-                    TextButton.icon(
-                      onPressed: () => launchUrl(
-                        Uri.parse(requestKeyUrl),
-                        mode: LaunchMode.externalApplication,
-                      ),
-                      icon: const Icon(Icons.open_in_new, size: 16),
-                      label: Text(l10n.knmiOpenApisPage),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: controller,
-                      decoration: InputDecoration(
-                        labelText: l10n.knmiApiKeyTitle,
-                        hintText: l10n.knmiApiKeyHint,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    if (saveError.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        saveError,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              actions: [
-                ListenableBuilder(
-                  listenable: vm.updateKnmiApiKey,
-                  builder: (context, _) {
-                    final saving = vm.updateKnmiApiKey.running;
-                    return Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextButton(
-                          onPressed: saving
-                              ? null
-                              : () => Navigator.of(dialogContext).pop(),
-                          child: Text(l10n.cancel),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton(
-                          onPressed: saving
-                              ? null
-                              : () async {
-                                  final key = controller.text.trim();
-                                  await vm.updateKnmiApiKey.execute(
-                                    key.isEmpty ? null : key,
-                                  );
-                                  if (!mounted) return;
-                                  if (vm.updateKnmiApiKey.completed) {
-                                    if (dialogContext.mounted) {
-                                      Navigator.of(dialogContext).pop();
-                                    }
-                                    scaffoldMessenger.showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          key.isEmpty
-                                              ? l10n.knmiAnonymousAccess
-                                              : l10n.knmiApiKeySaved,
-                                        ),
-                                      ),
-                                    );
-                                  } else if (vm.updateKnmiApiKey.error) {
-                                    setState(() {
-                                      saveError = l10n.knmiApiKeySaveFailed(
-                                        '${vm.updateKnmiApiKey.errorObject}',
-                                      );
-                                    });
-                                  }
-                                },
-                          child: saving
-                              ? SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onPrimary,
-                                  ),
-                                )
-                              : Text(l10n.save),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            );
-          },
-        );
-      },
+      transitionBuilder: (context, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
+      pageBuilder: (context, _, _) => const LocationSearchOverlay(),
     );
-
-    controller.dispose();
   }
 }

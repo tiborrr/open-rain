@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_weather/models/weather_models.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
 
 void main() {
   group('MinutelyForecast.nearestTimeUtcToMillis', () {

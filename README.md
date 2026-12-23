@@ -13,14 +13,16 @@ A Flutter weather app focused on precipitation, featuring an animated radar map 
 
 ## Features
 
-- **Live radar map** with animated WMS tiles from KNMI (Netherlands Royal Meteorological Institute)
-- **Minute-by-minute precipitation chart** synced to the radar playhead
-- **Rain alerts** — uses Open-Meteo minutely precipitation to warn when rain is expected soon (about 20 minutes ahead) and for how long. **iOS & Android:** local notifications plus periodic background checks (subject to OS scheduling). **Web:** checks while the tab is active (browsers cannot run reliable background work like mobile).
-- **Current conditions** — temperature, wind, UV index, humidity, feels-like
-- **Hourly & 14-day forecast**
-- **Air quality index** (PM2.5, PM10, ozone, NO₂)
-- **Severe weather alerts** (via Open-Meteo)
-- **GPS-based location** with city search fallback
+- **Rain in words first**: "Light rain from 11:05", "Dry until at least 11:55", or that there is no current forecast
+- **Live radar map** with animated KNMI radar (Royal Netherlands Meteorological Institute), for the Netherlands and surroundings. The map says so when the radar is not available
+- **Rain chart** for the next two hours, synced to the radar
+- **Rain alerts**: a notification shortly before it rains (usually 15 to 30 minutes), based on KNMI's radar, or on Open-Meteo where the radar has no answer. The alerts are for your last known location (it moves along while the app is open), or stay at a city you choose. You can turn them off for the night. The app asks for permission only after you turn them on. **iOS & Android:** periodic background checks (subject to OS scheduling). **Web:** checks while the tab is open
+- **Current conditions**: temperature, feels-like, wind, gusts, rain intensity, humidity
+- **Hourly and 14-day forecast** with the chance and amount of rain
+- **Air quality index** (European AQI, PM2.5, ozone)
+- **Warnings** for freezing rain, thunderstorms, heavy rain and heat, derived from Open-Meteo's forecast and, for heavy rain, the radar
+- **Your location or any city**, with recent places
+- Metric or US units; light and dark theme; English, Dutch, German and French
 - Works without an API key via anonymous KNMI access
 
 ## Getting Started
@@ -67,9 +69,11 @@ To rehearse, run the **Release** workflow by hand with the `internal` track. Goo
 This app uses data from the following providers, in compliance with their respective licences:
 
 ### Open-Meteo
-Weather forecast, air quality, and **minutely precipitation** (used for rain-ahead alerts) are provided by **[Open-Meteo.com](https://open-meteo.com/)** under the [Creative Commons Attribution 4.0 International Licence (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+Weather forecast, air quality, place search and **minutely precipitation** (used for rain-ahead alerts) are provided by **[Open-Meteo.com](https://open-meteo.com/)** under the [Creative Commons Attribution 4.0 International Licence (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
 
 > You are free to share and adapt the data, provided you give appropriate credit and link to the licence.
+
+Place names come from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 
 Open-Meteo is open-source. Source code is available on [GitHub](https://github.com/open-meteo/open-meteo) under the GNU AGPL v3 licence.
 

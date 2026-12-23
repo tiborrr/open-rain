@@ -1,0 +1,193 @@
+import 'dart:math' as math;
+
+import '../../utils/rain_intensity_scale.dart';
+import 'weather_models.dart';
+
+/// One answer from two sources: the model's weather, corrected with what the
+/// radar sees. Every card of the dashboard reads the weather through this, so
+/// they agree.
+extension RadarFusion on WeatherData {
+  /// What falls at [utc]. The radar does not tell.
+  PrecipitationType typeAt(DateTime utc) {
+    final hour = hourly.indexAt(utc);
+    final isNow = utc.difference(DateTime.now()).inMinutes < 5;
+    final (code, temperature) = isNow || hour == null
+        ? (current.weatherCode, current.temperature)
+        : (hourly.weatherCodes[hour], hourly.temperatures[hour]);
+    return code < _firstWetCode && temperature <= _snowMaxC
+        ? PrecipitationType.snow
+        : PrecipitationType.ofCode(code);
+  }
+
+  /// What falls below this is probably snow, when only the radar sees it.
+  static const double _snowMaxC = 0.5;
+
+  /// The weather code for now, made to agree with [minutely] when that comes
+  /// from the radar: the model can miss a shower, or see one that is not there.
+  int codeNow(DateTime utc) {
+    final mmPerHour = minutely.isRadar ? minutely.intensityAt(utc) : null;
+    return mmPerHour == null
+        ? current.weatherCode
+        : _codeWithRadar(current.weatherCode, mmPerHour, current.temperature);
+  }
+
+  /// [hourly], made to agree with the radar in the hours it covers and with
+  /// the headline after that: a small chance of rain is no rain, unless the
+  /// chart shows some, and a large chance is.
+  HourlyForecast hourlyFrom(DateTime nowUtc) {
+    final codes = [...hourly.weatherCodes];
+    final chances = [
+      for (var i = 0; i < codes.length; i++) hourly.rainChanceAt(i),
+    ];
+    final amounts = [...hourly.precipitation];
+    final onRadar = <int>{};
+    for (var i = 0; i < codes.length; i++) {
+      final code = codes[i];
+      if (code >= _firstThunderCode) continue;
+      final start = hourly.times[i];
+      final end = start.add(const Duration(hours: 1));
+      if (!end.isAfter(nowUtc)) continue;
+      final from = start.isAfter(nowUtc) ? start : nowUtc;
+      var peak = minutely.peakBetween(from, end);
+      final isWhole = peak != null;
+      final radarEnd = minutely.end;
+      if (minutely.isRadar &&
+          radarEnd != null &&
+          !start.isAfter(radarEnd) &&
+          end.isAfter(radarEnd)) {
+        // The radar stops in this hour. Rain at its end goes on in this hour;
+        // without it the model knows the rest better.
+        final lastStep = radarEnd.subtract(minutely.step);
+        peak = minutely.peakBetween(
+          from.isBefore(lastStep) ? from : lastStep,
+          radarEnd,
+        );
+        if ((peak ?? 0) < RainIntensity.dropsMinMmPerHour) peak = null;
+      }
+      final isDry = (peak ?? 0) < RainIntensity.dropsMinMmPerHour;
+      if (peak != null && minutely.isRadar) {
+        codes[i] = _codeWithRadar(code, peak, hourly.temperatures[i]);
+        // The radar sees the rain, so the model's chance says nothing more.
+        chances[i] = isDry ? 0 : null;
+        if (!isDry) onRadar.add(i);
+        if (isWhole && i < amounts.length) {
+          amounts[i] = minutely.amountBetween(from, end);
+        }
+      } else if (isDry &&
+          code >= _firstWetCode &&
+          PrecipitationType.ofCode(code) != PrecipitationType.ice &&
+          (chances[i] ?? 100) < littleRainChance) {
+        codes[i] = _overcastCode;
+      } else {
+        codes[i] = _codeWithChance(code, chances[i], hourly.temperatures[i]);
+      }
+    }
+    return HourlyForecast(
+      times: hourly.times,
+      temperatures: hourly.temperatures,
+      weatherCodes: codes,
+      rainChances: chances,
+      precipitation: amounts,
+      daylight: hourly.daylight,
+      onRadar: onRadar,
+    );
+  }
+
+  /// [daily], with only the rest of the day in today's weather and rain: a
+  /// shower of this morning is no reason to take an umbrella.
+  DailyForecast dailyFrom(DateTime nowUtc) {
+    final daily = _withChances(this.daily);
+    final today = daily.times.lastIndexWhere((t) => !t.isAfter(nowUtc));
+    if (today < 0) return daily;
+    final midnight = daily.times[today].add(const Duration(days: 1));
+    final hours = hourlyFrom(nowUtc);
+    final rest = [
+      for (final (i, time) in hours.times.indexed)
+        if (time.add(const Duration(hours: 1)).isAfter(nowUtc) &&
+            time.isBefore(midnight))
+          i,
+    ];
+    if (rest.isEmpty) return daily;
+    final hasAmounts = rest.last < hours.precipitation.length;
+    // Drops on the radar still leave the chance of real rain.
+    final isOnRadar = rest.any(
+      (i) =>
+          hours.onRadar.contains(i) &&
+          hours.weatherCodes[i] > _heaviestDrizzleCode,
+    );
+    return DailyForecast(
+      times: daily.times,
+      onRadar: {if (isOnRadar) today},
+      maxTemps: daily.maxTemps,
+      minTemps: daily.minTemps,
+      weatherCodes: [...daily.weatherCodes]
+        // The codes go up with how bad the weather is.
+        ..[today] = rest.map((i) => hours.weatherCodes[i]).reduce(math.max),
+      precipitationSums: [
+        for (final (i, sum) in daily.precipitationSums.indexed)
+          i == today && hasAmounts
+              ? rest.fold<double>(0, (sum, i) => sum + hours.precipitation[i])
+              : sum,
+      ],
+      rainChances: [
+        for (final (i, chance) in daily.rainChances.indexed)
+          i == today
+              ? isOnRadar
+                    ? null
+                    : rest
+                          .map((i) => hours.rainChanceAt(i) ?? 0)
+                          .reduce(math.max)
+              : chance,
+      ],
+    );
+  }
+
+  static const _overcastCode = 3;
+  static const _heaviestDrizzleCode = 57;
+
+  /// Drizzle, and everything after it is wet too.
+  static const _firstWetCode = 51;
+
+  /// Thunderstorms, which the radar cannot rule out.
+  static const _firstThunderCode = 95;
+
+  static int _codeWithRadar(int code, double mmPerHour, double temperature) {
+    if (code >= _firstThunderCode) return code;
+    final isWet = code >= _firstWetCode;
+    if (mmPerHour < RainIntensity.dropsMinMmPerHour) {
+      return isWet ? _overcastCode : code;
+    }
+    // Real rain on the radar is more than the model's drizzle.
+    final isDrizzle = code == 51 || code == 53 || code == 55;
+    if (isWet &&
+        !(isDrizzle && RainIntensity.isRain(mmPerHour))) {
+      return code;
+    }
+    final isSnow = temperature <= _snowMaxC;
+    if (!RainIntensity.isRain(mmPerHour)) return isSnow ? 71 : 51;
+    return switch (RainIntensity.of(mmPerHour)) {
+      RainIntensity.light => isSnow ? 71 : 61,
+      RainIntensity.moderate => isSnow ? 73 : 63,
+      RainIntensity.heavy => isSnow ? 75 : 65,
+    };
+  }
+
+  /// Likely rain is shown as rain, also when the model's own weather for the
+  /// hour is dry: a plain cloud next to 90% is confusing.
+  static int _codeWithChance(int code, int? chance, double temperature) =>
+      code < _firstWetCode && (chance ?? 0) >= likelyRainChance
+      ? (temperature <= _snowMaxC ? 71 : 51)
+      : code;
+
+  static DailyForecast _withChances(DailyForecast daily) => DailyForecast(
+    times: daily.times,
+    maxTemps: daily.maxTemps,
+    minTemps: daily.minTemps,
+    precipitationSums: daily.precipitationSums,
+    rainChances: daily.rainChances,
+    weatherCodes: [
+      for (final (i, code) in daily.weatherCodes.indexed)
+        _codeWithChance(code, daily.rainChanceAt(i), daily.maxTemps[i]),
+    ],
+  );
+}

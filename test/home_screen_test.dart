@@ -1,0 +1,317 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/controllers/rain_alerts_controller.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
+import 'package:flutter_weather/l10n/l10n.dart';
+import 'package:flutter_weather/providers/location_provider.dart';
+import 'package:flutter_weather/providers/radar_provider.dart';
+import 'package:flutter_weather/screens/home_screen.dart';
+import 'package:flutter_weather/services/precipitation_nowcast_service.dart';
+import 'package:flutter_weather/theme.dart';
+import 'package:flutter_weather/utils/result.dart';
+import 'package:flutter_weather/view_models/home_view_model.dart';
+import 'package:flutter_weather/widgets/basemap_layer.dart';
+import 'package:flutter_weather/widgets/location_search_overlay.dart';
+import 'package:flutter_weather/widgets/radar_map.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import 'support/fakes.dart';
+
+void main() {
+  late FakeWeatherProvider weather;
+  late FakeLocationProvider location;
+  late FakeSettings settings;
+  late FakeAlertsPlatform alerts;
+
+  setUp(() {
+    BasemapLayer.enabled = false;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    weather = FakeWeatherProvider();
+    location = FakeLocationProvider();
+    settings = FakeSettings();
+    alerts = FakeAlertsPlatform();
+  });
+
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    ThemeMode themeMode = ThemeMode.light,
+    double textScale = 1,
+    Locale locale = const Locale('en'),
+  }) async {
+    final radar = FakeRadarProvider();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<RadarProvider>.value(value: radar),
+          ChangeNotifierProvider(
+            create: (_) => RainAlertsController(alerts)..load(),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => HomeViewModel(
+              nowcastService: PrecipitationNowcastService(
+                radarProvider: radar,
+                weatherProvider: weather,
+              ),
+              locationProvider: location,
+              settingsRepository: settings,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: locale,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeMode,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+            ),
+            child: child!,
+          ),
+          home: const HomeScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  /// Lets loads finish. Not pumpAndSettle: a progress indicator never settles.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('says in words when it rains, and that the radar is missing', (
+    tester,
+  ) async {
+    weather.respond = (lat, lon) async => Result.ok(
+          fakeWeather(lat: lat, lon: lon, rain: [0, 0, 0, 3, 3, 0, 0, 0, 0]),
+        );
+    await pumpApp(tester);
+    expect(find.textContaining('Moderate rain from'), findsOneWidget);
+    expect(find.textContaining('Dry from about'), findsOneWidget);
+    expect(find.text('Radar not available right now'), findsOneWidget);
+  });
+
+  testWidgets('without any weather: retry works', (tester) async {
+    weather.respond = (_, _) async => Result.err(Exception('offline'));
+    await pumpApp(tester);
+    expect(find.text('Could not load the weather'), findsOneWidget);
+    expect(find.textContaining('Exception'), findsNothing);
+
+    weather.respond =
+        (lat, lon) async => Result.ok(fakeWeather(lat: lat, lon: lon));
+    await tester.tap(find.text('Try again'));
+    await settle(tester);
+    expect(find.textContaining('Dry until at least'), findsOneWidget);
+  });
+
+  testWidgets('a refresh keeps the dashboard on screen', (tester) async {
+    await pumpApp(tester);
+    final gate = Completer<void>();
+    weather.respond = (lat, lon) async {
+      await gate.future;
+      return Result.err(Exception('offline'));
+    };
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pump();
+    expect(find.byType(RadarMap), findsOneWidget);
+    gate.complete();
+    await settle(tester);
+    expect(find.byType(RadarMap), findsOneWidget);
+    expect(find.textContaining('Could not update'), findsOneWidget);
+  });
+
+  testWidgets('old weather is not shown as current or dry', (tester) async {
+    final old = DateTime.now().toUtc().subtract(const Duration(hours: 5));
+    weather.respond = (lat, lon) async => Result.ok(
+          fakeWeather(
+            lat: lat,
+            lon: lon,
+            rain: const [],
+            updatedAt: old,
+            updateFailed: true,
+          ),
+        );
+    await pumpApp(tester);
+    expect(find.text('No current rain forecast'), findsOneWidget);
+    expect(find.text('CURRENTLY'), findsNothing);
+    expect(find.textContaining('WEATHER AT'), findsOneWidget);
+  });
+
+  testWidgets('no location: says so and offers a city, before alerts', (
+    tester,
+  ) async {
+    location.location = const ResolvedLocation(
+      lat: 52.37,
+      lon: 4.9,
+      name: 'Amsterdam',
+      isFallback: true,
+    );
+    await pumpApp(tester);
+    expect(find.textContaining('location is not available'), findsOneWidget);
+    expect(find.text('Turn on'), findsNothing);
+    await tester.tap(find.text('Choose a city'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LocationSearchOverlay), findsOneWidget);
+  });
+
+  testWidgets('alerts are offered, and asked for only after a tap', (
+    tester,
+  ) async {
+    alerts.answer = true;
+    await pumpApp(tester);
+    expect(alerts.asked, 0);
+    await tester.ensureVisible(find.text('Turn on'));
+    await tester.tap(find.text('Turn on'));
+    await settle(tester);
+    expect(alerts.started, isTrue);
+    expect(find.text('Turn on'), findsNothing);
+  });
+
+  testWidgets('refusing notifications tells how to allow them', (tester) async {
+    alerts.answer = false;
+    await pumpApp(tester);
+    await tester.ensureVisible(find.text('Turn on'));
+    await tester.tap(find.text('Turn on'));
+    await settle(tester);
+    expect(find.text('Open system settings'), findsOneWidget);
+  });
+
+  group('search', () {
+    Future<void> open(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('searches once after typing and shows the region', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await open(tester);
+      for (final text in ['G', 'Gr', 'Gro']) {
+        await tester.enterText(find.byType(TextField), text);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pump(LocationSearchOverlay.debounce);
+      await tester.pump();
+      expect(location.queries, ['Gro']);
+      expect(find.text('Nederland'), findsOneWidget);
+
+      await tester.tap(find.text('Groningen'));
+      await settle(tester);
+      expect(find.byType(LocationSearchOverlay), findsNothing);
+      expect(find.text('Groningen'), findsOneWidget);
+      expect(settings.selected, groningen);
+
+      await open(tester);
+      expect(find.text('RECENT'), findsOneWidget);
+    });
+
+    testWidgets('tells no results from a failed search', (tester) async {
+      await pumpApp(tester);
+      await open(tester);
+      location.search = (_) async => const Result.ok([]);
+      await tester.enterText(find.byType(TextField), 'Xyz');
+      await tester.pump(LocationSearchOverlay.debounce);
+      await tester.pump();
+      expect(find.text('No places found for “Xyz”'), findsOneWidget);
+
+      location.search = (_) async => Result.err(Exception('offline'));
+      await tester.enterText(find.byType(TextField), 'Utr');
+      await tester.pump(LocationSearchOverlay.debounce);
+      await tester.pump();
+      expect(find.textContaining('Search failed'), findsOneWidget);
+    });
+  });
+
+  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('text has enough contrast and labels ($mode)', (tester) async {
+      tester.view.physicalSize = const Size(400, 2600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final semantics = tester.ensureSemantics();
+      await pumpApp(tester, themeMode: mode);
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('fits a small phone with double text size in every language', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final locale in AppLocalizations.supportedLocales) {
+      await pumpApp(tester, textScale: 2, locale: locale);
+      expect(tester.takeException(), isNull, reason: '$locale');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('first start: explains before asking for the location', (
+    tester,
+  ) async {
+    location.mustAsk = true;
+    await pumpApp(tester);
+    expect(find.text('When will it rain where you are?'), findsOneWidget);
+    expect(location.asked, 0);
+    await tester.tap(find.text('Use my location'));
+    await settle(tester);
+    expect(location.asked, 1);
+    expect(find.byType(RadarMap), findsOneWidget);
+  });
+
+  testWidgets('drops now are certain only when the radar sees them', (
+    tester,
+  ) async {
+    weather.respond = (lat, lon) async =>
+        Result.ok(fakeWeather(rain: [0.2, 0.2, 0.2, 0, 0, 0, 0, 0, 0]));
+    await pumpApp(tester);
+    expect(find.text('A few drops possible'), findsOneWidget);
+    expect(find.text('A few drops now'), findsNothing);
+  });
+
+  testWidgets('US units are a setting', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('8°C'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await settle(tester);
+    await tester.tap(find.text('Fahrenheit, mph and inches'));
+    await settle(tester);
+    expect(find.text('46°F'), findsOneWidget);
+    expect(find.textContaining(' in/h'), findsOneWidget);
+    expect(settings.imperial, isTrue);
+  });
+
+  testWidgets('snow later is called snow, a small chance is only possible', (
+    tester,
+  ) async {
+    final now = DateTime.now().toUtc();
+    final hour = DateTime.utc(now.year, now.month, now.day, now.hour);
+    weather.respond = (lat, lon) async => Result.ok(
+          fakeWeather(rain: [0, 0, 0, 1, 1, 0, 0, 0, 0]).copyWith(
+            hourly: HourlyForecast(
+              times: [for (var i = 0; i < 48; i++) hour.add(Duration(hours: i))],
+              temperatures: List.filled(48, 0),
+              weatherCodes: List.filled(48, 71),
+              rainChances: List.filled(48, 12),
+            ),
+          ),
+        );
+    await pumpApp(tester);
+    expect(find.textContaining('Light snow possible from'), findsOneWidget);
+  });
+}

@@ -26,10 +26,12 @@ class KnmiError extends KnmiResult {
 
 /// A self-contained HTTP client for the KNMI WMS API that enforces:
 ///
-/// - **Rate limit**: 20 requests per second (one slot released every 50ms)
+/// - **Rate limit**: about 6 requests per second (one every 150 ms)
 /// - **Hourly quota**: 1000 requests per 3600-second window
-/// - **Circuit breaker**: on 403 or `{"error":"Quota exceeded"}`, blocks until
-///   the next hour boundary and logs exactly once.
+/// - **Fallback**: when the user's own key is over its limit, anonymous access
+///   takes over for [_keyPause]; when KNMI refuses the key, until a new one.
+/// - **Circuit breaker**: when anonymous access is over its limit, pauses for
+///   20 seconds.
 ///
 /// Callers call [get] and switch on [KnmiResult]. No status codes, no
 /// exception handling, no [block] calls required.
@@ -61,8 +63,37 @@ class KnmiApiClient {
   // Fallback state
   bool _useAnonymousFallback = false;
 
+  /// When the key is worth another try, or `null` if KNMI refused it.
+  DateTime? _retryKeyAt;
+  static const Duration _keyPause = Duration(minutes: 10);
+
   bool get isBlocked =>
       _blockedUntil != null && DateTime.now().isBefore(_blockedUntil!);
+
+  /// True when KNMI's last answer was that the limit is used up.
+  bool get isOverQuota => _isOverQuota;
+  bool _isOverQuota = false;
+
+  /// Uses the key again after a new one was set.
+  void resetFallback() {
+    _useAnonymousFallback = false;
+    _retryKeyAt = null;
+    _blockedUntil = null;
+    _requestsInWindow = 0;
+  }
+
+  /// Whether KNMI accepts [key] at [uri]. Only a clear refusal counts as no.
+  Future<bool> acceptsKey(Uri uri, String key) async {
+    try {
+      final response = await _client
+          .get(uri, headers: {'Authorization': key})
+          .timeout(KnmiRadarConstants.requestTimeout);
+      return !_isRefused(response);
+    } catch (e) {
+      debugPrint('KnmiApiClient: could not check the key: $e');
+      return true;
+    }
+  }
 
   /// Automatically rewrites the URI to the anonymous host if fallback is active.
   Uri _applyFallbackUri(Uri uri) {
@@ -97,6 +128,7 @@ class KnmiApiClient {
 
     // Wait for a rate-limit slot
     await _acquireSlot();
+    if (_retryKeyAt?.isBefore(DateTime.now()) ?? false) resetFallback();
 
     // Double-check after waiting in queue — may have been blocked while waiting
     if (isBlocked) {
@@ -126,12 +158,17 @@ class KnmiApiClient {
       return KnmiError(500, e.toString());
     }
 
-    // Detect quota exhaustion from the server
-    if (_isQuotaExceededResponse(response)) {
-      debugPrint('KNMI QuotaExceeded response: ${response.statusCode} - ${response.body} for $targetUri');
+    // Detect quota exhaustion from the server, or a key it does not accept.
+    final keyRefused = targetHeaders?['Authorization'] != null &&
+        _isRefused(response);
+    if (keyRefused || _isQuotaExceededResponse(response)) {
+      debugPrint('KNMI refused: ${response.statusCode} - ${response.body} for $targetUri');
       _triggerCircuitBreaker(
-        reason: 'server quota/rate exceeded response (${response.statusCode})',
+        reason: keyRefused
+            ? 'key not accepted'
+            : 'server quota/rate exceeded response (${response.statusCode})',
         uri: targetUri,
+        keyRefused: keyRefused,
       );
       if (isBlocked) return KnmiQuotaExceeded(_blockedUntil!);
       
@@ -151,8 +188,10 @@ class KnmiApiClient {
       
       if (retryResponse.statusCode != 200) {
         debugPrint('KNMI Retry non-200 response: ${retryResponse.statusCode} - ${retryResponse.body} for $retryUri');
+        _isOverQuota = _isQuotaExceededResponse(retryResponse);
         return KnmiError(retryResponse.statusCode, retryResponse.body);
       }
+      _isOverQuota = false;
       return KnmiSuccess(retryResponse);
     }
 
@@ -161,6 +200,7 @@ class KnmiApiClient {
       return KnmiError(response.statusCode, response.body);
     }
 
+    _isOverQuota = false;
     return KnmiSuccess(response);
   }
 
@@ -221,6 +261,10 @@ class KnmiApiClient {
     }
   }
 
+  bool _isRefused(http.Response response) =>
+      (response.statusCode == 401 || response.statusCode == 403) &&
+      !_isQuotaExceededResponse(response);
+
   bool _isQuotaExceededResponse(http.Response response) => switch (response) {
         http.Response(statusCode: 429) => true,
         http.Response(statusCode: 403, :final body)
@@ -231,11 +275,16 @@ class KnmiApiClient {
         _ => false,
       };
 
-  void _triggerCircuitBreaker({required String reason, Uri? uri}) {
+  void _triggerCircuitBreaker({
+    required String reason,
+    Uri? uri,
+    bool keyRefused = false,
+  }) {
     final isAlreadyAnonymous = _useAnonymousFallback ||
         (uri != null && uri.host.startsWith('anonymous.'));
 
     if (isAlreadyAnonymous) {
+      _isOverQuota = true;
       if (isBlocked) return; // Already open — stay silent
 
       // Rate-limited or throttled on anonymous endpoint: back off briefly (20 seconds).
@@ -249,6 +298,7 @@ class KnmiApiClient {
       );
     } else {
       _useAnonymousFallback = true;
+      _retryKeyAt = keyRefused ? null : DateTime.now().add(_keyPause);
       _requestsInWindow = 0; // Reset local quota tracking for fallback
 
       debugPrint(

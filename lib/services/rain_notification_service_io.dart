@@ -1,55 +1,58 @@
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../l10n/l10n.dart';
+import 'rain_alerts_platform.dart';
 import 'rain_check_runner.dart';
 import 'rain_forecast_analyzer.dart';
 
-/// Mobile (iOS + Android) implementation of the rain notification service.
-///
-/// Keep the public surface minimal so the cross-platform facade can expose
-/// the same API on web:
-///   * [initialize]       — set up the plugin, request permissions, schedule BG
-///   * [reportLocation]   — foreground informs BG where the user is
-///   * [runCheckNow]      — foreground-triggered manual check
-class PlatformRainNotificationService {
+/// Mobile (iOS + Android) rain alerts: local notifications and a periodic
+/// background check. See [RainAlertsPlatform].
+class PlatformRainNotificationService implements RainAlertsPlatform {
   PlatformRainNotificationService();
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
-  bool _initialized = false;
+  Future<void>? _initialized;
 
-  Future<void> initialize() async {
-    if (_initialized) return;
-    _initialized = true;
+  @override
+  bool get isSupported => Platform.isAndroid || Platform.isIOS;
 
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('ic_stat_rain'),
-        iOS: DarwinInitializationSettings(
-          requestBadgePermission: false,
-        ),
-      ),
-    );
+  AndroidFlutterLocalNotificationsPlugin? get _android =>
+      _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+  IOSFlutterLocalNotificationsPlugin? get _ios =>
+      _plugin.resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin>();
 
-    // Request permissions using plugin implementation
-    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    await androidImpl?.requestNotificationsPermission();
+  Future<void> _initialize() =>
+      _initialized ??= _plugin.initialize(settings: _initializationSettings);
 
-    final iosImpl = _plugin.resolvePlatformSpecificImplementation<
-        IOSFlutterLocalNotificationsPlugin>();
-    await iosImpl?.requestPermissions(
-      alert: true,
-      sound: true,
-    );
+  @override
+  Future<bool> hasPermission() async {
+    await _initialize();
+    if (_android case final android?) {
+      return await android.areNotificationsEnabled() ?? false;
+    }
+    return (await _ios?.checkPermissions())?.isEnabled ?? false;
+  }
 
-    await Permission.notification.request();
+  @override
+  Future<bool> requestPermission() async {
+    await _initialize();
+    if (_android case final android?) {
+      return await android.requestNotificationsPermission() ?? false;
+    }
+    return await _ios?.requestPermissions(alert: true, sound: true) ?? false;
+  }
 
+  @override
+  Future<void> start() async {
     await Workmanager().initialize(_rainCheckCallbackDispatcher);
     await Workmanager().registerPeriodicTask(
       _periodicUniqueName,
@@ -64,18 +67,22 @@ class PlatformRainNotificationService {
     );
   }
 
-  Future<void> reportLocation({
-    required double lat,
-    required double lon,
-  }) =>
-      RainCheckRunner.saveLocation(lat, lon);
-
-  Future<void> runCheckNow() async {
-    final forecast = await RainCheckRunner.check();
-    if (forecast == null) return;
-    await _showRainNotification(_plugin, forecast);
-  }
+  /// [RainCheckRunner.check] also stops by itself once alerts are off, so a
+  /// check the system still starts does nothing.
+  @override
+  Future<void> stop() => Workmanager().cancelByUniqueName(_periodicUniqueName);
 }
+
+/// Asks for nothing: [PlatformRainNotificationService.requestPermission] does
+/// that once the user turns alerts on.
+const _initializationSettings = InitializationSettings(
+  android: AndroidInitializationSettings('ic_stat_rain'),
+  iOS: DarwinInitializationSettings(
+    requestAlertPermission: false,
+    requestSoundPermission: false,
+    requestBadgePermission: false,
+  ),
+);
 
 // =============================================================================
 // Background isolate entry point.
@@ -91,16 +98,16 @@ void _rainCheckCallbackDispatcher() {
     // be re-initialized before touching any MethodChannel-backed plugins.
     DartPluginRegistrant.ensureInitialized();
     try {
+      // The app's own localizations do this, but there is no app here.
+      await initializeDateFormatting();
       final forecast = await RainCheckRunner.check();
       if (forecast != null) {
         final plugin = FlutterLocalNotificationsPlugin();
         await plugin.initialize(
-          settings: const InitializationSettings(
-            android: AndroidInitializationSettings('ic_stat_rain'),
-            iOS: DarwinInitializationSettings(),
-          ),
+          settings: _initializationSettings,
         );
         await _showRainNotification(plugin, forecast);
+        await RainCheckRunner.markNotified(forecast);
       }
       return true;
     } catch (e, st) {
@@ -116,9 +123,14 @@ Future<void> _showRainNotification(
   RainForecast forecast,
 ) async {
   final l10n = deviceLocalizations();
+  final title = rainNotificationTitle(
+    l10n,
+    forecast,
+    alwaysUse24Hour: await RainCheckRunner.uses24Hour(),
+  );
   await plugin.show(
     id: _notificationId,
-    title: rainNotificationTitle(l10n, forecast),
+    title: title,
     body: rainNotificationBody(l10n, forecast),
     notificationDetails: NotificationDetails(
       android: AndroidNotificationDetails(
@@ -127,7 +139,6 @@ Future<void> _showRainNotification(
         channelDescription: l10n.rainAlertsChannelDescription,
         importance: Importance.high,
         priority: Priority.high,
-        category: AndroidNotificationCategory.alarm,
       ),
       iOS: const DarwinNotificationDetails(
         presentAlert: true,

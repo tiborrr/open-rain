@@ -1,14 +1,13 @@
-// This file is web-only and is selected by conditional imports in
-// `rain_notification_service.dart`. `dart:html` is flagged as deprecated in
-// favor of `package:web` but the Notification bindings we need are a tiny
-// slice of the legacy API and work identically on current Flutter stable.
-// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
+// Web only: `rain_notification_service.dart` picks it with a conditional import.
 import 'dart:async';
-import 'dart:html' as html;
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:flutter/foundation.dart';
+import 'package:web/web.dart' as web;
 
 import '../l10n/l10n.dart';
+import 'rain_alerts_platform.dart';
 import 'rain_check_runner.dart';
 import 'rain_forecast_analyzer.dart';
 
@@ -20,62 +19,64 @@ import 'rain_forecast_analyzer.dart';
 /// a 15-minute [Timer] whenever the tab is open, and fire a browser
 /// `Notification` if the analyzer finds imminent rain. This matches the
 /// mobile cadence and shares 100% of the detection logic.
-class PlatformRainNotificationService {
+class PlatformRainNotificationService implements RainAlertsPlatform {
   PlatformRainNotificationService();
 
   static const Duration _checkInterval = Duration(minutes: 15);
   static const Duration _initialDelay = Duration(seconds: 5);
 
   Timer? _timer;
-  bool _permissionGranted = false;
 
-  Future<void> initialize() async {
-    _permissionGranted = await _ensurePermission();
+  @override
+  bool get isSupported => globalContext.has('Notification');
+
+  @override
+  Future<bool> hasPermission() async =>
+      isSupported && web.Notification.permission == 'granted';
+
+  @override
+  Future<bool> requestPermission() async =>
+      await hasPermission() ||
+      (await web.Notification.requestPermission().toDart).toDart == 'granted';
+
+  @override
+  Future<void> start() async {
     _timer?.cancel();
-    _timer = Timer.periodic(_checkInterval, (_) => runCheckNow());
-    unawaited(Future.delayed(_initialDelay, runCheckNow));
+    _timer = Timer.periodic(_checkInterval, (_) => _check());
+    unawaited(Future.delayed(_initialDelay, _check));
   }
 
-  Future<void> reportLocation({
-    required double lat,
-    required double lon,
-  }) =>
-      RainCheckRunner.saveLocation(lat, lon);
+  @override
+  Future<void> stop() async {
+    _timer?.cancel();
+    _timer = null;
+  }
 
-  Future<void> runCheckNow() async {
-    if (!_permissionGranted) return;
+  Future<void> _check() async {
+    if (_timer == null) return;
     try {
       final forecast = await RainCheckRunner.check();
-      if (forecast != null) _show(forecast);
+      if (forecast == null) return;
+      _show(forecast);
+      await RainCheckRunner.markNotified(forecast);
     } catch (e, st) {
       debugPrint('Web rain check failed: $e\n$st');
     }
   }
 
-  void dispose() {
-    _timer?.cancel();
-    _timer = null;
-  }
-
-  // ---------------------------------------------------------------------------
-  // Helpers
-  // ---------------------------------------------------------------------------
-
-  Future<bool> _ensurePermission() async {
-    if (!html.Notification.supported) return false;
-    var perm = html.Notification.permission;
-    if (perm == 'default') {
-      perm = await html.Notification.requestPermission();
-    }
-    return perm == 'granted';
-  }
-
   void _show(RainForecast forecast) {
     final l10n = deviceLocalizations();
-    html.Notification(
-      rainNotificationTitle(l10n, forecast),
-      body: rainNotificationBody(l10n, forecast),
-      tag: 'rain_alerts',
+    web.Notification(
+      rainNotificationTitle(
+        l10n,
+        forecast,
+        alwaysUse24Hour:
+            PlatformDispatcher.instance.alwaysUse24HourFormat,
+      ),
+      web.NotificationOptions(
+        body: rainNotificationBody(l10n, forecast),
+        tag: 'rain_alerts',
+      ),
     );
   }
 }

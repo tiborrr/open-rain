@@ -46,9 +46,13 @@ class LocationResult {
     required this.name,
     required this.latitude,
     required this.longitude,
+    this.region,
   });
 
   final String name;
+
+  /// Province and country, to tell places with the same name apart.
+  final String? region;
   final double latitude;
   final double longitude;
 
@@ -61,11 +65,35 @@ class LocationResult {
       other is LocationResult &&
           runtimeType == other.runtimeType &&
           name == other.name &&
+          region == other.region &&
           latitude == other.latitude &&
           longitude == other.longitude;
 
   @override
-  int get hashCode => Object.hash(name, latitude, longitude);
+  int get hashCode => Object.hash(name, region, latitude, longitude);
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'region': region,
+        'lat': latitude,
+        'lon': longitude,
+      };
+
+  /// Reads [toJson]'s format; `null` when [json] is not that.
+  static LocationResult? fromJson(Object? json) => switch (json) {
+        {
+          'name': final String name,
+          'lat': final num lat,
+          'lon': final num lon,
+        } =>
+          LocationResult(
+            name: name,
+            region: json['region'] as String?,
+            latitude: lat.toDouble(),
+            longitude: lon.toDouble(),
+          ),
+        _ => null,
+      };
 
   @override
   String toString() =>

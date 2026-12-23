@@ -1,19 +1,22 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_weather/models/radar_frame.dart';
-import 'package:flutter_weather/models/radar_layer_config.dart';
-import 'package:flutter_weather/models/weather_models.dart';
+import 'package:flutter_weather/domain/models/radar_frame.dart';
+import 'package:flutter_weather/domain/models/radar_layer_config.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
+import 'package:flutter_weather/domain/repositories/weather_repository.dart';
 import 'package:flutter_weather/providers/location_provider.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
-import 'package:flutter_weather/providers/weather_provider.dart';
 import 'package:flutter_weather/services/precipitation_nowcast_service.dart';
 import 'package:flutter_weather/utils/result.dart';
 import 'package:flutter_weather/view_models/home_view_model.dart';
 
 class _FixedLocationProvider implements LocationProvider {
   @override
-  Future<ResolvedLocation> getCurrentLocation() async =>
+  Future<bool> needsPermission() async => false;
+
+  @override
+  Future<ResolvedLocation> getCurrentLocation({bool askPermission = false}) async =>
       const ResolvedLocation(lat: 52.0, lon: 5.0, name: 'Test');
 
   @override
@@ -27,12 +30,11 @@ class _FixedLocationProvider implements LocationProvider {
       const Result.ok([]);
 }
 
-class _OpenMeteoWithMinutely implements WeatherProvider {
+class _OpenMeteoWithMinutely implements WeatherRepository {
   @override
   Stream<Result<WeatherData>> fetchWeather({
     required double lat,
     required double lon,
-    DateTime? startTime,
     DateTime? endTime,
     bool forceRefresh = false,
   }) async* {
@@ -90,7 +92,7 @@ class _OpenMeteoWithMinutely implements WeatherProvider {
   }
 }
 
-class _KnmiStyleRadar implements RadarProvider {
+class _KnmiStyleRadar extends RadarProvider {
   @override
   Future<Result<List<RadarFrame>>> fetchRadarFrames({
     bool forceRefresh = false,
@@ -103,7 +105,7 @@ class _KnmiStyleRadar implements RadarProvider {
 
   @override
   RadarLayerConfig getLayerConfig(RadarFrame frame) =>
-      RadarLayerConfig(urlTemplate: 'https://example/{z}/{x}/{y}.png');
+      RadarLayerConfig.tiles('https://example/{z}/{x}/{y}.png');
 
   @override
   void invalidateCaches() {}
@@ -113,6 +115,7 @@ class _KnmiStyleRadar implements RadarProvider {
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
+    bool forceRefresh = false,
   }) async => Result.ok(
     MinutelyForecast(
       times: [DateTime.utc(2024, 4, 2, 12), DateTime.utc(2024, 4, 2, 13)],
@@ -127,6 +130,7 @@ class _NoKnmiSeriesRadar extends _KnmiStyleRadar {
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
+    bool forceRefresh = false,
   }) async => const Result.ok(null);
 }
 
@@ -148,7 +152,7 @@ class _DelayedLocationProvider extends _FixedLocationProvider {
   final Completer<void> gate;
 
   @override
-  Future<ResolvedLocation> getCurrentLocation() async {
+  Future<ResolvedLocation> getCurrentLocation({bool askPermission = false}) async {
     await gate.future;
     return super.getCurrentLocation();
   }
@@ -357,4 +361,31 @@ void main() {
       expect(vm.weatherData, isNotNull);
     },
   );
+
+  test('a reload keeps the radar series until the new one is there', () async {
+    final radar = _DelayedRadar(Completer<void>()..complete());
+    final vm = HomeViewModel(
+      nowcastService: PrecipitationNowcastService(
+        radarProvider: radar,
+        weatherProvider: _OpenMeteoWithMinutely(),
+      ),
+      locationProvider: _FixedLocationProvider(),
+    );
+    await vm.loadDashboard.execute(null);
+    await pumpEventQueue();
+    expect(vm.weatherData!.minutely.isRadar, isTrue);
+
+    final seen = <bool>{};
+    vm.addListener(() => seen.add(vm.weatherData!.minutely.isRadar));
+    radar.gate = Completer<void>();
+    await vm.poll();
+    radar.gate.completeError(Exception('KNMI is down'));
+    await pumpEventQueue();
+    expect(seen, {true}, reason: 'the headline must not flip');
+
+    // Another place has its own answer.
+    radar.gate = Completer<void>();
+    await vm.setManualLocation(51, 4, 'Elsewhere');
+    expect(vm.weatherData!.minutely.isRadar, isFalse);
+  });
 }

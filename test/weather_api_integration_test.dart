@@ -1,18 +1,19 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_weather/models/weather_models.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
+import 'package:flutter_weather/domain/repositories/weather_repository.dart';
 import 'package:flutter_weather/providers/location_provider.dart';
-import 'package:flutter_weather/providers/weather_provider.dart';
 import 'package:flutter_weather/services/open_meteo_service.dart';
 import 'package:flutter_weather/services/precipitation_nowcast_service.dart';
-import 'package:flutter_weather/services/rainviewer_service.dart';
 import 'package:flutter_weather/utils/result.dart';
 import 'package:flutter_weather/view_models/home_view_model.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import 'support/fakes.dart';
 
 /// Flutter's test binding stubs [http.Client] to HTTP 400. These tests exercise
 /// repository + view-model wiring with deterministic JSON instead of the network.
@@ -87,28 +88,15 @@ Future<http.Response> _stubWeatherHttp(http.Request request) async {
       200,
     );
   }
-  if (uri.host == 'api.rainviewer.com' &&
-      uri.path == '/public/weather-maps.json') {
-    return http.Response(
-      json.encode({
-        'radar': {
-          'past': [
-            {'path': 'v2/1/1/1/1/1/0_0_1.png', 'time': 1717000000},
-          ],
-          'nowcast': [
-            {'path': 'v2/1/1/1/1/1/0_0_2.png', 'time': 1717000900},
-          ],
-        },
-      }),
-      200,
-    );
-  }
   return http.Response('not found', 404);
 }
 
 class MockLocationProvider implements LocationProvider {
   @override
-  Future<ResolvedLocation> getCurrentLocation() async {
+  Future<bool> needsPermission() async => false;
+
+  @override
+  Future<ResolvedLocation> getCurrentLocation({bool askPermission = false}) async {
     return const ResolvedLocation(
       lat: 52.3676,
       lon: 4.9041,
@@ -131,7 +119,7 @@ void main() {
   setUpAll(() => TestWidgetsFlutterBinding.ensureInitialized());
 
   group('MVVM Architecture Integration Tests', () {
-    late WeatherProvider weatherProvider;
+    late WeatherRepository weatherProvider;
     late HomeViewModel viewModel;
 
     setUp(() {
@@ -139,7 +127,7 @@ void main() {
           InMemorySharedPreferencesAsync.empty();
       final httpClient = MockClient(_stubWeatherHttp);
       weatherProvider = OpenMeteoService(httpClient: httpClient);
-      final radarProvider = RainViewerService(httpClient: httpClient);
+      final radarProvider = FakeRadarProvider();
       final nowcastService = PrecipitationNowcastService(
         radarProvider: radarProvider,
         weatherProvider: weatherProvider,
@@ -151,7 +139,7 @@ void main() {
       );
     });
 
-    test('WeatherProvider should return typed WeatherData', () async {
+    test('WeatherRepository should return typed WeatherData', () async {
       final result = await weatherProvider
           .fetchWeather(
             lat: 52.3676,
@@ -185,12 +173,9 @@ void main() {
       expect(viewModel.loadDashboard.running, isFalse);
       expect(viewModel.loadDashboard.completed, isTrue);
       expect(viewModel.weatherData, isNotNull);
-      // Radar frames follow the first emission, once the radar answered.
-      await pumpEventQueue();
-      expect(viewModel.radarFrames, isNotEmpty);
     });
 
-    test('WeatherProvider should return typed MinutelyForecast', () async {
+    test('WeatherRepository should return typed MinutelyForecast', () async {
       final result = await weatherProvider.fetchMinutelyForecast(
         lat: 52.3676,
         lon: 4.9041,
@@ -203,7 +188,7 @@ void main() {
       expect(minutely.times, isNotEmpty);
     });
 
-    test('WeatherProvider should detect alerts (smoke test)', () async {
+    test('WeatherRepository should detect alerts (smoke test)', () async {
       final result = await weatherProvider
           .fetchWeather(
             lat: 52.3676,

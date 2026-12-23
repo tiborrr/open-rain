@@ -6,26 +6,36 @@ import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../data/services/open_meteo_api_client.dart';
+import '../l10n/l10n.dart';
 import '../providers/location_provider.dart';
 import '../utils/result.dart';
 
-export '../models/location_models.dart';
+export '../domain/models/location_models.dart';
 export '../providers/location_provider.dart';
 
 /// Device-backed implementation of [LocationProvider].
 ///
 /// Uses the [geolocator] and [geocoding] plugins to query GPS, reverse-geocode
 /// coordinates into human-readable city names, and filter out minor movements.
+/// Searches places with Open-Meteo, which also finds partly typed names, tells
+/// same-named places apart and works on the web.
 /// Automatically falls back to default coordinates (Amsterdam) when permissions
-/// are denied or disabled.
+/// are denied or disabled, and to the last place when there is no position.
 ///
-/// Remembers the last place it named. A position within [placeRadiusMeters]
+/// Remembers the last place. A position within [placeRadiusMeters]
 /// of it resolves to that place, name and coordinates both: no reverse
 /// geocoding on a cold start, and the weather cached for that place is used.
 class LocationService implements LocationProvider {
-  LocationService({Geocoding? geocoding, SharedPreferencesAsync? prefs})
-      : _geocodingOverride = geocoding,
-        _prefsOverride = prefs;
+  LocationService({
+    Geocoding? geocoding,
+    SharedPreferencesAsync? prefs,
+    OpenMeteoApiClient? searchClient,
+  })  : _geocodingOverride = geocoding,
+        _prefsOverride = prefs,
+        _searchClient = searchClient ?? OpenMeteoApiClient();
+
+  final OpenMeteoApiClient _searchClient;
 
   final Geocoding? _geocodingOverride;
   Geocoding get _geocoding => _geocodingOverride ?? Geocoding();
@@ -46,23 +56,43 @@ class LocationService implements LocationProvider {
 
   Position? _lastStreamPosition;
 
+  /// A position this old still says where the user is.
+  static const Duration _maxPositionAge = Duration(minutes: 30);
+
   @override
-  Future<ResolvedLocation> getCurrentLocation() async {
+  Future<bool> needsPermission() async {
     try {
-      final position = await getCurrentPosition();
+      return await Geolocator.checkPermission() == LocationPermission.denied;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<ResolvedLocation> getCurrentLocation({
+    bool askPermission = false,
+  }) async {
+    try {
+      final position = await getCurrentPosition(askPermission: askPermission);
       // The position stream's first fix is usually this same place: without
       // this it would trigger a second dashboard load.
       _lastStreamPosition = position;
       return await _placeAt(position.latitude, position.longitude);
-    } catch (_) {
-      return const ResolvedLocation(
-        lat: defaultFallbackLat,
-        lon: defaultFallbackLon,
-        name: defaultFallbackName,
-        isFallback: true,
-      );
+    } on LocationNotAllowed {
+      return _fallback;
+    } catch (e) {
+      debugPrint('LocationService: no position: $e');
+      // The user was here last time, which beats a city they never chose.
+      return _lastPlace ?? await _readLastPlace() ?? _fallback;
     }
   }
+
+  static const _fallback = ResolvedLocation(
+    lat: defaultFallbackLat,
+    lon: defaultFallbackLon,
+    name: defaultFallbackName,
+    isFallback: true,
+  );
 
   @override
   Stream<ResolvedLocation> getSignificantLocationUpdates({
@@ -93,19 +123,24 @@ class LocationService implements LocationProvider {
   @override
   Future<Result<List<LocationResult>>> searchLocations(String query) async {
     try {
-      final List<Location> locations =
-          await _geocoding.locationFromAddress(query);
-      final List<LocationResult> results = [];
-
-      for (final loc in locations) {
-        final city = await getCityFromCoordinates(loc.latitude, loc.longitude);
-        results.add(LocationResult(
-          name: city ?? query,
-          latitude: loc.latitude,
-          longitude: loc.longitude,
-        ));
-      }
-      return Result.ok(results);
+      final response = await _searchClient.searchPlaces(
+        query: query,
+        language: deviceLocalizations().localeName,
+      );
+      // Without matches there is no `results`.
+      final places = response['results'] as List? ?? const [];
+      return Result.ok([
+        for (final place in places.cast<Map<String, dynamic>>())
+          LocationResult(
+            name: place['name'] as String,
+            region: [
+              for (final part in [place['admin1'], place['country']])
+                if (part is String && part != place['name']) part,
+            ].join(', '),
+            latitude: (place['latitude'] as num).toDouble(),
+            longitude: (place['longitude'] as num).toDouble(),
+          ),
+      ]);
     } on Exception catch (e) {
       return Result.err(e);
     } catch (e) {
@@ -118,13 +153,16 @@ class LocationService implements LocationProvider {
     if (last != null &&
         Geolocator.distanceBetween(last.lat, last.lon, lat, lon) <
             placeRadiusMeters) {
-      return last;
+      if (last.name != null) return last;
+      // The same place, that had no name yet.
+      (lat, lon) = (last.lat, last.lon);
     }
-    final city = await getCityFromCoordinates(lat, lon);
-    if (city == null) {
-      return ResolvedLocation(lat: lat, lon: lon, name: null);
-    }
-    final place = ResolvedLocation(lat: lat, lon: lon, name: city);
+    // Also a place without a name is remembered: in a browser none has one.
+    final place = ResolvedLocation(
+      lat: lat,
+      lon: lon,
+      name: await getCityFromCoordinates(lat, lon),
+    );
     _lastPlace = place;
     unawaited(_saveLastPlace(place));
     return place;
@@ -138,7 +176,7 @@ class LocationService implements LocationProvider {
       return ResolvedLocation(
         lat: (map['lat'] as num).toDouble(),
         lon: (map['lon'] as num).toDouble(),
-        name: map['name'] as String,
+        name: map['name'] as String?,
       );
     } catch (e) {
       debugPrint('LocationService: no last place: $e');
@@ -159,45 +197,58 @@ class LocationService implements LocationProvider {
 
   /// Fetches the current position of the device.
   ///
-  /// Throws an exception if permissions are denied or services are disabled.
+  /// Throws [LocationNotAllowed] if permissions are denied or services are
+  /// disabled, and something else if there is no position in time.
   @visibleForTesting
-  Future<Position> getCurrentPosition() async {
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      throw Exception('Location services are disabled.');
+  Future<Position> getCurrentPosition({bool askPermission = false}) async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      throw const LocationNotAllowed();
     }
-
     var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
+    if (permission == LocationPermission.denied && askPermission) {
       permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        throw Exception('Location permissions are denied.');
-      }
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      throw const LocationNotAllowed();
     }
 
-    if (permission == LocationPermission.deniedForever) {
-      throw Exception('Location permissions are permanently denied.');
+    final last = await _lastKnownPosition();
+    if (last != null &&
+        DateTime.now().difference(last.timestamp) < _maxPositionAge) {
+      return last;
     }
-
-    final lastPosition = await Geolocator.getLastKnownPosition();
-    if (lastPosition != null) {
-      return lastPosition;
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 8),
+        ),
+      ).timeout(const Duration(seconds: 8));
+    } catch (_) {
+      if (last == null) rethrow;
+      return last;
     }
-
-    return await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.medium,
-        timeLimit: Duration(seconds: 3),
-      ),
-    ).timeout(const Duration(seconds: 3));
   }
+
+  /// The browser has no last known position: there this always throws.
+  Future<Position?> _lastKnownPosition() async {
+    try {
+      return await Geolocator.getLastKnownPosition();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static double _round(double degrees) => (degrees * 100).round() / 100;
 
   /// Translates coordinates into a city name.
   @visibleForTesting
   Future<String?> getCityFromCoordinates(double lat, double lon) async {
     try {
       final List<Placemark> placemarks = await _geocoding
-          .placemarkFromCoordinates(lat, lon)
+          // About 1 km: Apple or Google needs no exact position for this.
+          .placemarkFromCoordinates(_round(lat), _round(lon))
           .timeout(const Duration(seconds: 2));
       if (placemarks.isNotEmpty) {
         final place = placemarks.first;
@@ -210,4 +261,9 @@ class LocationService implements LocationProvider {
     }
     return null;
   }
+}
+
+/// The user or the system does not let the app see the location.
+class LocationNotAllowed implements Exception {
+  const LocationNotAllowed();
 }

@@ -9,6 +9,7 @@ import 'package:flutter_weather/providers/radar_provider.dart';
 import 'package:flutter_weather/screens/home_screen.dart';
 import 'package:flutter_weather/services/knmi_service.dart';
 import 'package:flutter_weather/services/rain_notification_service.dart';
+import 'package:flutter_weather/utils/radar_image.dart';
 import 'package:flutter_weather/widgets/radar_map.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart'
     show MapLibreMapState, MapLibrePlatform;
@@ -36,6 +37,8 @@ void main() {
             'lon': _utrecht['longitude'],
             'name': 'Utrecht',
           }),
+          // The test device is American.
+          'use_imperial_units': false,
         });
     MapLibrePlatform.instance = _NoBasemap();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -53,7 +56,8 @@ void main() {
         );
   });
 
-  Finder playing() => find.byIcon(Icons.pause);
+  /// The radar is there: it can be played.
+  Finder radar() => find.byIcon(Icons.play_arrow);
 
   /// Opens the app, waits for [until] and saves the whole page as one image.
   void screen(
@@ -62,12 +66,15 @@ void main() {
     required Finder Function() until,
     Locale locale = const Locale('en'),
     double textScale = 1,
+    double width = 390,
+    Brightness brightness = Brightness.light,
   }) {
     testWidgets(name, (tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(390, 844);
+      tester.view.physicalSize = Size(width, 844);
       tester.platformDispatcher.localesTestValue = [locale];
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
 
@@ -101,14 +108,12 @@ void main() {
           find.byType(Scrollable).first,
         );
         tester.view.physicalSize = Size(
-          390,
+          width,
           844 + page.position.maxScrollExtent,
         );
       }
       await tester.pump();
-      // Playback is faster than the radar requests may go, so hold it at now.
-      if (playing().evaluate().isNotEmpty) await tester.tap(playing());
-      await run(const Duration(seconds: 3)); // the radar tiles
+      await run(const Duration(seconds: 3)); // the radar image
 
       await tester.runAsync(() async {
         final image = await (boundary.currentContext!.findRenderObject()!
@@ -121,16 +126,25 @@ void main() {
       });
 
       // The radar images and the queue of requests outlive the page.
-      final radar = tester.element(find.byType(HomeScreen)).read<RadarProvider>();
-      radar.invalidateCaches();
-      (radar as KNMIService).close();
+      final provider = tester
+          .element(find.byType(HomeScreen))
+          .read<RadarProvider>();
+      (provider as KNMIService).close();
+      RadarImageCache.instance.clear();
       await tester.pumpWidget(const SizedBox());
       await run(const Duration(milliseconds: 200));
     });
   }
 
-  screen('rain', CannedWeather.rain, until: playing);
-  screen('dry', CannedWeather.dry, until: playing);
+  screen('rain', CannedWeather.rain, until: radar);
+  screen('rain_wide', CannedWeather.rain, until: radar, width: 1000);
+  screen(
+    'rain_dark',
+    CannedWeather.rain,
+    until: radar,
+    brightness: Brightness.dark,
+  );
+  screen('dry', CannedWeather.dry, until: radar);
   screen(
     'radar_quota',
     CannedWeather.radarQuota,
@@ -139,12 +153,12 @@ void main() {
   screen(
     'offline',
     CannedWeather.offline,
-    until: () => find.textContaining('Failed to load'),
+    until: () => find.text('Could not load the weather'),
   );
   screen(
     'rain_german_large_text',
     CannedWeather.rain,
-    until: playing,
+    until: radar,
     locale: const Locale('de'),
     textScale: 2,
   );
