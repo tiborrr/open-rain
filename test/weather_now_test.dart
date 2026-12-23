@@ -98,6 +98,17 @@ void main() {
       expect(hourly.weatherCodes.sublist(14, 17), [3, 66, 61]);
     });
 
+    test('drizzle on the chart keeps its icon, whatever the chance', () {
+      final data = weather(hours: {12: (51, 5, 0.1)});
+      final drizzle = data.copyWith(
+        minutely: MinutelyForecast(
+          times: data.minutely.times,
+          precipitation: List.filled(24, 0.12),
+        ),
+      );
+      expect(drizzle.hourlyFrom(now).weatherCodes[12], 51);
+    });
+
     test('today is about the rest of the day', () {
       final daily = weather(
         hours: {8: (65, 90, 11), 18: (61, 25, 1)},

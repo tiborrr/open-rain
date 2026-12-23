@@ -95,7 +95,8 @@ class WeatherData {
   }
 
   /// [hourly], made to agree with the radar in the hours it covers and with
-  /// the headline after that: there too, a small chance of rain is no rain.
+  /// the headline after that: a small chance of rain is no rain, unless the
+  /// chart shows some.
   HourlyForecast hourlyFrom(DateTime nowUtc) {
     final codes = [...hourly.weatherCodes];
     final chances = [
@@ -108,16 +109,18 @@ class WeatherData {
       final start = hourly.times[i];
       final end = start.add(const Duration(hours: 1));
       if (!end.isAfter(nowUtc)) continue;
-      final peak = minutely.isRadar
-          ? minutely.peakBetween(start.isAfter(nowUtc) ? start : nowUtc, end)
-          : null;
-      if (peak != null) {
-        final isDry = peak < RainIntensity.dropsMinMmPerHour;
+      final peak = minutely.peakBetween(
+        start.isAfter(nowUtc) ? start : nowUtc,
+        end,
+      );
+      final isDry = (peak ?? 0) < RainIntensity.dropsMinMmPerHour;
+      if (peak != null && minutely.isRadar) {
         codes[i] = _codeWithRadar(code, peak);
         // The radar sees the rain, so the model's chance says nothing more.
         chances[i] = isDry ? 0 : null;
         if (isDry && i < amounts.length) amounts[i] = 0;
-      } else if (code >= _firstWetCode &&
+      } else if (isDry &&
+          code >= _firstWetCode &&
           PrecipitationType.ofCode(code) != PrecipitationType.ice &&
           (chances[i] ?? 100) < littleRainChance) {
         codes[i] = _overcastCode;
