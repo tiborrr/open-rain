@@ -294,7 +294,9 @@ void main() {
     expect(find.text('8°C'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await settle(tester);
-    await tester.tap(find.text('Fahrenheit, mph and inches'));
+    await tester.tap(find.text('Imperial'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Close'));
     await settle(tester);
     expect(find.text('46°F'), findsOneWidget);
     expect(find.textContaining(' in/h'), findsOneWidget);
@@ -336,7 +338,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
     expect(find.text('Add home screen widget'), findsNothing);
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
 
     homeWidget.supported = true;
