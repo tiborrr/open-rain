@@ -53,13 +53,13 @@
   "@knmiApiKeyTitle": {
     "description": "Title of the KNMI API key settings dialog, and label of its text field."
   },
-  "knmiApiKeyExplanation": "Provide your KNMI WMS API key here for higher request limits. Leave empty to use anonymous access.",
+  "knmiApiKeyExplanation": "Raises KNMI radar limits. Leave blank for anonymous access.",
   "@knmiApiKeyExplanation": {
-    "description": "Settings dialog: what the KNMI API key is for."
+    "description": "Settings: what the KNMI API key is for."
   },
-  "knmiApiKeyHowTo": "How to request one: create/sign in to your KNMI Developer account and request an API key for the Web Map Service (WMS) API.",
+  "knmiApiKeyHowTo": "Request a free WMS key on the KNMI Developer Portal.",
   "@knmiApiKeyHowTo": {
-    "description": "Settings dialog: how to get a KNMI API key."
+    "description": "Settings: how to get a KNMI API key."
   },
   "knmiOpenApisPage": "Open KNMI APIs page",
   "@knmiOpenApisPage": {
@@ -500,9 +500,9 @@
   "@notNow": {
     "description": "Button that dismisses the offer of rain notifications."
   },
-  "rainAlertsSetting": "Shortly before it rains, from KNMI's radar or else Open-Meteo. Can be late: your device decides when the app may check.",
+  "rainAlertsSetting": "Uses KNMI radar or Open-Meteo. Timing depends on your device.",
   "@rainAlertsSetting": {
-    "description": "Settings: below the switch for rain alerts."
+    "description": "Settings: short note below the rain alerts section explaining the data source and device timing."
   },
   "rainAlertsBlocked": "Notifications are off for this app in the system settings.",
   "@rainAlertsBlocked": {
@@ -849,14 +849,9 @@
       }
     }
   },
-  "rainAlertsForDevice": "Alerts for {place}, your last known location. Open the app after you travel to update it.",
-  "@rainAlertsForDevice": {
-    "description": "Settings: the place the rain alerts are for, when they follow the device.",
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
+  "rainAlertsFollowsDevice": "Updates when you open the app",
+  "@rainAlertsFollowsDevice": {
+    "description": "Settings: subtitle under the alert place when alerts follow the device."
   },
   "zoomIn": "Zoom in",
   "@zoomIn": {
@@ -976,5 +971,45 @@
   "homeWidgetExplanation": "Shows when it will rain, without opening the app.",
   "@homeWidgetExplanation": {
     "description": "Settings: explains the home screen widget."
+  },
+  "settingsAlertsHeading": "RAIN ALERTS",
+  "@settingsAlertsHeading": {
+    "description": "Settings: uppercase heading above the rain alerts section."
+  },
+  "settingsPreferencesHeading": "PREFERENCES",
+  "@settingsPreferencesHeading": {
+    "description": "Settings: uppercase heading above the preferences section."
+  },
+  "settingsRadarHeading": "RADAR DATA",
+  "@settingsRadarHeading": {
+    "description": "Settings: uppercase heading above the radar data section."
+  },
+  "rainAlertsQuietTitle": "Quiet hours",
+  "@rainAlertsQuietTitle": {
+    "description": "Settings: title of the switch that mutes rain alerts at night."
+  },
+  "unitsTitle": "Units",
+  "@unitsTitle": {
+    "description": "Settings: title of the measurement units setting."
+  },
+  "unitsMetric": "Metric",
+  "@unitsMetric": {
+    "description": "Settings: label for the metric unit system."
+  },
+  "unitsImperial": "Imperial",
+  "@unitsImperial": {
+    "description": "Settings: label for the imperial unit system."
+  },
+  "metricUnits": "Celsius, km/h and mm",
+  "@metricUnits": {
+    "description": "Settings: summary of the metric units."
+  },
+  "knmiApiKeyActive": "Custom key active",
+  "@knmiApiKeyActive": {
+    "description": "Settings: status under KNMI API key when the user has saved a key."
+  },
+  "knmiApiKeyAnonymous": "Optional · anonymous access",
+  "@knmiApiKeyAnonymous": {
+    "description": "Settings: status under KNMI API key when no key is saved."
   }
 }

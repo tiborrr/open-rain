@@ -538,9 +538,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _showSettings({bool showsKey = false}) {
-    showDialog<void>(
+    showGeneralDialog<void>(
       context: context,
-      builder: (_) => SettingsDialog(showsKey: showsKey),
+      transitionBuilder: (context, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
+      pageBuilder: (context, _, _) => SettingsDialog(showsKey: showsKey),
     );
   }
 
