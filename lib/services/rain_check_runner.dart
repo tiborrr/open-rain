@@ -92,6 +92,13 @@ abstract final class RainCheckRunner {
   /// Whether the user wants alerts, or `null` when they never chose.
   static Future<bool?> alertsEnabled() => _prefs.getBool(_kAlertsEnabledKey);
 
+  /// Whether a check may alert the user. Who never chose has alerts only from a
+  /// version before 1.13, where they were on without a choice: any later version
+  /// offers them at its first start. The check also runs for the home screen
+  /// widget, so running does not mean that alerts are on.
+  static Future<bool> wantsAlerts() async =>
+      await alertsEnabled() ?? !await alertsOffered();
+
   static Future<void> setAlertsEnabled(bool enabled) =>
       _prefs.setBool(_kAlertsEnabledKey, enabled);
 
@@ -167,7 +174,7 @@ abstract final class RainCheckRunner {
     MinutelyForecast? radar,
     DateTime? nowUtcOverride,
   }) async {
-    if (await alertsEnabled() == false) return null;
+    if (!await wantsAlerts()) return null;
     final location = await readLocation();
     if (location == null) return null;
 

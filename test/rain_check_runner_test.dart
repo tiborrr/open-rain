@@ -342,4 +342,19 @@ void main() {
     );
     expect(forecast?.startUtc, now.add(const Duration(minutes: 10)));
   });
+
+  test('no alerts for someone who was only offered them', () async {
+    // The check can still run then, for the home screen widget.
+    expect(await RainCheckRunner.wantsAlerts(), isTrue, reason: 'before 1.13');
+    await RainCheckRunner.setAlertsOffered();
+    expect(await RainCheckRunner.wantsAlerts(), isFalse);
+
+    await RainCheckRunner.saveLocation(52.09, 5.12);
+    final weather = _FakeWeatherProvider();
+    expect(await _check(weatherProvider: weather), isNull);
+    expect(weather.lastLat, isNull);
+
+    await RainCheckRunner.setAlertsEnabled(true);
+    expect(await RainCheckRunner.wantsAlerts(), isTrue);
+  });
 }

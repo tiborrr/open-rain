@@ -129,10 +129,7 @@ void _rainCheckCallbackDispatcher() {
       }
       final hasWidget = await RainWidgetService.isInstalled();
       final radar = hasWidget ? await _updateWidget() : null;
-      // Who never chose has alerts only from before there was a choice, so
-      // then the check does not run for the widget.
-      final wantsAlerts = await RainCheckRunner.alertsEnabled() ?? !hasWidget;
-      if (!wantsAlerts) {
+      if (!await RainCheckRunner.wantsAlerts()) {
         if (!hasWidget) await _cancelRainChecks();
         return true;
       }
