@@ -16,6 +16,11 @@ enum RainIntensity {
   /// From here to [light] it is a few drops: no umbrella needed, but not dry.
   static const double dropsMinMmPerHour = 0.1;
 
+  /// Whether it rains, not just a few drops. Rounded like the amounts on screen:
+  /// what reads as 0.4 mm/h is rain.
+  static bool isRain(double mmPerHour) =>
+      (mmPerHour * 10).round() >= (light.minMmPerHour * 10).round();
+
   /// The level of [mmPerHour]; anything below moderate is light.
   static RainIntensity of(double mmPerHour) =>
       values.lastWhere((l) => mmPerHour >= l.minMmPerHour, orElse: () => light);

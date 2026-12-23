@@ -154,6 +154,7 @@ class OpenMeteoService implements WeatherRepository {
       current: current,
       minutely: minutelyForecast,
       hourly: hourlyForecast,
+      currentAt: minutely.savedAt.toUtc(),
       nowUtc: DateTime.now().toUtc(),
     );
 

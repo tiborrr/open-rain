@@ -18,6 +18,7 @@ String rainOutlookTitle(
   required String Function(DateTime utc) formatTime,
   PrecipitationType type = PrecipitationType.rain,
   bool isUncertain = false,
+  bool isRadar = false,
 }) {
   final precipitation = precipitationName(
     l10n,
@@ -32,7 +33,7 @@ String rainOutlookTitle(
     RainOutlook(kind: RainOutlookKind.drops, :final start) =>
       start!.isAfter(DateTime.now())
           ? l10n.dropsFrom(formatTime(start))
-          : l10n.dropsNow,
+          : (isRadar ? l10n.dropsOnRadar : l10n.dropsNow),
     RainOutlook(kind: RainOutlookKind.rainLater, :final start) =>
       isUncertain
           ? l10n.rainPossibleFrom(precipitation, formatTime(start!))
@@ -64,6 +65,7 @@ String weatherOutlookTitle(
       context,
     ).at(utc, utcOffset: weather.utcOffset, nowUtc: now),
     type: weather.typeAt(isLater ? outlook.start! : now),
+    isRadar: weather.minutely.isRadar,
     // The radar sees the rain coming, whatever the model's chance.
     isUncertain:
         !weather.minutely.isRadar &&
@@ -105,12 +107,18 @@ class RainOutlookCard extends StatelessWidget {
 
     final title = weatherOutlookTitle(context, weather, nowUtc: now);
 
+    /// The hour in which the series ends has no start time of its own left.
+    String likelyFrom(({DateTime time, int chance}) rain) =>
+        (rain.time == outlook.horizon
+        ? l10n.rainLikelyAfter
+        : l10n.rainLikelyFrom)(formatTime(rain.time), rain.chance);
+
     /// Rain that is likely after the series ends.
     String? likelyRain() {
       final next = nextLikelyRain(weather.hourly, afterUtc: outlook.horizon!);
       return next == null || next.chance < likelyRainChance
           ? null
-          : l10n.rainLikelyFrom(formatTime(next.time), next.chance);
+          : likelyFrom(next);
     }
 
     /// The next real chance of rain, or [otherwise].
@@ -118,9 +126,9 @@ class RainOutlookCard extends StatelessWidget {
       final next = nextLikelyRain(weather.hourly, afterUtc: outlook.horizon!);
       return next == null
           ? otherwise
-          : (next.chance >= likelyRainChance
-                ? l10n.rainLikelyFrom
-                : l10n.nextRainChance)(formatTime(next.time), next.chance);
+          : next.chance >= likelyRainChance
+          ? likelyFrom(next)
+          : l10n.nextRainChance(formatTime(next.time), next.chance);
     }
 
     /// Such as "light rain until 14:35".
@@ -151,10 +159,7 @@ class RainOutlookCard extends StatelessWidget {
       RainOutlook(:final end?) =>
         outlook.hasDropsAfter
             ? l10n.untilThenDrops(formatTime(end))
-            : [
-                l10n.dryFrom(formatTime(end)),
-                ?likelyRain(),
-              ].join(' · '),
+            : [l10n.dryFrom(formatTime(end)), ?likelyRain()].join(' · '),
       RainOutlook(:final horizon) => l10n.rainLastsUntil(formatTime(horizon!)),
     };
 

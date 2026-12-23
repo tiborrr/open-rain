@@ -160,11 +160,11 @@ extension RadarFusion on WeatherData {
     // Real rain on the radar is more than the model's drizzle.
     final isDrizzle = code == 51 || code == 53 || code == 55;
     if (isWet &&
-        !(isDrizzle && mmPerHour >= RainIntensity.light.minMmPerHour)) {
+        !(isDrizzle && RainIntensity.isRain(mmPerHour))) {
       return code;
     }
     final isSnow = temperature <= _snowMaxC;
-    if (mmPerHour < RainIntensity.light.minMmPerHour) return isSnow ? 71 : 51;
+    if (!RainIntensity.isRain(mmPerHour)) return isSnow ? 71 : 51;
     return switch (RainIntensity.of(mmPerHour)) {
       RainIntensity.light => isSnow ? 71 : 61,
       RainIntensity.moderate => isSnow ? 73 : 63,

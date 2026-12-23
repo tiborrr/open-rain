@@ -952,5 +952,21 @@
   "chosenCity": "Chosen city",
   "@chosenCity": {
     "description": "Screen readers: the icon before the name of a city the user picked."
+  },
+  "dropsOnRadar": "A few drops now",
+  "@dropsOnRadar": {
+    "description": "Headline: the radar sees a few drops now, too little to call it rain."
+  },
+  "rainLikelyAfter": "Rain likely after {time} ({chance}%)",
+  "@rainLikelyAfter": {
+    "description": "Like rainLikelyFrom, for rain that is likely in the hour in which the forecast above ends.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "chance": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -135,6 +135,7 @@ class PrecipitationNowcastService {
               current: weather!.current,
               minutely: minutely,
               hourly: weather!.hourly,
+              currentAt: weather!.updatedAt,
               nowUtc: DateTime.now().toUtc(),
             ),
           ),

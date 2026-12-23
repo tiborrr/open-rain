@@ -28,6 +28,17 @@ void main() {
       expect(alert, isNull);
     });
 
+    test('old weather gives no warning for now', () {
+      WeatherAlertKind? kindAfter(Duration age) => WeatherAlertAnalyzer.analyze(
+        nowUtc: DateTime.utc(2024, 7, 1, 12),
+        current: _current(temp: 38),
+        currentAt: DateTime.utc(2024, 7, 1, 12).subtract(age),
+        minutely: MinutelyForecast(times: const [], precipitation: const []),
+      )?.kind;
+      expect(kindAfter(const Duration(minutes: 20)), WeatherAlertKind.heat);
+      expect(kindAfter(const Duration(hours: 5)), isNull);
+    });
+
     // Precipitation is mm/h; heavy rain is above 20 mm/h (5 mm in 15 min).
     test('flags heavy rain in lookahead window', () {
       final alert = WeatherAlertAnalyzer.analyze(

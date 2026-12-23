@@ -179,5 +179,7 @@
   "lastsAtLeast": "Duurt naar verwachting minstens {duration} min.",
   "iceWarning": "Het kan glad worden.",
   "heavierAround": "{precipitation} rond {time}",
-  "chosenCity": "Gekozen plaats"
+  "chosenCity": "Gekozen plaats",
+  "dropsOnRadar": "Nu een paar druppels",
+  "rainLikelyAfter": "Waarschijnlijk regen na {time} ({chance}%)"
 }

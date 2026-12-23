@@ -150,7 +150,7 @@
   "radarFrom": "Radarvorhersage von {time}",
   "radarImageMissing": "Kein Radarbild für diese Zeit",
   "dryThen": "Trocken {from}–{until}, dann {precipitation}",
-  "highAndLow": "Höchstens {high}, mindestens {low}",
+  "highAndLow": "Höchstwert {high}, Tiefstwert {low}",
   "iceAlertTitle": "Glatteiswarnung",
   "iceAlertMessage": "Gefrierender Regen kann Straßen und Wege in den nächsten 2 Stunden glatt machen.",
   "dropsBefore": "Schon jetzt ein paar Tropfen",
@@ -179,5 +179,7 @@
   "lastsAtLeast": "Dauert voraussichtlich mindestens {duration} Min.",
   "iceWarning": "Es kann glatt werden.",
   "heavierAround": "{precipitation} gegen {time}",
-  "chosenCity": "Ausgewählter Ort"
+  "chosenCity": "Ausgewählter Ort",
+  "dropsOnRadar": "Gerade ein paar Tropfen",
+  "rainLikelyAfter": "Regen wahrscheinlich nach {time} ({chance} %)"
 }

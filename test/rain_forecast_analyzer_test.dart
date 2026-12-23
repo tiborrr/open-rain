@@ -74,7 +74,7 @@ void main() {
 
     test('sub-threshold precipitation is treated as dry', () {
       final forecast = RainForecastAnalyzer.analyze(
-        minutely: forecastFrom([0.0, 0.2, 0.36, 0.0]),
+        minutely: forecastFrom([0.0, 0.2, 0.34, 0.0]),
         nowUtc: now,
       );
       expect(forecast, isNull);

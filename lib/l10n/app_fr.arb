@@ -179,5 +179,7 @@
   "lastsAtLeast": "Durée prévue : au moins {duration} min.",
   "iceWarning": "Les routes peuvent devenir glissantes.",
   "heavierAround": "{precipitation} vers {time}",
-  "chosenCity": "Ville choisie"
+  "chosenCity": "Ville choisie",
+  "dropsOnRadar": "Quelques gouttes en ce moment",
+  "rainLikelyAfter": "Pluie probable après {time} ({chance} %)"
 }

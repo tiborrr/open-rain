@@ -106,7 +106,7 @@ class RainOutlook {
     final horizon = forecast.times[ahead.last].add(step);
 
     bool isWet(int i) =>
-        forecast.precipitation[i] >= RainIntensity.light.minMmPerHour;
+        RainIntensity.isRain(forecast.precipitation[i]);
     bool hasDrops(int i) =>
         forecast.precipitation[i] >= RainIntensity.dropsMinMmPerHour;
     final first = ahead.where(isWet).firstOrNull;

@@ -85,6 +85,13 @@ void main() {
     expect(later.intensityNow, isNull);
   });
 
+  test('what shows as 0.4 mm/h is rain', () {
+    RainOutlookKind kindOf(double mm) =>
+        RainOutlook.from(_series([mm, 0, 0]), _start).kind;
+    expect(kindOf(0.37), RainOutlookKind.rainNow);
+    expect(kindOf(0.33), RainOutlookKind.drops);
+  });
+
   test('rain that is over does not count', () {
     final outlook = RainOutlook.from(_series([9, 9, 0, 0, 0]), _at(12));
     expect(outlook.kind, RainOutlookKind.dry);

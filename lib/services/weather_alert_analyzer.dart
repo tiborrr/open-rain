@@ -13,13 +13,21 @@ abstract final class WeatherAlertAnalyzer {
   /// Heat-advisory threshold in degrees Celsius.
   static const double _heatAdvisoryC = 35.0;
 
+  /// Older than this, [CurrentWeather] says nothing about now.
+  static const Duration _maxCurrentAge = Duration(hours: 1);
+
   /// Returns the highest-severity alert applicable, or `null` if none fires.
+  /// [currentAt] is when [current] came in (UTC).
   static WeatherAlert? analyze({
     required CurrentWeather current,
     required MinutelyForecast minutely,
     required DateTime nowUtc,
     HourlyForecast? hourly,
+    DateTime? currentAt,
   }) {
+    // Yesterday's thunderstorm is no warning for today.
+    final isCurrent =
+        currentAt == null || nowUtc.difference(currentAt) <= _maxCurrentAge;
     final horizon = nowUtc.add(_lookahead);
     var hasHeavyRain = false;
     for (var i = 0; i < minutely.times.length; i++) {
@@ -30,7 +38,7 @@ abstract final class WeatherAlertAnalyzer {
       if (minutely.precipitation[i] > _heavyRainMmPerHour) hasHeavyRain = true;
     }
     final codes = [
-      current.weatherCode,
+      if (isCurrent) current.weatherCode,
       if (hourly != null)
         for (final (i, start) in hourly.times.indexed)
           if (start.isBefore(horizon) &&
@@ -48,7 +56,7 @@ abstract final class WeatherAlertAnalyzer {
       return const WeatherAlert(kind: WeatherAlertKind.thunderstorm);
     }
 
-    if (current.temperature > _heatAdvisoryC) {
+    if (isCurrent && current.temperature > _heatAdvisoryC) {
       return const WeatherAlert(kind: WeatherAlertKind.heat);
     }
 
