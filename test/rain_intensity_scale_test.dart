@@ -17,8 +17,8 @@ void main() {
       }
     });
 
-    test('levels rise in order and all fit under the default top', () {
-      final maxY = RainIntensityScale.maxChartY(0);
+    test('levels rise in order and all fit when it rains', () {
+      final maxY = RainIntensityScale.maxChartY(5);
       var previous = 0.0;
       for (final level in RainIntensity.values) {
         final y = RainIntensityScale.toChartY(level.minMmPerHour);
@@ -28,10 +28,15 @@ void main() {
       }
     });
 
-    test('top grows with a downpour beyond the default', () {
+    test('light rain is well visible, and a downpour still fits', () {
       expect(
-        RainIntensityScale.maxChartY(5),
-        RainIntensityScale.maxChartY(0),
+        RainIntensityScale.toChartY(1) / RainIntensityScale.maxChartY(1),
+        greaterThan(0.4),
+      );
+      expect(
+        RainIntensityScale.maxChartY(2.5),
+        greaterThan(RainIntensityScale.toChartY(10)),
+        reason: 'moderate rain shows the Heavy line',
       );
       expect(
         RainIntensityScale.maxChartY(60),

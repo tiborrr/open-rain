@@ -16,6 +16,7 @@ void main() {
   group('WeatherAlertAnalyzer', () {
     test('returns null when nothing is severe', () {
       final alert = WeatherAlertAnalyzer.analyze(
+        nowUtc: DateTime.utc(2024),
         current: _current(),
         minutely: MinutelyForecast(
           times: [DateTime.utc(2024)],
@@ -28,6 +29,7 @@ void main() {
     // Precipitation is mm/h; heavy rain is above 20 mm/h (5 mm in 15 min).
     test('flags heavy rain in lookahead window', () {
       final alert = WeatherAlertAnalyzer.analyze(
+        nowUtc: DateTime.utc(2024),
         current: _current(),
         minutely: MinutelyForecast(
           times: List.generate(8, (i) => DateTime.utc(2024, 1, 1, 0, 15 * i)),
@@ -39,6 +41,7 @@ void main() {
 
     test('does not flag 19 mm/h', () {
       final alert = WeatherAlertAnalyzer.analyze(
+        nowUtc: DateTime.utc(2024),
         current: _current(),
         minutely: MinutelyForecast(
           times: [DateTime.utc(2024)],
@@ -50,6 +53,7 @@ void main() {
 
     test('ignores heavy rain past the lookahead', () {
       final alert = WeatherAlertAnalyzer.analyze(
+        nowUtc: DateTime.utc(2024),
         current: _current(),
         minutely: MinutelyForecast(
           times: List.generate(10, (i) => DateTime.utc(2024, 1, 1, 0, 15 * i)),
@@ -61,6 +65,7 @@ void main() {
 
     test('flags heat advisory above threshold', () {
       final alert = WeatherAlertAnalyzer.analyze(
+        nowUtc: DateTime.utc(2024),
         current: _current(temp: 36),
         minutely: MinutelyForecast(times: const [], precipitation: const []),
       );
@@ -69,6 +74,7 @@ void main() {
 
     test('rain takes precedence over heat', () {
       final alert = WeatherAlertAnalyzer.analyze(
+        nowUtc: DateTime.utc(2024),
         current: _current(temp: 40),
         minutely: MinutelyForecast(
           times: [DateTime.utc(2024)],

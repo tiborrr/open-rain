@@ -108,7 +108,10 @@ Future<http.Response> _stubWeatherHttp(http.Request request) async {
 
 class MockLocationProvider implements LocationProvider {
   @override
-  Future<ResolvedLocation> getCurrentLocation() async {
+  Future<bool> needsPermission() async => false;
+
+  @override
+  Future<ResolvedLocation> getCurrentLocation({bool askPermission = false}) async {
     return const ResolvedLocation(
       lat: 52.3676,
       lon: 4.9041,

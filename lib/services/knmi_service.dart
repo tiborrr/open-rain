@@ -1,3 +1,5 @@
+import 'dart:math' show Point;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -8,9 +10,8 @@ import '../models/weather_models.dart';
 import '../providers/radar_provider.dart';
 import '../utils/cache_store.dart';
 import '../utils/knmi_api_client.dart';
-import '../utils/knmi_raster_tile_cache.dart';
+import '../utils/radar_image.dart';
 import '../utils/result.dart';
-import '../utils/throttled_tile_provider.dart';
 import 'knmi_capabilities.dart';
 import 'knmi_gfi.dart';
 
@@ -55,13 +56,21 @@ class KNMIService implements RadarProvider {
   /// `null` or empty value switches back to the anonymous endpoint.
   void setWmsApiKey(String? key) {
     _wmsApiKey = _sanitizeKey(key);
+    _client.resetFallback();
   }
 
+  /// False when KNMI refuses [key]. True when it works, and also when KNMI
+  /// cannot be reached to tell.
+  Future<bool> acceptsKey(String key) => _client.acceptsKey(
+        Uri.parse('$_authenticatedHost$_capabilitiesQuery'),
+        key.trim(),
+      );
+
+  static const String _capabilitiesQuery =
+      '?SERVICE=WMS&REQUEST=GetCapabilities&DATASET=radar_forecast_2.0';
+
   @override
-  void invalidateCaches() {
-    KnmiRasterTileCache.instance.clear();
-    KnmiTileProvider.bumpImageCacheGeneration();
-  }
+  void invalidateCaches() => RadarImageCache.instance.refreshes++;
 
   /// Closes the underlying HTTP client.
   void close() {
@@ -96,9 +105,12 @@ class KNMIService implements RadarProvider {
         times = await _discoverAvailableTimes(forceRefresh: true);
       }
       if (times.isNotEmpty) {
-        return Result.ok([
-          for (final t in times) RadarFrame(frameId: _formatTime(t), time: t),
-        ]);
+        return Result.ok(
+          _frames(
+            times,
+            issuedAt: times.last.subtract(KnmiRadarConstants.nowcastLength),
+          ),
+        );
       }
     } catch (e) {
       debugPrint('KNMI WMS: capabilities discovery failed: $e');
@@ -125,13 +137,40 @@ class KNMIService implements RadarProvider {
       (now.minute ~/ stepMinutes) * stepMinutes,
     );
     final start = alignedNow.subtract(KnmiRadarConstants.historyLookback);
-    return [
+    return _frames([
       for (var i = 0; i < KnmiRadarConstants.fallbackFrameCount; i++)
-        () {
-          final t = start.add(Duration(minutes: i * stepMinutes));
-          return RadarFrame(frameId: _formatTime(t), time: t);
-        }(),
-    ];
+        start.add(Duration(minutes: i * stepMinutes)),
+    ], issuedAt: alignedNow);
+  }
+
+  /// The frames for [times]. What is over by [issuedAt] was measured and does
+  /// not change any more; the rest comes from the nowcast of [issuedAt].
+  static List<RadarFrame> _frames(
+    List<DateTime> times, {
+    required DateTime issuedAt,
+  }) => [
+    for (final t in times)
+      RadarFrame(
+        frameId: _formatTime(t),
+        time: t,
+        issuedAt: t.isBefore(issuedAt) ? t : issuedAt,
+      ),
+  ];
+
+  /// The coming hour, which KNMI answers in one request. For the rain alerts.
+  static List<RadarFrame> nextHour(DateTime nowUtc) {
+    const step = KnmiRadarConstants.defaultFrameIntervalMinutes;
+    final start = DateTime.utc(
+      nowUtc.year,
+      nowUtc.month,
+      nowUtc.day,
+      nowUtc.hour,
+      nowUtc.minute ~/ step * step,
+    );
+    return _frames([
+      for (var i = 0; i < KnmiRadarConstants.gfiTimestampsPerRequest; i++)
+        start.add(Duration(minutes: i * step)),
+    ], issuedAt: start);
   }
 
   Future<List<DateTime>> _discoverAvailableTimes({
@@ -145,9 +184,7 @@ class KNMIService implements RadarProvider {
         KnmiRadarConstants.cacheExpirationDelayMinutes,
       ),
       fetch: () async {
-        final uri = Uri.parse(
-          '$_baseHost?SERVICE=WMS&REQUEST=GetCapabilities&DATASET=radar_forecast_2.0',
-        );
+        final uri = Uri.parse('$_baseHost$_capabilitiesQuery');
         final response = await _client.get(uri, headers: _authHeaders);
         return switch (response) {
           KnmiSuccess(:final response) => [
@@ -165,7 +202,7 @@ class KNMIService implements RadarProvider {
     return [for (final t in raw) DateTime.parse(t.toString())];
   }
 
-  String _formatTime(DateTime time) =>
+  static String _formatTime(DateTime time) =>
       '${time.toIso8601String().split('.').first}Z';
 
   // ---------------------------------------------------------------------------
@@ -179,13 +216,18 @@ class KNMIService implements RadarProvider {
     required List<RadarFrame> frames,
   }) async {
     if (frames.isEmpty) return const Result.ok(null);
+    // Outside the radar's reach "no rain" would mean "not measured".
+    if (!KnmiRadarConstants.covers(lat, lon)) return const Result.ok(null);
 
+    // One entry per place: with the frame times in the key, every new set of
+    // frames would leave an old entry behind.
     final cacheKey = 'knmi_precip_'
         '${lat.toStringAsFixed(4)}_${lon.toStringAsFixed(4)}'
-        '_${frames.first.frameId}_${frames.last.frameId}';
+        // Only the coming hour, for the alerts: too short for the chart.
+        '${frames.length > KnmiRadarConstants.gfiTimestampsPerRequest ? '' : '_hour'}';
 
     try {
-      final raw = await _cache.getOrFetch(
+      final cached = await _cache.getOrFetchDated(
         key: cacheKey,
         expiresAt: CacheExpiration.alignedNext(
           KnmiRadarConstants.cacheExpirationIntervalMinutes,
@@ -193,8 +235,16 @@ class KNMIService implements RadarProvider {
         ),
         fetch: () => _fetchGfiSeriesRaw(lat: lat, lon: lon, frames: frames),
       );
-      if (raw == null) return const Result.ok(null);
-      return Result.ok(KnmiGfi.parseSeries(raw));
+      final series = KnmiGfi.parseSeries(cached.data);
+      if (series == null) return const Result.ok(null);
+      return Result.ok(
+        MinutelyForecast(
+          times: series.times,
+          precipitation: series.precipitation,
+          isRadar: true,
+          fetchedAt: cached.savedAt.toUtc(),
+        ),
+      );
     } on Exception catch (e) {
       return Result.err(e);
     } catch (e) {
@@ -217,19 +267,23 @@ class KNMIService implements RadarProvider {
     // limit) rather than one after the other: KNMI's anonymous server takes
     // seconds per request.
     const chunkSize = KnmiRadarConstants.gfiTimestampsPerRequest;
+    Future<KnmiResult> fetch(List<RadarFrame> chunk) async {
+      final uri = _buildGfiUri(lat: lat, lon: lon, chunk: chunk);
+      final result = await _client.get(uri, headers: headers);
+      return result is KnmiError
+          ? await _client.get(uri, headers: headers)
+          : result;
+    }
+
     final results = await Future.wait([
       for (var i = 0; i < frames.length; i += chunkSize)
-        _client.get(
-          _buildGfiUri(
-            lat: lat,
-            lon: lon,
-            chunk: frames.skip(i).take(chunkSize).toList(),
-          ),
-          headers: headers,
-        ),
+        fetch(frames.skip(i).take(chunkSize).toList()),
     ]);
 
     final mergedData = <String, dynamic>{};
+    // The first chunk holds the present. Up to a missing chunk the series is
+    // good; after it there would be a hole that looks dry.
+    chunks:
     for (final result in results) {
       switch (result) {
         case KnmiSuccess(:final response):
@@ -237,12 +291,10 @@ class KNMIService implements RadarProvider {
             mergedData.addAll(Map<String, dynamic>.from(data));
           }
         case KnmiQuotaExceeded():
-          // Circuit breaker open — surface a partial-or-null payload rather
-          // than letting an exception take down the dashboard.
-          return null;
+          break chunks;
         case KnmiError(:final statusCode, :final body):
           debugPrint('KNMI WMS GFI Error: $statusCode $body');
-          return null;
+          break chunks;
       }
     }
 
@@ -258,6 +310,9 @@ class KNMIService implements RadarProvider {
     required List<RadarFrame> chunk,
   }) {
     const delta = KnmiRadarConstants.gfiBoundingBoxHalfDeltaDegrees;
+    // About 1 km, like the radar's own grid: KNMI needs no exact position.
+    lat = (lat * 100).round() / 100;
+    lon = (lon * 100).round() / 100;
     final start = chunk.first.time.toIso8601String().substring(0, 19);
     final end = chunk.last.time.toIso8601String().substring(0, 19);
     return Uri.parse(
@@ -278,11 +333,22 @@ class KNMIService implements RadarProvider {
 
   @override
   RadarLayerConfig getLayerConfig(RadarFrame frame) {
-    return RadarLayerConfig(
-      wmsOptions: WMSTileLayerOptions(
-        baseUrl: '$_baseHost?DATASET=radar_forecast_2.0',
-        layers: const ['precipitation_nowcast'],
-        otherParameters: {'TIME': frame.frameId},
+    final (west, south, east, north) = KnmiRadarConstants.imageBounds;
+    const mercator = SphericalMercator();
+    return RadarLayerConfig.image(
+      Uri.parse(
+        '$_baseHost?DATASET=radar_forecast_2.0'
+        '&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0'
+        '&LAYERS=precipitation_nowcast&STYLES='
+        '&FORMAT=image/png&TRANSPARENT=true&CRS=EPSG:3857'
+        '&WIDTH=${KnmiRadarConstants.imageWidth}'
+        '&HEIGHT=${KnmiRadarConstants.imageHeight}'
+        '&BBOX=${west.round()},${south.round()},${east.round()},${north.round()}'
+        '&TIME=${frame.frameId}',
+      ),
+      imageBounds: LatLngBounds(
+        mercator.unproject(Point(west, south)),
+        mercator.unproject(Point(east, north)),
       ),
       headers: _authHeaders,
       apiClient: _client,

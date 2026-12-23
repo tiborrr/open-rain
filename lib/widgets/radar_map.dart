@@ -1,42 +1,42 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../constants/knmi_radar_constants.dart';
 import '../controllers/radar_controller.dart';
+import '../controllers/radar_image_status.dart';
 import '../l10n/l10n.dart';
 import '../models/radar_frame.dart';
+import '../models/radar_layer_config.dart';
 import '../providers/radar_provider.dart';
-import '../utils/throttled_tile_provider.dart';
+import '../theme.dart';
+import '../utils/clock_format.dart';
+import '../utils/radar_image.dart';
+import '../utils/radar_palette.dart';
+import '../utils/weather_utils.dart';
 import 'basemap_layer.dart';
 
-/// A radar overlay that preloads every frame so animation advances never
-/// flicker.
+/// The map with the rain radar.
 ///
-/// Problem solved:
-///   The prior implementation rendered a single [TileLayer] keyed by the
-///   current frame id. Every tick the TileLayer was unmounted, the next was
-///   mounted, and its tiles had to be re-fetched + re-decoded. Combined with
-///   flutter_map's default 100ms fade-in, this produced a visible flash per
-///   tick.
+/// Every frame that was shown stays in the map's child list, and playback only
+/// changes the opacity. A frame that is mounted again would flash, because its
+/// image has to be decoded first.
 ///
-/// Solution:
-///   Mount one [TileLayer] per frame up-front, inside the map's child list.
-///   Active frame is rendered at full opacity; all others at `opacity: 0`,
-///   which [Opacity] short-circuits — no paint cost, but the TileLayer stays
-///   laid out so flutter_map keeps requesting and caching its tiles. Moving
-///   between frames becomes a zero-cost opacity swap.
-///
-///   Frames are emitted in priority order (current → current+1 → …) so the
-///   tile requests for the currently-visible frame enter the rate-limited
-///   [KnmiApiClient] queue ahead of lookahead frames. Layers are keyed by
-///   `frameId`, letting Flutter match elements across reorderings so the
-///   reorder does not trigger remounts.
+/// At first only the image of now loads. The others follow when the user plays
+/// or moves the radar: KNMI's free limit is small.
 class RadarMap extends StatefulWidget {
   final double lat;
   final double lon;
   final RadarController controller;
   final RadarProvider provider;
   final bool isLoading;
+  final Duration utcOffset;
+
+  /// Opens the setting for the user's own KNMI key.
+  final VoidCallback? onUseOwnKey;
 
   const RadarMap({
     super.key,
@@ -45,6 +45,8 @@ class RadarMap extends StatefulWidget {
     required this.controller,
     required this.provider,
     this.isLoading = false,
+    this.utcOffset = Duration.zero,
+    this.onUseOwnKey,
   });
 
   @override
@@ -54,31 +56,106 @@ class RadarMap extends StatefulWidget {
 class _RadarMapState extends State<RadarMap> {
   final MapController _mapController = MapController();
   final Set<String> _mountedFrameIds = <String>{};
-  int _pendingTileRequests = 0;
-  bool _hasLoadedRadarTile = false;
+  final RadarImageStatus _images = RadarImageStatus();
+  int _refreshes = RadarImageCache.instance.refreshes;
+
+  /// Longer than the pause of [KnmiApiClient] after its quota error.
+  static const Duration _firstRetryDelay = Duration(seconds: 25);
+  static const Duration _maxRetryDelay = Duration(minutes: 5);
+  Duration _retryDelay = _firstRetryDelay;
+  Timer? _retryTimer;
+
+  int _pointers = 0;
+  bool _showsGestureHint = false;
+  Timer? _gestureHintTimer;
 
   static const double _initialZoom = 8.0;
 
-  bool get _showLoadingOverlay =>
-      widget.isLoading || (!_hasLoadedRadarTile && _pendingTileRequests > 0);
+  static const double _height = 260;
 
-  /// Radar tint applied to every tile (desaturates red/green, saturates blue)
-  /// so precipitation stands out against the basemap.
-  static const ColorFilter _radarColorFilter = ColorFilter.matrix([
-    0.2, 0, 0, 0, 0, // Red
-    0, 0.5, 0, 0, 0, // Green
-    0, 0, 1.2, 0, 0, // Blue (saturated)
-    0, 0, 0, 1.0, 0, // Alpha
-  ]);
+  /// How many images load ahead while the radar plays.
+  static const int _lookahead = 3;
+
+  /// True after the user moved the map, which brings a button to go back.
+  bool _isMoved = false;
+
+  /// One finger scrolls the page on a touch screen; two fingers move the map.
+  static final bool _isTouch =
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+  static final int _interactions =
+      InteractiveFlag.all &
+      ~InteractiveFlag.rotate &
+      (_isTouch
+          ? ~(InteractiveFlag.drag | InteractiveFlag.flingAnimation)
+          // The scroll wheel scrolls the page.
+          : ~InteractiveFlag.scrollWheelZoom);
+
+  bool get _isOverQuota {
+    final frame = widget.controller.currentFrame;
+    if (frame == null) return false;
+    return widget.provider.getLayerConfig(frame).apiClient?.isOverQuota ??
+        false;
+  }
+
+  void _recenter() {
+    _mapController.move(LatLng(widget.lat, widget.lon), _initialZoom);
+    setState(() => _isMoved = false);
+  }
+
+  RadarImageState get _shownState {
+    if (!KnmiRadarConstants.covers(widget.lat, widget.lon)) {
+      return RadarImageState.missing;
+    }
+    final frame = widget.controller.currentFrame;
+    if (frame == null) {
+      return widget.isLoading
+          ? RadarImageState.loading
+          : RadarImageState.missing;
+    }
+    return _stateOf(frame);
+  }
+
+  /// Map tiles do not tell how loading went.
+  RadarImageState _stateOf(RadarFrame frame) =>
+      widget.provider.getLayerConfig(frame).imageUri == null
+      ? RadarImageState.current
+      : _images.stateOf(frame.frameId);
+
+  /// Why the map shows no rain although it may rain, or what else to know
+  /// about the image. `null` when all is well.
+  String? _radarNote(BuildContext context) {
+    final l10n = context.l10n;
+    if (!KnmiRadarConstants.covers(widget.lat, widget.lon)) {
+      return l10n.radarNoCoverage;
+    }
+    final frame = widget.controller.currentFrame;
+    return switch (_shownState) {
+      RadarImageState.loading => l10n.loadingRadar,
+      RadarImageState.current => null,
+      RadarImageState.old => l10n.radarFrom(
+        ClockFormat.of(
+          context,
+        ).time(_images.issuedAt(frame!.frameId)!.add(widget.utcOffset)),
+      ),
+      RadarImageState.missing when frame != null && _images.hasImages =>
+        l10n.radarImageMissing,
+      RadarImageState.missing =>
+        _isOverQuota ? l10n.radarOverQuota : l10n.radarUnavailable,
+    };
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.stateOf = _stateOf;
+  }
 
   @override
   void didUpdateWidget(RadarMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isLoading && !oldWidget.isLoading) {
-      _hasLoadedRadarTile = false;
-    }
     if (widget.lat != oldWidget.lat || widget.lon != oldWidget.lon) {
-      _hasLoadedRadarTile = false;
+      _isMoved = false;
       // Reading [MapController.camera] before [FlutterMap] has rendered once
       // throws (see flutter_map MapControllerImpl). Location can update on the
       // first dashboard frame while the map is still attaching — defer the move.
@@ -90,28 +167,43 @@ class _RadarMapState extends State<RadarMap> {
     }
   }
 
-  void _onTileLoadStart() {
+  void _onImageResult(String frameId, RadarImageResult result) {
     if (!mounted) return;
-    final wasShowing = _showLoadingOverlay;
-    _pendingTileRequests++;
-    if (!wasShowing && _showLoadingOverlay) {
-      setState(() {});
+    setState(() => _images.add(frameId, result));
+    if (_images.needsRetry) {
+      _retryTimer ??= Timer(_retryDelay, _retry);
+    } else {
+      _retryDelay = _firstRetryDelay;
     }
   }
 
-  void _onTileLoadEnd() {
+  void _retry() {
+    _retryTimer = null;
     if (!mounted) return;
-    final wasShowing = _showLoadingOverlay;
-    if (_pendingTileRequests > 0) _pendingTileRequests--;
-    _hasLoadedRadarTile = true;
-    if (wasShowing && !_showLoadingOverlay) {
-      setState(() {});
-    }
+    _retryDelay = _retryDelay * 2 > _maxRetryDelay
+        ? _maxRetryDelay
+        : _retryDelay * 2;
+    setState(_images.retry);
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    // Up and down scrolls the page, which is probably what the user wants.
+    if (!_isTouch || _pointers != 1 || event.delta.dx.abs() < 4) return;
+    if (event.delta.dx.abs() < event.delta.dy.abs() * 2) return;
+    if (!_showsGestureHint) setState(() => _showsGestureHint = true);
+    _gestureHintTimer?.cancel();
+    _gestureHintTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _showsGestureHint = false);
+    });
   }
 
   @override
   void dispose() {
+    // A new map may already have taken over.
+    if (widget.controller.stateOf == _stateOf) widget.controller.stateOf = null;
     _mapController.dispose();
+    _retryTimer?.cancel();
+    _gestureHintTimer?.cancel();
     super.dispose();
   }
 
@@ -119,187 +211,411 @@ class _RadarMapState extends State<RadarMap> {
   Widget build(BuildContext context) {
     final center = LatLng(widget.lat, widget.lon);
 
-    return Container(
-      height: 300,
-      decoration: const BoxDecoration(
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
+    return Listener(
+      onPointerDown: (_) => _pointers++,
+      onPointerUp: (_) => _pointers--,
+      onPointerCancel: (_) => _pointers--,
+      onPointerMove: _onPointerMove,
+      child: Container(
+        height: _height,
+        decoration: const BoxDecoration(
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(AppTheme.borderRadius),
+            topRight: Radius.circular(AppTheme.borderRadius),
+          ),
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          AnimatedBuilder(
-            animation: widget.controller,
-            builder: (context, _) => FlutterMap(
-              mapController: _mapController,
-              options: MapOptions(
-                initialCenter: center,
-                initialZoom: _initialZoom,
-                interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                ),
-              ),
-              children: [
-                const BasemapLayer(),
-                ..._buildRadarFrameLayers(),
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: center,
-                      width: 40,
-                      height: 40,
-                      child: const Icon(
-                        Icons.location_on,
-                        color: Colors.red,
-                        size: 40,
-                      ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            Semantics(
+              label: context.l10n.radarMapLabel,
+              image: true,
+              excludeSemantics: true,
+              child: ListenableBuilder(
+                listenable: widget.controller,
+                builder: (context, _) => FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: center,
+                    initialZoom: _initialZoom,
+                    interactionOptions: InteractionOptions(
+                      flags: _interactions,
+                    ),
+                    onPositionChanged: (_, hasGesture) {
+                      if (hasGesture && !_isMoved) {
+                        setState(() => _isMoved = true);
+                      }
+                    },
+                  ),
+                  children: [
+                    const BasemapLayer(),
+                    ..._buildRadarLayers(context),
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: center,
+                          width: 18,
+                          height: 18,
+                          // A ring, not a pin: the name of the city stays
+                          // readable, and so does the rain right here.
+                          child: const DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.fromBorderSide(
+                                BorderSide(color: Colors.white, width: 5),
+                              ),
+                            ),
+                            child: Padding(
+                              padding: EdgeInsets.all(1),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.fromBorderSide(
+                                    BorderSide(
+                                      color: Color(0xFFD32F2F),
+                                      width: 3,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
-          if (_showLoadingOverlay) ...[
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 12,
-              child: Align(
-                alignment: Alignment.bottomLeft,
-                child: Semantics(
-                  liveRegion: true,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.surface.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            context.l10n.loadingRadar,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurface,
-                                ),
-                          ),
-                        ),
-                      ],
-                    ),
+            ListenableBuilder(
+              listenable: widget.controller,
+              builder: (context, _) => _buildCorner(context),
+            ),
+            if (_showsGestureHint)
+              IgnorePointer(
+                child: Container(
+                  color: Colors.black54,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    context.l10n.mapTwoFingers,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleMedium?.copyWith(color: Colors.white),
                   ),
                 ),
               ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: LinearProgressIndicator(
-                minHeight: 2.5,
-                backgroundColor: Colors.transparent,
-                color: Theme.of(context).colorScheme.primary,
+            if (_isMoved)
+              Positioned(
+                top: 4,
+                left: 4,
+                child: MapButton(
+                  tooltip: context.l10n.recenterMap,
+                  icon: const Icon(Icons.my_location, size: 20),
+                  onPressed: _recenter,
+                ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The bottom of the map: the legend when there is rain to read, and a
+  /// message when there is something to know.
+  Widget _buildCorner(BuildContext context) {
+    final note = _radarNote(context);
+    final state = _shownState;
+    final isLoading = state == RadarImageState.loading;
+    final showsQuota = state == RadarImageState.missing && _isOverQuota;
+    final colors = Theme.of(context).colorScheme;
+    return Positioned(
+      left: 12,
+      right: 12,
+      bottom: 12,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (note != null)
+            _MapStatus(
+              text: note,
+              leading: isLoading
+                  ? SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colors.primary,
+                      ),
+                    )
+                  : Icon(
+                      state == RadarImageState.old
+                          ? Icons.history
+                          : Icons.cloud_off,
+                      size: 16,
+                    ),
+              actionLabel: showsQuota ? context.l10n.radarUseOwnKey : null,
+              onTap: showsQuota ? widget.onUseOwnKey : null,
             ),
+          if (state.isVisible) ...[
+            if (note != null) const SizedBox(height: 8),
+            const _RadarLegend(),
           ],
         ],
       ),
     );
   }
 
-  /// Builds [TileLayer]s for progressively mounted radar frames.
-  ///
-  /// To avoid flooding the rate limiter with dozens of concurrent tile requests
-  /// across the entire frame sequence on startup, frames are mounted
-  /// progressively around the active playhead (current frame and lookahead).
-  ///
-  /// Once mounted, frames are NEVER unmounted during playback ticks. Their
-  /// [Opacity] is toggled between 0.8 (active) and 0.0 (inactive), keeping
-  /// decoded raster tiles resident in memory without recreating widgets.
-  List<Widget> _buildRadarFrameLayers() {
-    final frames = widget.controller.frames;
-    final currentIndex = widget.controller.currentIndex;
-    if (frames.isEmpty) return const [];
-
-    final count = frames.length;
-
-    // Prune frame IDs that no longer exist (e.g. after a full radar refresh)
-    final validFrameIds = frames.map((f) => f.frameId).toSet();
-    _mountedFrameIds.removeWhere((id) => !validFrameIds.contains(id));
-
-    // Progressively register the current frame and immediate lookahead frames
-    for (var offset = -1; offset <= 2; offset++) {
-      final index = (currentIndex + offset) % count;
-      final normalizedIndex = index < 0 ? index + count : index;
-      _mountedFrameIds.add(frames[normalizedIndex].frameId);
+  /// The frames to load: the one on the map and, while the radar plays, the
+  /// next ones. They stay mounted afterwards.
+  void _mountFrames(List<RadarFrame> frames) {
+    final current = widget.controller.currentIndex;
+    _mountedFrameIds
+      ..retainAll({for (final frame in frames) frame.frameId})
+      ..add(frames[current].frameId);
+    if (!widget.controller.isPlaying) return;
+    var ahead = 0;
+    for (var i = 1; i < frames.length && ahead < _lookahead; i++) {
+      final frame = frames[(current + i) % frames.length];
+      _mountedFrameIds.add(frame.frameId);
+      // Playback skips missing images, so they do not count.
+      if (_stateOf(frame) != RadarImageState.missing) ahead++;
     }
+  }
 
-    final activeFrameId = frames[currentIndex].frameId;
+  List<Widget> _buildRadarLayers(BuildContext context) {
+    final frames = widget.controller.frames;
+    if (frames.isEmpty || !KnmiRadarConstants.covers(widget.lat, widget.lon)) {
+      _reportAvailability(false);
+      return const [];
+    }
+    if (_refreshes != RadarImageCache.instance.refreshes) {
+      _refreshes = RadarImageCache.instance.refreshes;
+      _images.retry();
+      _retryDelay = _firstRetryDelay;
+    }
+    _mountFrames(frames);
+    _images.keepOnly(_mountedFrameIds);
+    _reportAvailability(_images.hasImages);
 
+    final shown = widget.controller.currentFrame;
+    final filter = RadarPalette.of(Theme.of(context).brightness).filter;
     return [
       for (final frame in frames)
         if (_mountedFrameIds.contains(frame.frameId))
           Opacity(
             key: ValueKey(frame.frameId),
-            opacity: frame.frameId == activeFrameId ? 0.8 : 0.0,
-            child: _buildRadarTileLayer(frame),
+            opacity:
+                frame == shown && _stateOf(frame) != RadarImageState.missing
+                ? 0.8
+                : 0,
+            child: ColorFiltered(
+              colorFilter: filter,
+              child: _buildRadarLayer(frame),
+            ),
           ),
     ];
   }
 
-  Widget _buildRadarTileLayer(RadarFrame frame) {
+  /// Tells the chart whether there is a radar to move. After the frame, as this
+  /// runs while the controller's listeners build.
+  void _reportAvailability(bool hasImages) {
+    if (hasImages == widget.controller.hasImages) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.controller.hasImages = hasImages;
+    });
+  }
+
+  Widget _buildRadarLayer(RadarFrame frame) {
     final config = widget.provider.getLayerConfig(frame);
-    return TileLayer(
-      urlTemplate: config.urlTemplate,
-      wmsOptions: config.wmsOptions,
-      // Only fetch tiles strictly inside the viewport. KNMI WMS has a tight
-      // quota and each animation frame would otherwise also request the
-      // surrounding panBuffer/keepBuffer rings.
-      panBuffer: 0,
-      keepBuffer: 0,
-      tileProvider: config.apiClient != null
-          ? KnmiTileProvider(
-              apiClient: config.apiClient!,
-              headers: config.headers,
-              onNetworkLoadStart: _onTileLoadStart,
-              onNetworkLoadEnd: _onTileLoadEnd,
-            )
-          : NetworkTileProvider(headers: config.headers ?? {}),
-      // Disable the default 100ms fade-in so tiles show up the moment they
-      // are decoded — no per-tile flicker on first paint of a frame.
-      tileDisplay: const TileDisplay.instantaneous(),
-      tileBuilder: (context, tileWidget, tile) => ColorFiltered(
-        colorFilter: _radarColorFilter,
-        child: tileWidget,
+    return switch (config) {
+      RadarLayerConfig(
+        :final imageUri?,
+        :final imageBounds?,
+        :final apiClient?,
+      ) =>
+        OverlayImageLayer(
+          overlayImages: [
+            OverlayImage(
+              bounds: imageBounds,
+              // The last image stays until the next nowcast is in.
+              gaplessPlayback: true,
+              imageProvider: RadarImage(
+                uri: imageUri,
+                issuedAt: frame.issuedAt,
+                apiClient: apiClient,
+                headers: config.headers,
+                attempt: _images.attempt(frame.frameId),
+                onResult: (result) => _onImageResult(frame.frameId, result),
+              ),
+            ),
+          ],
+        ),
+      _ => TileLayer(
+        urlTemplate: config.urlTemplate,
+        tileDisplay: const TileDisplay.instantaneous(),
+        userAgentPackageName: 'com.casteleijn.openrain',
       ),
-      userAgentPackageName: 'com.casteleijn.openrain',
+    };
+  }
+}
+
+/// A small message in the bottom corner of the map.
+class _MapStatus extends StatelessWidget {
+  const _MapStatus({
+    required this.text,
+    required this.leading,
+    this.actionLabel,
+    this.onTap,
+  });
+
+  final String text;
+  final Widget leading;
+
+  /// What a tap on the message does.
+  final String? actionLabel;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      liveRegion: true,
+      button: onTap != null,
+      onTap: onTap,
+      child: GestureDetector(
+        onTap: onTap,
+        excludeFromSemantics: true,
+        child: Container(
+          // High enough to tap when it is a button.
+          constraints: BoxConstraints(minHeight: onTap == null ? 0 : 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(16),
+            // Shadows do not show on the dark map.
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+            boxShadow: const [
+              BoxShadow(
+                color: Colors.black26,
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              leading,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      text,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    if (actionLabel case final label?)
+                      Text(
+                        label,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the radar's colours mean, in mm/h.
+class _RadarLegend extends StatelessWidget {
+  const _RadarLegend();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = context.l10n;
+    // Any bigger and it would cover the map.
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5);
+    final style = theme.textTheme.labelSmall?.copyWith(
+      color: theme.colorScheme.onSurface,
+    );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      // Colours: the chart below says the same in words and numbers.
+      child: ExcludeSemantics(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final (from, color) in RadarPalette.of(
+              theme.brightness,
+            ).legend)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: scaler.scale(26),
+                    height: scaler.scale(8),
+                    color: color,
+                  ),
+                  Text(
+                    WeatherUtils.formatDecimal(l10n, from, from < 1 ? 1 : 0),
+                    style: style,
+                    textScaler: scaler,
+                  ),
+                ],
+              ),
+            const SizedBox(width: 4),
+            Text('mm/h', style: style, textScaler: scaler),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A round button on the map.
+class MapButton extends StatelessWidget {
+  const MapButton({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final Widget icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        backgroundColor: colors.surfaceContainerLowest,
+        disabledBackgroundColor: colors.surfaceContainerLowest,
+        foregroundColor: colors.onSurface,
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      icon: icon,
     );
   }
 }

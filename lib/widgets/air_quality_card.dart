@@ -10,13 +10,23 @@ class AirQualityCard extends StatelessWidget {
 
   const AirQualityCard({super.key, required this.airQuality});
 
-  Color _getAqiColor(int aqi) => switch (aqi) {
-        <= 20 => const Color(0xFF00C853), // Deep Green
-        <= 40 => const Color(0xFF64DD17), // Light Green
-        <= 60 => const Color(0xFFFFD600), // Yellow
-        <= 80 => const Color(0xFFFF9100), // Orange
-        _ => const Color(0xFFFF1744), // Red
-      };
+  /// The band's colour, with enough contrast on the card in both themes.
+  static Color _levelColor(AirQualityLevel level, Brightness brightness) =>
+      brightness == Brightness.dark
+      ? switch (level) {
+          AirQualityLevel.good => const Color(0xFF5DD68A),
+          AirQualityLevel.fair => const Color(0xFFA5D65D),
+          AirQualityLevel.moderate => const Color(0xFFF2C94C),
+          AirQualityLevel.poor => const Color(0xFFFFA45C),
+          AirQualityLevel.veryPoor => const Color(0xFFFF8A80),
+        }
+      : switch (level) {
+          AirQualityLevel.good => const Color(0xFF1B7F3B),
+          AirQualityLevel.fair => const Color(0xFF4F7A12),
+          AirQualityLevel.moderate => const Color(0xFF9A6A00),
+          AirQualityLevel.poor => const Color(0xFFB84A00),
+          AirQualityLevel.veryPoor => const Color(0xFFC01C28),
+        };
 
   static String _levelName(AppLocalizations l10n, AirQualityLevel level) =>
       switch (level) {
@@ -39,22 +49,15 @@ class AirQualityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final aqiColor = _getAqiColor(airQuality.aqi);
+    final aqiColor = _levelColor(
+      airQuality.level,
+      Theme.of(context).brightness,
+    );
     final levelName = _levelName(l10n, airQuality.level);
 
     return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+      padding: const EdgeInsets.all(20),
+      decoration: AppTheme.card(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -63,39 +66,42 @@ class AirQualityCard extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              SectionHeader(l10n.airQualityHeading),
-              // The category, not a control: a colour key and plain text.
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: aqiColor,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      levelName,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                SectionHeader(l10n.airQualityHeading),
+                // The category, not a control: a colour key and plain text.
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: aqiColor,
+                        shape: BoxShape.circle,
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        levelName,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 24),
           Row(
@@ -105,46 +111,54 @@ class AirQualityCard extends StatelessWidget {
                 label: l10n.airQualityIndexSemantics(airQuality.aqi, levelName),
                 excludeSemantics: true,
                 child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  SizedBox(
-                    width: 100,
-                    height: 100,
-                    child: CircularProgressIndicator(
-                      value: airQuality.aqi / 100,
-                      strokeWidth: 10,
-                      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                      color: aqiColor,
-                      strokeCap: StrokeCap.round,
-                    ),
-                  ),
-                  SizedBox(
-                    width: 76,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${airQuality.aqi}',
-                            style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
-                          ),
-                          Text(
-                            'AQI',
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                            ),
-                          ),
-                        ],
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox(
+                      width: 100,
+                      height: 100,
+                      child: CircularProgressIndicator(
+                        value: airQuality.aqi / 100,
+                        strokeWidth: 10,
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
+                        color: aqiColor,
+                        strokeCap: StrokeCap.round,
                       ),
                     ),
-                  ),
-                ],
-              ),
+                    SizedBox(
+                      width: 76,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${airQuality.aqi}',
+                              style: Theme.of(context).textTheme.displaySmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface,
+                                  ),
+                            ),
+                            Text(
+                              'AQI',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(width: 20),
               // Pollutants Column
@@ -228,7 +242,7 @@ class _PollutantProgressRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                   fontWeight: FontWeight.bold,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -252,8 +266,7 @@ class _PollutantProgressRow extends StatelessWidget {
                     Text(
                       unit,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontSize: 10,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -268,7 +281,9 @@ class _PollutantProgressRow extends StatelessWidget {
           child: LinearProgressIndicator(
             value: (value / maxValue).clamp(0.0, 1.0),
             minHeight: 4,
-            backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+            backgroundColor: Theme.of(
+              context,
+            ).colorScheme.surfaceContainerHighest,
             color: color,
           ),
         ),

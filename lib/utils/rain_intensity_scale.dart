@@ -3,7 +3,8 @@ import 'dart:math' as math;
 /// How hard it rains, by intensity in mm/h (Met Office / WMO style bands).
 /// The chart labels each level's line with a translated name.
 enum RainIntensity {
-  light(0.1),
+  /// Also what counts as rain in the headline and the alerts.
+  light(0.4),
   moderate(2.5),
   heavy(10.0);
 
@@ -11,19 +12,29 @@ enum RainIntensity {
 
   /// Lowest intensity (mm/h) that counts as this level.
   final double minMmPerHour;
+
+  /// From here to [light] it is a few drops: no umbrella needed, but not dry.
+  static const double dropsMinMmPerHour = 0.1;
+
+  /// The level of [mmPerHour]; anything below moderate is light.
+  static RainIntensity of(double mmPerHour) =>
+      values.lastWhere((l) => mmPerHour >= l.minMmPerHour, orElse: () => light);
 }
 
 /// Maps rain intensity to the precipitation chart's Y axis.
 ///
 /// The axis is logarithmic (`log10(1 + mm/h)`), so drizzle stays visible and
-/// a downpour still fits: the Light, Moderate and Heavy lines then always sit
-/// at the same height, and the curve shows at a glance how heavy the rain is.
+/// a downpour still fits. The Light, Moderate and Heavy lines tell how heavy
+/// the rain is.
 abstract final class RainIntensityScale {
   RainIntensityScale._();
 
-  /// The top of the chart when the forecast stays below it, so the Heavy line
-  /// is always on screen.
-  static const double defaultMaxMmPerHour = 25.0;
+  /// The top of the chart with little rain: up to just above Moderate, so
+  /// light rain is more than a flat line.
+  static const double lowMaxMmPerHour = 4;
+
+  /// The top of the chart with more rain, just above Heavy.
+  static const double highMaxMmPerHour = 25;
 
   /// Chart Y value for an intensity in mm/h. Negative values count as 0.
   static double toChartY(double mmPerHour) =>
@@ -35,6 +46,8 @@ abstract final class RainIntensityScale {
 
   /// Chart Y value for the top of the chart, given the forecast's peak.
   static double maxChartY(double peakMmPerHour) => toChartY(
-    math.max(defaultMaxMmPerHour, peakMmPerHour * 1.2),
+    peakMmPerHour < RainIntensity.moderate.minMmPerHour
+        ? lowMaxMmPerHour
+        : math.max(highMaxMmPerHour, peakMmPerHour * 1.2),
   );
 }

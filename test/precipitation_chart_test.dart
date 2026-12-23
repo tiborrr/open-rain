@@ -89,10 +89,10 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.text('Updating with live radar…'), findsOneWidget);
     expect(find.byIcon(Icons.play_arrow), findsNothing);
-    expect(find.text('Drag across the chart to move the radar'), findsNothing);
+    expect(find.text('Drag to move the radar'), findsNothing);
 
     // Once radar frames arrive, playback controls and drag hint appear.
-    controller.setFrames([
+    controller.updateFrames([
       RadarFrame(frameId: 'f1', time: now),
       RadarFrame(frameId: 'f2', time: now.add(const Duration(minutes: 5))),
     ]);
@@ -108,14 +108,44 @@ void main() {
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
-    expect(find.text('Drag across the chart to move the radar'), findsOneWidget);
+    expect(find.text('Drag to move the radar'), findsOneWidget);
 
     // When radar finished without frames, play button is disabled and drag hint is hidden.
     controller.updateFrames(const []);
     await tester.pump();
     final playButton = tester.widget<IconButton>(find.byType(IconButton));
     expect(playButton.onPressed, isNull);
-    expect(find.text('Drag across the chart to move the radar'), findsNothing);
+    expect(find.text('Drag to move the radar'), findsNothing);
+  });
+
+  testWidgets('offers no radar controls when the radar has no images', (
+    tester,
+  ) async {
+    final controller = RadarController();
+    addTearDown(controller.dispose);
+    final now = DateTime.utc(2026, 12, 21, 19, 5);
+    controller
+      ..updateFrames([RadarFrame(frameId: 'a', time: now)])
+      ..play();
+
+    await tester.pumpWidget(
+      _app(
+        PrecipitationChart(
+          forecast: _forecast([0.0, 0.5, 1.0]),
+          controller: controller,
+          localNow: now,
+        ),
+      ),
+    );
+    expect(find.byIcon(Icons.pause), findsOneWidget);
+    expect(find.text('Drag to move the radar'), findsOneWidget);
+
+    controller.hasImages = false;
+    await tester.pump();
+    expect(find.byIcon(Icons.pause), findsNothing);
+    expect(find.text('Drag to move the radar'), findsNothing);
+    expect(find.text('Drag to see the amounts'), findsOneWidget);
+    controller.pause();
   });
 
   testWidgets('renders without overflow on narrow width and 2x text scale', (

@@ -25,7 +25,8 @@ Before marking any task complete or notifying the user:
 - **Single Page View**: Keep weather, radar, precipitation chart, and forecast controls on the primary dashboard. Do not introduce multi-screen routing or bottom navigation bars.
 - **Web Constraints**: Preserve the centered `maxWidth: 1000` layout constraint on web targets (`main.dart`).
 - **Map Base Layer**: Use OpenFreeMap's Positron style through MapLibre (`lib/widgets/basemap_layer.dart`). It needs no API key. Keep its attribution in `AttributionFooter`. Do not configure public OpenStreetMap tile endpoints (`tile.openstreetmap.org`).
-- **Radar Animation**: Toggle layer `Opacity` across preloaded frames. Do not unmount or recreate `TileLayer` widgets during playback ticks.
+- **Radar Animation**: Toggle layer `Opacity` across preloaded frames. Do not unmount or recreate the radar layers during playback ticks.
+- **Radar Requests**: KNMI's anonymous limit is small. Load one image of the whole radar area per frame, only the current frame at first, and the rest on play.
 - **Timezone Normalization**: Store and compare timestamps in UTC milliseconds. Parse Open-Meteo local strings through `WeatherData.parseTime(t, offsetSeconds)` rather than appending `'Z'`.
 - **No Built-in Keys**: Do not build API keys into the app; it is public, so anyone could extract them. A KNMI key comes only from the user, in the settings.
 - **Android Location**: Request approximate location only. `ACCESS_FINE_LOCATION` must stay out of the merged manifest (Google Play policy).

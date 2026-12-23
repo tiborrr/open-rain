@@ -7,14 +7,14 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 class _FailingLocationService extends LocationService {
   @override
-  Future<Position> getCurrentPosition() async {
+  Future<Position> getCurrentPosition({bool askPermission = false}) async {
     throw Exception('GPS disabled');
   }
 }
 
 class _SuccessfulLocationService extends LocationService {
   @override
-  Future<Position> getCurrentPosition() async {
+  Future<Position> getCurrentPosition({bool askPermission = false}) async {
     return Position(
       latitude: 51.9244,
       longitude: 4.4777,
@@ -46,7 +46,7 @@ class _MovingLocationService extends LocationService {
   int geocoded = 0;
 
   @override
-  Future<Position> getCurrentPosition() async => Position(
+  Future<Position> getCurrentPosition({bool askPermission = false}) async => Position(
         latitude: lat,
         longitude: lon,
         timestamp: DateTime.now(),
@@ -64,6 +64,53 @@ class _MovingLocationService extends LocationService {
     geocoded++;
     return city;
   }
+}
+
+/// The geolocator plugin, as far as the app uses it.
+class _FakeGeolocator extends GeolocatorPlatform {
+  LocationPermission permission = LocationPermission.whileInUse;
+  int asked = 0;
+  Position? last;
+  Position? current;
+
+  static Position at(double lat, {Duration age = Duration.zero}) => Position(
+        latitude: lat,
+        longitude: 5,
+        timestamp: DateTime.now().subtract(age),
+        accuracy: 2000,
+        altitude: 0,
+        heading: 0,
+        speed: 0,
+        speedAccuracy: 0,
+        altitudeAccuracy: 0,
+        headingAccuracy: 0,
+      );
+
+  @override
+  Future<bool> isLocationServiceEnabled() async => true;
+  @override
+  Future<LocationPermission> checkPermission() async => permission;
+  @override
+  Future<LocationPermission> requestPermission() async {
+    asked++;
+    return permission;
+  }
+
+  /// `null` throws, as the plugin does in a browser.
+  @override
+  Future<Position?> getLastKnownPosition({
+    bool forceLocationManager = false,
+  }) async => last ?? (throw UnsupportedError('web'));
+  @override
+  Future<Position> getCurrentPosition({
+    LocationSettings? locationSettings,
+  }) async => current ?? (throw Exception('no fix'));
+}
+
+class _NamedLocationService extends LocationService {
+  @override
+  Future<String?> getCityFromCoordinates(double lat, double lon) async =>
+      'City $lat';
 }
 
 void main() {
@@ -163,6 +210,50 @@ void main() {
       expect(apeldoorn.geocoded, 1);
       expect(resolved.name, 'Apeldoorn');
       expect(resolved.lat, 52.2112);
+    });
+  });
+
+  group('LocationService on the device', () {
+    late _FakeGeolocator device;
+    setUp(() {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      GeolocatorPlatform.instance = device = _FakeGeolocator();
+    });
+
+    test('works in a browser, which has no last known position', () async {
+      device.current = _FakeGeolocator.at(53);
+      final place = await _NamedLocationService().getCurrentLocation();
+      expect(place.isFallback, isFalse);
+      expect(place.lat, 53);
+    });
+
+    test('an old position only counts without a new one', () async {
+      device.last = _FakeGeolocator.at(51, age: const Duration(hours: 5));
+      device.current = _FakeGeolocator.at(53);
+      expect((await _NamedLocationService().getCurrentLocation()).lat, 53);
+      device.current = null;
+      expect((await _NamedLocationService().getCurrentLocation()).lat, 51);
+    });
+
+    test('without any position it is the last place, not Amsterdam', () async {
+      device.current = _FakeGeolocator.at(53);
+      await _NamedLocationService().getCurrentLocation();
+      await pumpEventQueue();
+      device.current = null;
+      final place = await _NamedLocationService().getCurrentLocation();
+      expect(place.name, 'City 53.0');
+      expect(place.isFallback, isFalse);
+    });
+
+    test('asks for permission only when told to', () async {
+      device.permission = LocationPermission.denied;
+      final service = _NamedLocationService();
+      expect(await service.needsPermission(), isTrue);
+      expect((await service.getCurrentLocation()).isFallback, isTrue);
+      expect(device.asked, 0);
+      await service.getCurrentLocation(askPermission: true);
+      expect(device.asked, 1);
     });
   });
 }

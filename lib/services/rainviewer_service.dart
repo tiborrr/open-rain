@@ -117,9 +117,8 @@ class RainViewerService implements RadarProvider {
 
   @override
   RadarLayerConfig getLayerConfig(RadarFrame frame) {
-    return RadarLayerConfig(
-      urlTemplate:
-          'https://tilecache.rainviewer.com${frame.frameId}/256/{z}/{x}/{y}/2/1_1.png',
+    return RadarLayerConfig.tiles(
+      'https://tilecache.rainviewer.com${frame.frameId}/256/{z}/{x}/{y}/2/1_1.png',
     );
   }
 }

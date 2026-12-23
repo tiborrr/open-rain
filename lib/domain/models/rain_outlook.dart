@@ -1,0 +1,149 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+
+import '../../utils/rain_intensity_scale.dart';
+import 'weather_models.dart';
+
+enum RainOutlookKind {
+  /// The forecast does not cover the coming minutes. Never read this as dry.
+  unknown,
+  dry,
+
+  /// Too little to call rain, see [RainIntensity.dropsMinMmPerHour].
+  drops,
+  rainLater,
+  rainNow,
+}
+
+/// The answer to "will I get wet, and when?", from the rain series at a place.
+///
+/// Only the part of the series that is still ahead counts, so an old forecast
+/// gives [RainOutlookKind.unknown] instead of a false "dry".
+@immutable
+class RainOutlook {
+  const RainOutlook._({
+    required this.kind,
+    this.start,
+    this.end,
+    this.horizon,
+    this.intensity,
+    this.next,
+  });
+
+  static const RainOutlook unknown = RainOutlook._(
+    kind: RainOutlookKind.unknown,
+  );
+
+  /// Showers this close together count as one: a few dry minutes are no
+  /// reason to put the umbrella away.
+  static const Duration _shortBreak = Duration(minutes: 10);
+
+  final RainOutlookKind kind;
+
+  /// When the rain or the drops start (UTC).
+  final DateTime? start;
+
+  /// When the rain stops (UTC), or `null` when it lasts to the [horizon].
+  final DateTime? end;
+
+  /// Until when the series says anything (UTC).
+  final DateTime? horizon;
+
+  /// The heaviest rain in the coming shower.
+  final RainIntensity? intensity;
+
+  /// The start (UTC) and heaviest rain of the shower after [end], if any.
+  final ({DateTime start, RainIntensity intensity})? next;
+
+  factory RainOutlook.from(MinutelyForecast forecast, DateTime nowUtc) {
+    final step = forecast.step;
+    final ahead = [
+      for (var i = 0; i < forecast.times.length; i++)
+        if (forecast.times[i].add(step).isAfter(nowUtc)) i,
+    ];
+    if (ahead.isEmpty ||
+        forecast.times[ahead.first].isAfter(nowUtc.add(step))) {
+      return unknown;
+    }
+    final horizon = forecast.times[ahead.last].add(step);
+
+    bool isWet(int i) =>
+        forecast.precipitation[i] >= RainIntensity.light.minMmPerHour;
+    final first = ahead.where(isWet).firstOrNull;
+    if (first == null) {
+      final drops = ahead
+          .where(
+            (i) =>
+                forecast.precipitation[i] >= RainIntensity.dropsMinMmPerHour,
+          )
+          .firstOrNull;
+      return RainOutlook._(
+        kind: drops == null ? RainOutlookKind.dry : RainOutlookKind.drops,
+        start: drops == null ? null : forecast.times[drops],
+        horizon: horizon,
+      );
+    }
+
+    var lastWet = first;
+    var peak = forecast.precipitation[first];
+    for (final i in ahead.where((i) => i > first && isWet(i))) {
+      final dry = forecast.times[i].difference(
+        forecast.times[lastWet].add(step),
+      );
+      if (dry > _shortBreak) break;
+      lastWet = i;
+      if (forecast.precipitation[i] > peak) peak = forecast.precipitation[i];
+    }
+
+    // The shower after this one, up to its own next dry spell.
+    final nextWet = ahead.where((i) => i > lastWet && isWet(i)).firstOrNull;
+    var nextPeak = 0.0;
+    if (nextWet != null) {
+      for (final i in ahead.skipWhile((i) => i < nextWet).takeWhile(isWet)) {
+        nextPeak = math.max(nextPeak, forecast.precipitation[i]);
+      }
+    }
+
+    final start = forecast.times[first];
+    final end = forecast.times[lastWet].add(step);
+    return RainOutlook._(
+      kind: start.isAfter(nowUtc)
+          ? RainOutlookKind.rainLater
+          : RainOutlookKind.rainNow,
+      start: start,
+      end: end.isBefore(horizon) ? end : null,
+      horizon: horizon,
+      intensity: RainIntensity.of(peak),
+      next: nextWet == null
+          ? null
+          : (
+              start: forecast.times[nextWet],
+              intensity: RainIntensity.of(nextPeak),
+            ),
+    );
+  }
+}
+
+/// Below this chance (%) the app calls rain unlikely.
+const littleRainChance = 20;
+
+/// The first hour in the next 24 with a real chance of rain, for when the
+/// next hours are dry.
+({DateTime time, int chance})? nextLikelyRain(
+  HourlyForecast hourly, {
+  required DateTime afterUtc,
+  int minChance = littleRainChance,
+}) {
+  final until = afterUtc.add(const Duration(hours: 24));
+  for (var i = 0; i < hourly.times.length; i++) {
+    final time = hourly.times[i];
+    if (time.isBefore(afterUtc)) continue;
+    if (time.isAfter(until)) break;
+    final chance = hourly.rainChanceAt(i);
+    if (chance != null && chance >= minChance) {
+      return (time: time, chance: chance);
+    }
+  }
+  return null;
+}

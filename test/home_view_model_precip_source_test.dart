@@ -13,7 +13,10 @@ import 'package:flutter_weather/view_models/home_view_model.dart';
 
 class _FixedLocationProvider implements LocationProvider {
   @override
-  Future<ResolvedLocation> getCurrentLocation() async =>
+  Future<bool> needsPermission() async => false;
+
+  @override
+  Future<ResolvedLocation> getCurrentLocation({bool askPermission = false}) async =>
       const ResolvedLocation(lat: 52.0, lon: 5.0, name: 'Test');
 
   @override
@@ -103,7 +106,7 @@ class _KnmiStyleRadar implements RadarProvider {
 
   @override
   RadarLayerConfig getLayerConfig(RadarFrame frame) =>
-      RadarLayerConfig(urlTemplate: 'https://example/{z}/{x}/{y}.png');
+      RadarLayerConfig.tiles('https://example/{z}/{x}/{y}.png');
 
   @override
   void invalidateCaches() {}
@@ -148,7 +151,7 @@ class _DelayedLocationProvider extends _FixedLocationProvider {
   final Completer<void> gate;
 
   @override
-  Future<ResolvedLocation> getCurrentLocation() async {
+  Future<ResolvedLocation> getCurrentLocation({bool askPermission = false}) async {
     await gate.future;
     return super.getCurrentLocation();
   }
@@ -357,4 +360,31 @@ void main() {
       expect(vm.weatherData, isNotNull);
     },
   );
+
+  test('a reload keeps the radar series until the new one is there', () async {
+    final radar = _DelayedRadar(Completer<void>()..complete());
+    final vm = HomeViewModel(
+      nowcastService: PrecipitationNowcastService(
+        radarProvider: radar,
+        weatherProvider: _OpenMeteoWithMinutely(),
+      ),
+      locationProvider: _FixedLocationProvider(),
+    );
+    await vm.loadDashboard.execute(null);
+    await pumpEventQueue();
+    expect(vm.weatherData!.minutely.isRadar, isTrue);
+
+    final seen = <bool>{};
+    vm.addListener(() => seen.add(vm.weatherData!.minutely.isRadar));
+    radar.gate = Completer<void>();
+    await vm.poll();
+    radar.gate.completeError(Exception('KNMI is down'));
+    await pumpEventQueue();
+    expect(seen, {true}, reason: 'the headline must not flip');
+
+    // Another place has its own answer.
+    radar.gate = Completer<void>();
+    await vm.setManualLocation(51, 4, 'Elsewhere');
+    expect(vm.weatherData!.minutely.isRadar, isFalse);
+  });
 }

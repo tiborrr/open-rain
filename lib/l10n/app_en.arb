@@ -1,27 +1,5 @@
 {
   "@@locale": "en",
-  "loadFailed": "Failed to load: {error}",
-  "@loadFailed": {
-    "description": "Snackbar when a refresh of the dashboard fails.",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "weatherLoadFailed": "Failed to load weather data: {error}",
-  "@weatherLoadFailed": {
-    "description": "Full-screen message when no weather data could be loaded.",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "unknownError": "unknown error",
-  "@unknownError": {
-    "description": "Shown in place of an error message when there is none."
-  },
   "findingLocation": "Finding your location…",
   "@findingLocation": {
     "description": "Shown on the loading screen while the app looks up the device's location."
@@ -67,10 +45,6 @@
   "@changeLocation": {
     "description": "Accessibility label of the place name at the top, which opens the place search."
   },
-  "searchLocation": "Search location",
-  "@searchLocation": {
-    "description": "Tooltip of the search button at the top."
-  },
   "refresh": "Refresh",
   "@refresh": {
     "description": "Tooltip of the button on the radar map that reloads the weather."
@@ -95,10 +69,6 @@
   "@knmiApiKeyHint": {
     "description": "Hint in the KNMI API key text field."
   },
-  "cancel": "Cancel",
-  "@cancel": {
-    "description": "Button that closes a dialog without saving."
-  },
   "save": "Save",
   "@save": {
     "description": "Button that saves the settings."
@@ -111,14 +81,9 @@
   "@knmiApiKeySaved": {
     "description": "Snackbar after the KNMI API key was saved."
   },
-  "knmiApiKeySaveFailed": "Could not save key: {error}",
+  "knmiApiKeySaveFailed": "Could not save the key. Try again.",
   "@knmiApiKeySaveFailed": {
-    "description": "Settings dialog error when the key could not be saved.",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
+    "description": "Shown in the settings when saving the KNMI key fails."
   },
   "currentlyHeading": "CURRENTLY",
   "@currentlyHeading": {
@@ -128,10 +93,6 @@
   "@humidityLabel": {
     "description": "Current conditions card: label above the relative humidity."
   },
-  "precipitationLabel": "Precipitation",
-  "@precipitationLabel": {
-    "description": "Current conditions card: label above the current precipitation in mm."
-  },
   "precipitationHeading": "PRECIPITATION",
   "@precipitationHeading": {
     "description": "Heading of the precipitation chart, in capitals."
@@ -140,9 +101,9 @@
   "@chartNow": {
     "description": "Label of the line marking the current time in the precipitation chart, in capitals."
   },
-  "chartDragHint": "Drag across the chart to move the radar",
+  "chartDragHint": "Drag to move the radar",
   "@chartDragHint": {
-    "description": "Precipitation chart: line under the heading saying the chart moves the radar to the time you drag to."
+    "description": "Below the heading of the rain chart: what dragging does."
   },
   "noRainExpected": "No rain expected",
   "@noRainExpected": {
@@ -331,9 +292,9 @@
   "@rainAlertsChannelName": {
     "description": "Android notification settings: name of the rain alert category."
   },
-  "rainAlertsChannelDescription": "Notifies you about 20 minutes before rain reaches your location.",
+  "rainAlertsChannelDescription": "Notifies you shortly before rain or snow.",
   "@rainAlertsChannelDescription": {
-    "description": "Android notification settings: what the rain alerts do."
+    "description": "Description of the notification channel."
   },
   "weatherClearSky": "Clear sky",
   "@weatherClearSky": {
@@ -450,5 +411,429 @@
   "weatherCloudy": "Cloudy",
   "@weatherCloudy": {
     "description": "Weather description for an unknown WMO code."
+  },
+  "rainFrom": "{precipitation} from {time}",
+  "@rainFrom": {
+    "description": "Headline: the kind of rain or snow and when it starts, such as 'Light rain from 11:05'.",
+    "placeholders": {
+      "precipitation": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "rainNow": "{precipitation} now",
+  "@rainNow": {
+    "description": "Headline: the kind of rain or snow that falls now, such as 'Light rain now'.",
+    "placeholders": {
+      "precipitation": {
+        "type": "String"
+      }
+    }
+  },
+  "dryUntil": "Dry until at least {time}",
+  "@dryUntil": {
+    "description": "Headline: no rain for as long as the short-term forecast looks ahead.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "rainOutlookUnknown": "No current rain forecast",
+  "@rainOutlookUnknown": {
+    "description": "Headline when there is no current short-term rain forecast."
+  },
+  "rainOutlookUnknownDetail": "Refresh to try again.",
+  "@rainOutlookUnknownDetail": {
+    "description": "Explains the headline that there is no current rain forecast."
+  },
+  "dryFrom": "Dry from about {time}",
+  "@dryFrom": {
+    "description": "Below the headline: when the rain or snow stops.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "rainLastsUntil": "Until at least {time}",
+  "@rainLastsUntil": {
+    "description": "Below the headline: the rain or snow lasts for as long as the forecast looks ahead.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "nextRainChance": "Next chance of rain: {time} ({chance}%)",
+  "@nextRainChance": {
+    "description": "Below a dry headline: the first later hour with a real chance of rain.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "chance": {
+        "type": "int"
+      }
+    }
+  },
+  "dryNext24Hours": "Little chance of rain in the next 24 hours",
+  "@dryNext24Hours": {
+    "description": "Below a dry headline: no real chance of rain in the next 24 hours."
+  },
+  "updateFailedNotice": "Could not update. This is the weather from {time}.",
+  "@updateFailedNotice": {
+    "description": "Notice above older weather when newer weather could not be fetched.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "retry": "Try again",
+  "@retry": {
+    "description": "Button that loads the weather again."
+  },
+  "weatherErrorTitle": "Could not load the weather",
+  "@weatherErrorTitle": {
+    "description": "Title of the full-screen message when no weather could be loaded."
+  },
+  "weatherErrorMessage": "Check your internet connection and try again.",
+  "@weatherErrorMessage": {
+    "description": "Text of the full-screen message when no weather could be loaded."
+  },
+  "chooseCity": "Choose a city",
+  "@chooseCity": {
+    "description": "Button that opens the city search."
+  },
+  "locationUnavailable": "Your location is not available. This is the weather in {city}.",
+  "@locationUnavailable": {
+    "description": "Notice when the device location is not available and the app shows a default city.",
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "radarUnavailable": "Radar not available right now",
+  "@radarUnavailable": {
+    "description": "On the map when no radar images could be loaded. Without it the map would look dry."
+  },
+  "radarNoCoverage": "Radar covers the Netherlands and surroundings only",
+  "@radarNoCoverage": {
+    "description": "On the map for places outside the reach of the Dutch radar."
+  },
+  "rainAlertsOffer": "Get a notification shortly before it rains here. Your device decides when the app may check, so it can be late.",
+  "@rainAlertsOffer": {
+    "description": "Card that offers rain alerts."
+  },
+  "rainAlertsTurnOn": "Turn on",
+  "@rainAlertsTurnOn": {
+    "description": "Button that turns rain notifications on."
+  },
+  "notNow": "Not now",
+  "@notNow": {
+    "description": "Button that dismisses the offer of rain notifications."
+  },
+  "rainAlertsSetting": "Shortly before it rains, from KNMI's radar or else Open-Meteo. Can be late: your device decides when the app may check.",
+  "@rainAlertsSetting": {
+    "description": "Settings: below the switch for rain alerts."
+  },
+  "rainAlertsBlocked": "Notifications are off for this app in the system settings.",
+  "@rainAlertsBlocked": {
+    "description": "In the settings, when the system does not allow notifications for the app."
+  },
+  "openSystemSettings": "Open system settings",
+  "@openSystemSettings": {
+    "description": "Button that opens the system settings of the app."
+  },
+  "settings": "Settings",
+  "@settings": {
+    "description": "Title of the settings and label of the button that opens them."
+  },
+  "close": "Close",
+  "@close": {
+    "description": "Button that closes a dialog."
+  },
+  "searchFailed": "Search failed. Check your internet connection.",
+  "@searchFailed": {
+    "description": "In the city search when searching failed."
+  },
+  "searchNoResults": "No places found for “{query}”",
+  "@searchNoResults": {
+    "description": "In the city search when nothing matches.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "recentPlaces": "RECENT",
+  "@recentPlaces": {
+    "description": "Heading above places the user picked before."
+  },
+  "feelsLike": "Feels like {temperature}°",
+  "@feelsLike": {
+    "description": "What the temperature feels like, below the current temperature.",
+    "placeholders": {
+      "temperature": {
+        "type": "String"
+      }
+    }
+  },
+  "windLabel": "Wind",
+  "@windLabel": {
+    "description": "Label of the average wind speed."
+  },
+  "gustsLabel": "Gusts",
+  "@gustsLabel": {
+    "description": "Label of the speed of wind gusts."
+  },
+  "currentRainLabel": "Rain intensity",
+  "@currentRainLabel": {
+    "description": "Label of how hard it rains now, in mm/h."
+  },
+  "rainChance": "{chance}% chance of rain",
+  "@rainChance": {
+    "description": "Read aloud: the chance of rain in an hour or day.",
+    "placeholders": {
+      "chance": {
+        "type": "int"
+      }
+    }
+  },
+  "radarTimeControl": "Radar time",
+  "@radarTimeControl": {
+    "description": "Read aloud: name of the control that moves the radar in time."
+  },
+  "radarTimeValue": "{time}, {intensity} millimetres per hour",
+  "@radarTimeValue": {
+    "description": "Read aloud: the time of the radar image and how hard it rains then.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "intensity": {
+        "type": "String"
+      }
+    }
+  },
+  "chartSummary": "Rain chart. {outlook}. At most {peak} millimetres per hour.",
+  "@chartSummary": {
+    "description": "Read aloud: what the rain chart shows.",
+    "placeholders": {
+      "outlook": {
+        "type": "String"
+      },
+      "peak": {
+        "type": "String"
+      }
+    }
+  },
+  "attributionGeocoding": "Place names by GeoNames",
+  "@attributionGeocoding": {
+    "description": "Attribution link for the place names in the city search."
+  },
+  "radarMapLabel": "Rain radar map",
+  "@radarMapLabel": {
+    "description": "Read aloud: name of the radar map."
+  },
+  "weatherAsOf": "WEATHER AT {time}",
+  "@weatherAsOf": {
+    "description": "Heading above conditions that are not current any more, instead of CURRENTLY.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "snowNowTitle": "Snow now",
+  "@snowNowTitle": {
+    "description": "Notification title: snow is starting."
+  },
+  "snowSoonTitle": "Snow in {minutes} min",
+  "@snowSoonTitle": {
+    "description": "Notification title: snow soon.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "snowNowBody": "Snow is starting. Expected to last about {duration} min.",
+  "@snowNowBody": {
+    "description": "Notification text: snow is starting.",
+    "placeholders": {
+      "duration": {
+        "type": "int"
+      }
+    }
+  },
+  "snowSoonBody": "Snow starts in {minutes} min. Expected to last about {duration} min.",
+  "@snowSoonBody": {
+    "description": "Notification text: snow soon.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "duration": {
+        "type": "int"
+      }
+    }
+  },
+  "dropsNow": "A few drops possible",
+  "@dropsNow": {
+    "description": "Headline: too little rain to call it rain."
+  },
+  "dropsFrom": "A few drops possible from {time}",
+  "@dropsFrom": {
+    "description": "Headline: a few drops later.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dropsDetail": "No real rain until at least {time}",
+  "@dropsDetail": {
+    "description": "Below the headline about a few drops: no real rain before this time.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "rainPossibleFrom": "{precipitation} possible from {time}",
+  "@rainPossibleFrom": {
+    "description": "Headline: rain later, but the chance is small. {precipitation} is a kind of rain, such as \"Light rain\".",
+    "placeholders": {
+      "precipitation": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "updatedFrom": "Updated {time} · {source}",
+  "@updatedFrom": {
+    "description": "Below the headline: the age and the source of the rain forecast.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "sourceRadar": "KNMI radar",
+  "@sourceRadar": {
+    "description": "Source of the rain forecast: KNMI radar."
+  },
+  "radarOverQuota": "KNMI's free radar limit is used up for now",
+  "@radarOverQuota": {
+    "description": "On the map: KNMI gives no radar images because its free limit is used up."
+  },
+  "radarUseOwnKey": "Use my own key",
+  "@radarUseOwnKey": {
+    "description": "Button on the map that opens the settings for a KNMI key."
+  },
+  "recenterMap": "Center map",
+  "@recenterMap": {
+    "description": "Button that moves the map back to the place."
+  },
+  "welcomeTitle": "When will it rain where you are?",
+  "@welcomeTitle": {
+    "description": "First start: heading."
+  },
+  "welcomeMessage": "With your approximate location, Open Rain shows the rain where you are. You can also choose a city.",
+  "@welcomeMessage": {
+    "description": "First start: why the app wants the location."
+  },
+  "useMyLocation": "Use my location",
+  "@useMyLocation": {
+    "description": "First start: button that asks for the location."
+  },
+  "rainAlertsFor": "Alerts for {place}",
+  "@rainAlertsFor": {
+    "description": "Settings: the place the rain alerts are for.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "rainAlertsMoveTo": "Switch to {place}",
+  "@rainAlertsMoveTo": {
+    "description": "Settings: button that moves the rain alerts to the city on screen.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "imperialUnits": "Fahrenheit and mph",
+  "@imperialUnits": {
+    "description": "Settings: switch for units."
+  },
+  "knmiApiKeyRejected": "KNMI does not accept this key.",
+  "@knmiApiKeyRejected": {
+    "description": "Settings: KNMI does not accept the key."
+  },
+  "mapTwoFingers": "Use two fingers to move the map",
+  "@mapTwoFingers": {
+    "description": "Shown when the user drags the map with one finger, which scrolls the page."
+  },
+  "sourcesAndPrivacy": "Sources and privacy",
+  "@sourcesAndPrivacy": {
+    "description": "Button at the bottom that lists the data sources and the privacy policy."
+  },
+  "chartDragAmountHint": "Drag to see the amounts",
+  "@chartDragAmountHint": {
+    "description": "Below the heading of the rain chart, when there is no radar to move."
+  },
+  "radarFrom": "Radar forecast made at {time}",
+  "@radarFrom": {
+    "description": "On the map: the image is from an earlier forecast.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "radarImageMissing": "No radar image for this time",
+  "@radarImageMissing": {
+    "description": "On the map: there is no radar image for the time shown."
+  },
+  "dryThen": "Dry {from}–{until}, then {precipitation}",
+  "@dryThen": {
+    "description": "In the headline card: when it is dry between two showers. {precipitation} is for example 'heavy rain'.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "until": {
+        "type": "String"
+      },
+      "precipitation": {
+        "type": "String"
+      }
+    }
+  },
+  "highAndLow": "High {high}, low {low}",
+  "@highAndLow": {
+    "description": "For screen readers: the temperatures of a day.",
+    "placeholders": {
+      "high": {
+        "type": "String"
+      },
+      "low": {
+        "type": "String"
+      }
+    }
   }
 }

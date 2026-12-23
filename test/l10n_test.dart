@@ -15,6 +15,8 @@ const _l10nDir = 'lib/l10n';
 /// Translations that are the same as English on purpose.
 const _sameAsEnglish = <String, Set<String>>{
   'fr': {'ozone'},
+  'nl': {'recentPlaces', 'windLabel'},
+  'de': {'windLabel'},
 };
 
 /// Text in code that is the same in every language: names, units and
@@ -23,16 +25,19 @@ const _untranslatedText = <String>{
   'Open Rain',
   'OpenFreeMap',
   '© OpenMapTiles',
+  // Data providers in the footer.
+  'Open-Meteo.com · KNMI · GeoNamesn',
+  'OpenFreeMap © OpenMapTiles · © OpenStreetMap',
   'AQI',
   'Amsterdam',
   ' mm',
   ' mm/h',
+  ' km/h',
 };
 
-/// Literals that look like words but are code: font, HTTP, XML and WMS
+/// Literals that look like words but are code: HTTP, XML and WMS
 /// names.
 const _codeText = <String>{
-  'Inter',
   'Authorization',
   'Layer',
   'Name',

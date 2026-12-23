@@ -1,55 +1,85 @@
 import 'package:material_ui/material_ui.dart';
 
 class AppTheme {
-  static const Color primary = Color(0xFF565E74);
-  static const Color primaryContainer = Color(0xFFDAE2FD);
-  static const Color onPrimary = Color(0xFFF7F7FF);
-  static const Color onPrimaryContainer = Color(0xFF4A5167);
+  AppTheme._();
 
-  static const Color secondary = Color(0xFF526074);
-  static const Color secondaryContainer = Color(0xFFD5E3FC);
-  
-  static const Color background = Color(0xFFF7F9FB);
-  static const Color surface = Color(0xFFF7F9FB);
-  static const Color surfaceContainerLow = Color(0xFFF0F4F7);
-  static const Color surfaceContainerHighest = Color(0xFFD9E4EA);
-  static const Color surfaceVariant = Color(0xFFD9E4EA);
+  static const double borderRadius = 16.0;
 
-  static const Color onSurface = Color(0xFF2A3439);
-  static const Color onSurfaceVariant = Color(0xFF566166);
-  
-  static const double borderRadius = 12.0;
-  static const Color tertiary = Color(0xFF006787);
-  static const Color tertiaryContainer = Color(0xFF7BD1FA);
+  static const ColorScheme _light = ColorScheme.light(
+    primary: Color(0xFF1F5FBF),
+    primaryContainer: Color(0xFFDAE6FD),
+    onPrimaryContainer: Color(0xFF173B70),
+    secondary: Color(0xFF526074),
+    secondaryContainer: Color(0xFFDCE6F5),
+    onSecondaryContainer: Color(0xFF26354A),
+    tertiary: Color(0xFF006787),
+    tertiaryContainer: Color(0xFFFCEBC4),
+    onTertiaryContainer: Color(0xFF4F3A00),
+    surface: Color(0xFFF1F5F8),
+    onSurface: Color(0xFF1E282D),
+    onSurfaceVariant: Color(0xFF4C585E),
+    surfaceContainerLowest: Colors.white,
+    surfaceContainerLow: Color(0xFFF7F9FB),
+    surfaceContainer: Color(0xFFE9EFF3),
+    surfaceContainerHigh: Color(0xFFE2EAEF),
+    surfaceContainerHighest: Color(0xFFDAE4EA),
+    outline: Color(0xFF6C787E),
+    outlineVariant: Color(0xFFD3DCE1),
+  );
 
-  static ThemeData get lightTheme {
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: const ColorScheme.light(
-        primary: primary,
-        primaryContainer: primaryContainer,
-        onPrimary: onPrimary,
-        secondary: secondary,
-        secondaryContainer: secondaryContainer,
-        surface: surface,
-        onSurface: onSurface,
-        tertiary: tertiary,
-        tertiaryContainer: tertiaryContainer,
+  static const ColorScheme _dark = ColorScheme.dark(
+    primary: Color(0xFF8FB8FF),
+    onPrimary: Color(0xFF0A2A57),
+    primaryContainer: Color(0xFF1D3F70),
+    onPrimaryContainer: Color(0xFFDAE6FD),
+    secondary: Color(0xFFB4C4DB),
+    onSecondary: Color(0xFF1F2C3E),
+    secondaryContainer: Color(0xFF2B3A4E),
+    onSecondaryContainer: Color(0xFFD9E5F7),
+    tertiary: Color(0xFF7BD1FA),
+    tertiaryContainer: Color(0xFF4A3A12),
+    onTertiaryContainer: Color(0xFFFBE3AC),
+    surface: Color(0xFF0E1417),
+    onSurface: Color(0xFFE6ECEF),
+    onSurfaceVariant: Color(0xFFB3C0C6),
+    surfaceContainerLowest: Color(0xFF1A2226),
+    surfaceContainerLow: Color(0xFF161D21),
+    surfaceContainer: Color(0xFF20292E),
+    surfaceContainerHigh: Color(0xFF283238),
+    surfaceContainerHighest: Color(0xFF323D43),
+    outline: Color(0xFF8D9AA0),
+    outlineVariant: Color(0xFF344046),
+  );
+
+  static final ThemeData lightTheme = _theme(_light);
+  static final ThemeData darkTheme = _theme(_dark);
+
+  static ThemeData _theme(ColorScheme colors) => ThemeData(
+    useMaterial3: true,
+    colorScheme: colors,
+    scaffoldBackgroundColor: colors.surface,
+    dividerTheme: DividerThemeData(
+      color: colors.outlineVariant,
+      thickness: 1,
+      space: 1,
+    ),
+  );
+
+  /// The card every section of the dashboard sits on.
+  static BoxDecoration card(
+    BuildContext context, {
+    BorderRadius borderRadius = const BorderRadius.all(
+      Radius.circular(AppTheme.borderRadius),
+    ),
+  }) => BoxDecoration(
+    color: Theme.of(context).colorScheme.surfaceContainerLowest,
+    borderRadius: borderRadius,
+    boxShadow: [
+      BoxShadow(
+        color: Colors.black.withValues(alpha: 0.04),
+        blurRadius: 16,
+        offset: const Offset(0, 4),
       ),
-      scaffoldBackgroundColor: background,
-      textTheme: const TextTheme(
-        displayLarge: TextStyle(fontFamily: 'Inter', fontSize: 56, letterSpacing: -0.02, fontWeight: FontWeight.bold, color: onSurface),
-        displayMedium: TextStyle(fontFamily: 'Inter', fontSize: 45, color: onSurface),
-        displaySmall: TextStyle(fontFamily: 'Inter', fontSize: 36, color: onSurface),
-        headlineLarge: TextStyle(fontFamily: 'Inter', fontSize: 32, fontWeight: FontWeight.w600, color: onSurface),
-        headlineMedium: TextStyle(fontFamily: 'Inter', fontSize: 28, color: onSurface),
-        headlineSmall: TextStyle(fontFamily: 'Inter', fontSize: 24, color: onSurface),
-        titleLarge: TextStyle(fontFamily: 'Inter', fontSize: 22, fontWeight: FontWeight.w600, color: onSurface),
-        bodyLarge: TextStyle(fontFamily: 'Inter', fontSize: 16, color: onSurfaceVariant),
-        bodyMedium: TextStyle(fontFamily: 'Inter', fontSize: 14, color: onSurfaceVariant),
-        labelLarge: TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0.05, color: onSurfaceVariant),
-        labelMedium: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.05, color: onSurfaceVariant),
-      ),
-    );
-  }
+    ],
+  );
 }

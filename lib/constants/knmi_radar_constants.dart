@@ -2,6 +2,31 @@
 abstract final class KnmiRadarConstants {
   KnmiRadarConstants._();
 
+  /// The area KNMI's radar covers: the Netherlands and surroundings.
+  static bool covers(double lat, double lon) =>
+      lat >= 49.0 && lat <= 55.9 && lon >= 0.1 && lon <= 10.8;
+
+  /// The radar's whole area in Web Mercator metres (west, south, east, north),
+  /// from the capabilities of `radar_forecast_2.0`.
+  static const (double, double, double, double) imageBounds = (
+    0,
+    6257114,
+    1208530,
+    7553154,
+  );
+
+  /// One image of the whole area. The radar measures squares of 1 km, and a
+  /// pixel is about 0.75 km, so a bigger image would show no more.
+  static const int imageWidth = 1000;
+  static const int imageHeight = 1072;
+
+  /// KNMI looks this far ahead of each measurement.
+  static const Duration nowcastLength = Duration(hours: 2);
+
+  /// Time between the images on the map. KNMI has twice as many, but its free
+  /// limit counts requests; the rain chart uses them all.
+  static const int mapFrameIntervalMinutes = 10;
+
   /// How far before wall-clock (UTC) “now” to start the radar frame window.
   static const Duration historyLookback = Duration(minutes: 30);
 

@@ -55,9 +55,6 @@ abstract class RadarProvider {
   }) =>
       Future.value(const Result.ok(null));
 
-  /// Invalidate provider-specific raster tile and decode caches.
-  ///
-  /// Called during manual user refreshes so fresh tiles and imagery are
-  /// requested and decoded on the next frame mount.
+  /// Called on a manual refresh, so images that are missing load at once.
   void invalidateCaches() {}
 }

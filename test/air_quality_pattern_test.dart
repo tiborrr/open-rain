@@ -19,4 +19,11 @@ void main() {
       expect(level(150), AirQualityLevel.veryPoor);
     });
   });
+
+  test('a missing value gives no air quality, not an error', () {
+    final json = {'european_aqi': 21, 'pm2_5': 6.1, 'ozone': 55};
+    expect(AirQuality.tryParse(json)?.aqi, 21);
+    expect(AirQuality.tryParse({...json, 'ozone': null}), isNull);
+    expect(AirQuality.tryParse({}), isNull);
+  });
 }

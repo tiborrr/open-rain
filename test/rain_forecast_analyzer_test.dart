@@ -1,4 +1,7 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/l10n/l10n.dart';
 import 'package:flutter_weather/models/weather_models.dart';
 import 'package:flutter_weather/services/rain_forecast_analyzer.dart';
 
@@ -33,8 +36,8 @@ void main() {
       expect(forecast, isNull);
     });
 
-    test('ignores rain that starts beyond the 20-min lookahead', () {
-      // Rain only at t+45m, which is past the 20-minute lookahead.
+    test('ignores rain that starts beyond the 30-min lookahead', () {
+      // Rain only at t+45m, which is past the 30-minute lookahead.
       final forecast = RainForecastAnalyzer.analyze(
         minutely: forecastFrom([0.0, 0.0, 0.0, 8.0]),
         nowUtc: now,
@@ -42,7 +45,7 @@ void main() {
       expect(forecast, isNull);
     });
 
-    test('fires for rain starting within 20 minutes', () {
+    test('fires for rain starting within 30 minutes', () {
       // Dry at t0 (covers now), wet at t+15m for two buckets, dry after.
       final forecast = RainForecastAnalyzer.analyze(
         minutely: forecastFrom([0.0, 1.2, 0.8, 0.0]),
@@ -71,6 +74,25 @@ void main() {
         nowUtc: now,
       );
       expect(forecast, isNull);
+    });
+
+    test('a notification calls snow snow', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final rain = forecastFrom([0.0, 0.0, 1.0]);
+      for (final (snowfall, title) in [
+        (const <double>[], 'Rain in 30 min'),
+        (const [0.0, 0.0, 0.7], 'Snow in 30 min'),
+      ]) {
+        final forecast = RainForecastAnalyzer.analyze(
+          minutely: MinutelyForecast(
+            times: rain.times,
+            precipitation: rain.precipitation,
+            snowfall: snowfall,
+          ),
+          nowUtc: now,
+        );
+        expect(rainNotificationTitle(l10n, forecast!), title);
+      }
     });
 
     test('returns null on empty forecast', () {

@@ -5,10 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Lightweight JSON cache backed by [SharedPreferencesAsync].
 ///
-/// Was duplicated across `OpenMeteoService`, `RainViewerService` and
-/// `KNMIService` as a private `_getCachedOrFetch` helper. Centralising it
-/// here removes ~60 lines of duplicated logic and gives every data source the
-/// same stale-on-error fallback contract:
+/// Gives every data source the same stale-on-error fallback contract:
 ///
 /// 1. If a non-expired value is cached → return it without calling [fetch].
 /// 2. Otherwise call [fetch], store its non-null result with [expiresAt],
@@ -49,7 +46,13 @@ class CacheStore {
   Future<void> write(String key, dynamic value, DateTime expiresAt) {
     return _prefs.setString(
       key,
-      json.encode(_CacheEntry(data: value, expiresAt: expiresAt).toJson()),
+      json.encode(
+        _CacheEntry(
+          data: value,
+          expiresAt: expiresAt,
+          savedAt: DateTime.now(),
+        ).toJson(),
+      ),
     );
   }
 
@@ -65,18 +68,40 @@ class CacheStore {
     required Future<dynamic> Function() fetch,
     required DateTime expiresAt,
     bool forceRefresh = false,
+  }) async =>
+      (await getOrFetchDated(
+        key: key,
+        fetch: fetch,
+        expiresAt: expiresAt,
+        forceRefresh: forceRefresh,
+      )).data;
+
+  /// Like [getOrFetch], but also tells how old the value is and whether the
+  /// fetch failed, so the UI can say so.
+  Future<CachedValue> getOrFetchDated({
+    required String key,
+    required Future<dynamic> Function() fetch,
+    required DateTime expiresAt,
+    bool forceRefresh = false,
   }) async {
     final entry = await _readEntry(key);
-    if (!forceRefresh && entry != null && entry.isFresh) return entry.data;
-
-    try {
-      final value = await fetch();
-      if (value != null) await write(key, value, expiresAt);
-      return value;
-    } catch (_) {
-      if (entry != null) return entry.data;
-      rethrow;
+    if (!forceRefresh && entry != null && entry.isFresh) {
+      return CachedValue(entry.data, savedAt: entry.savedAt);
     }
+
+    final dynamic value;
+    try {
+      value = await fetch();
+    } catch (_) {
+      if (entry == null) rethrow;
+      return CachedValue(
+        entry.data,
+        savedAt: entry.savedAt,
+        fetchFailed: true,
+      );
+    }
+    if (value != null) await write(key, value, expiresAt);
+    return CachedValue(value, savedAt: DateTime.now());
   }
 
   /// Drop the entry at [key]. Used when a caller decides the cached payload
@@ -84,37 +109,22 @@ class CacheStore {
   /// window) even though the expiration has not yet elapsed.
   Future<void> invalidate(String key) => _prefs.remove(key);
 
-  /// Read cached [key] if present, even if expired (stale). Returns null if not cached.
-  Future<dynamic> readStale(String key) async {
+  /// Read cached [key] with its age if present, even if expired.
+  Future<CachedValue?> readStaleDated(String key) async {
     final entry = await _readEntry(key);
-    return entry?.data;
+    if (entry == null) return null;
+    return CachedValue(entry.data, savedAt: entry.savedAt);
   }
 
-  /// Returns a stream that emits cached data first (if present, even if stale),
-  /// and then fresh data from [fetch] if stale or if [forceRefresh] is true.
-  Stream<dynamic> streamOrFetch({
-    required String key,
-    required Future<dynamic> Function() fetch,
-    required DateTime expiresAt,
-    bool forceRefresh = false,
-  }) async* {
-    final entry = await _readEntry(key);
-    if (entry != null) {
-      yield entry.data;
-      if (!forceRefresh && entry.isFresh) {
-        return;
-      }
-    }
-
-    try {
-      final value = await fetch();
-      if (value != null) {
-        await write(key, value, expiresAt);
-        yield value;
-      }
-    } catch (_) {
-      if (entry == null) {
-        rethrow;
+  /// Removes entries that are older than [maxAge], such as for places the
+  /// user no longer looks at. Leaves everything that is no cache entry alone.
+  Future<void> prune({Duration maxAge = const Duration(days: 7)}) async {
+    final oldest = DateTime.now().subtract(maxAge);
+    for (final MapEntry(:key, :value) in (await _prefs.getAll()).entries) {
+      if (value is! String) continue;
+      final entry = _CacheEntry.tryDecode(value);
+      if (entry != null && entry.savedAt.isBefore(oldest)) {
+        await _prefs.remove(key);
       }
     }
   }
@@ -124,6 +134,19 @@ class CacheStore {
     if (raw == null) return null;
     return _CacheEntry.tryDecode(raw);
   }
+}
+
+/// A value from [CacheStore] and how current it is.
+class CachedValue {
+  const CachedValue(this.data, {required this.savedAt, this.fetchFailed = false});
+
+  final dynamic data;
+
+  /// When [data] came from the network.
+  final DateTime savedAt;
+
+  /// True when fetching a newer value failed and [data] is the old one.
+  final bool fetchFailed;
 }
 
 /// Expiration helpers for [CacheStore].
@@ -149,16 +172,22 @@ abstract final class CacheExpiration {
 }
 
 class _CacheEntry {
-  const _CacheEntry({required this.data, required this.expiresAt});
+  const _CacheEntry({
+    required this.data,
+    required this.expiresAt,
+    required this.savedAt,
+  });
 
   final dynamic data;
   final DateTime expiresAt;
+  final DateTime savedAt;
 
   bool get isFresh => DateTime.now().isBefore(expiresAt);
 
   Map<String, dynamic> toJson() => {
         'data': data,
         'expiresAt': expiresAt.toIso8601String(),
+        'savedAt': savedAt.toIso8601String(),
       };
 
   static _CacheEntry? tryDecode(String raw) {
@@ -166,8 +195,10 @@ class _CacheEntry {
       final m = json.decode(raw);
       if (m is! Map<String, dynamic>) return null;
       final exp = DateTime.tryParse(m['expiresAt'] as String? ?? '');
-      if (exp == null) return null;
-      return _CacheEntry(data: m['data'], expiresAt: exp);
+      // Entries from before version 1.13 have no age: fetch those again.
+      final saved = DateTime.tryParse(m['savedAt'] as String? ?? '');
+      if (exp == null || saved == null) return null;
+      return _CacheEntry(data: m['data'], expiresAt: exp, savedAt: saved);
     } catch (_) {
       return null;
     }

@@ -15,6 +15,7 @@ class OpenMeteoApiClient {
 
   static const String _host = 'api.open-meteo.com';
   static const String _airQualityHost = 'air-quality-api.open-meteo.com';
+  static const String _geocodingHost = 'geocoding-api.open-meteo.com';
 
   final http.Client _http;
   final Duration timeout;
@@ -26,11 +27,12 @@ class OpenMeteoApiClient {
     required int forecastSteps,
   }) async {
     final params = <String, String>{
-      'latitude': lat.toString(),
-      'longitude': lon.toString(),
+      'latitude': _coordinate(lat),
+      'longitude': _coordinate(lon),
       'current':
-          'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_gusts_10m',
-      'minutely_15': 'precipitation',
+          'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,'
+          'weather_code,wind_speed_10m,wind_gusts_10m,is_day',
+      'minutely_15': 'precipitation,snowfall',
       'timezone': 'auto',
       'past_minutely_15': '0',
       'forecast_minutely_15': forecastSteps.toString(),
@@ -49,10 +51,10 @@ class OpenMeteoApiClient {
   }) async {
     return _getJson(
       Uri.https(_host, '/v1/forecast', {
-        'latitude': lat.toString(),
-        'longitude': lon.toString(),
+        'latitude': _coordinate(lat),
+        'longitude': _coordinate(lon),
         'hourly':
-            'temperature_2m,precipitation_probability,weather_code,wind_gusts_10m',
+            'temperature_2m,precipitation_probability,weather_code,is_day',
         'timezone': 'auto',
         'forecast_days': '14',
       }),
@@ -67,10 +69,11 @@ class OpenMeteoApiClient {
   }) async {
     return _getJson(
       Uri.https(_host, '/v1/forecast', {
-        'latitude': lat.toString(),
-        'longitude': lon.toString(),
+        'latitude': _coordinate(lat),
+        'longitude': _coordinate(lon),
         'daily':
-            'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum',
+            'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,'
+            'precipitation_probability_max',
         'timezone': 'auto',
         'forecast_days': '14',
       }),
@@ -85,14 +88,35 @@ class OpenMeteoApiClient {
   }) async {
     return _getJson(
       Uri.https(_airQualityHost, '/v1/air-quality', {
-        'latitude': lat.toString(),
-        'longitude': lon.toString(),
+        'latitude': _coordinate(lat),
+        'longitude': _coordinate(lon),
         'current': 'european_aqi,pm2_5,ozone',
         'timezone': 'auto',
       }),
       failure: 'air quality unavailable',
     );
   }
+
+  /// Finds places whose name starts with or matches [query], best first, with
+  /// names in [language] (`nl`).
+  Future<Map<String, dynamic>> searchPlaces({
+    required String query,
+    required String language,
+  }) {
+    return _getJson(
+      Uri.https(_geocodingHost, '/v1/search', {
+        'name': query,
+        'count': '10',
+        'language': language,
+        'format': 'json',
+      }),
+      failure: 'Failed to search places',
+    );
+  }
+
+  /// About 1 km precise, which is finer than the weather model. The service
+  /// needs no exact position of the user.
+  static String _coordinate(double degrees) => degrees.toStringAsFixed(2);
 
   /// Closes the underlying HTTP client.
   void close() {

@@ -1,7 +1,9 @@
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'controllers/rain_alerts_controller.dart';
 import 'data/repositories/settings_repository.dart';
 import 'l10n/l10n.dart';
 import 'providers/radar_provider.dart';
@@ -11,37 +13,22 @@ import 'services/knmi_service.dart';
 import 'services/location_service.dart';
 import 'services/open_meteo_service.dart';
 import 'services/precipitation_nowcast_service.dart';
+import 'services/rain_alerts_platform.dart';
 import 'services/rain_notification_service.dart';
 import 'theme.dart';
+import 'utils/cache_store.dart';
 import 'utils/knmi_api_key_store.dart';
 import 'view_models/home_view_model.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.dark,
-      systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarIconBrightness: Brightness.dark,
-    ),
-  );
+  CacheStore().prune().ignore();
   final persistedKnmiApiKey = await KnmiApiKeyStore.load();
-
-  // Rain alerts: initialize eagerly so the background task is scheduled on
-  // first launch and notification permissions are requested as part of the
-  // cold start. Any failure is logged but must not block the UI.
-  final rainNotifications = RainNotificationService();
-  try {
-    await rainNotifications.initialize();
-  } catch (e, st) {
-    debugPrint('Failed to initialize rain notifications: $e\n$st');
-  }
 
   runApp(
     MyApp(
-      rainNotifications: rainNotifications,
+      rainNotifications: RainNotificationService(),
       persistedKnmiApiKey: persistedKnmiApiKey,
     ),
   );
@@ -62,7 +49,7 @@ class MyApp extends StatelessWidget {
     required this.persistedKnmiApiKey,
   });
 
-  final RainNotificationService rainNotifications;
+  final RainAlertsPlatform rainNotifications;
   final String? persistedKnmiApiKey;
 
   @override
@@ -87,17 +74,16 @@ class MyApp extends StatelessWidget {
         Provider<PrecipitationNowcastService>.value(value: nowcastService),
         Provider<LocationProvider>.value(value: locationService),
         Provider<SettingsRepository>.value(value: settingsRepository),
-        Provider<RainNotificationService>.value(value: rainNotifications),
+        ChangeNotifierProvider<RainAlertsController>(
+          create: (_) => RainAlertsController(rainNotifications)..load(),
+        ),
         ChangeNotifierProvider<HomeViewModel>(
-          create: (_) => HomeViewModel(
+          create: (context) => HomeViewModel(
             nowcastService: nowcastService,
             locationProvider: locationService,
             settingsRepository: settingsRepository,
             radarProvider: radarProvider,
-            onLocationResolved: (lat, lon) => rainNotifications.reportLocation(
-              lat: lat,
-              lon: lon,
-            ),
+            onLocationResolved: context.read<RainAlertsController>().showPlace,
           ),
         ),
       ],
@@ -106,10 +92,14 @@ class MyApp extends StatelessWidget {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.lightTheme,
-        builder: (context, child) => Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
-            child: child ?? const SizedBox.shrink(),
+        darkTheme: AppTheme.darkTheme,
+        builder: (context, child) => ColoredBox(
+          color: Theme.of(context).colorScheme.surface,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1000),
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
         home: const HomeScreen(),

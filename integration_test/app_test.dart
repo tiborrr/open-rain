@@ -18,7 +18,10 @@ void main() {
   Future<void> waitFor(WidgetTester tester, Finder finder) async {
     final end = DateTime.now().add(const Duration(seconds: 90));
     while (finder.evaluate().isEmpty) {
-      if (DateTime.now().isAfter(end)) fail('Timed out waiting for $finder');
+      if (DateTime.now().isAfter(end)) {
+        await binding.takeScreenshot('failure');
+        fail('Timed out waiting for $finder');
+      }
       await tester.pump(const Duration(milliseconds: 250));
     }
   }
@@ -29,6 +32,27 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
     }
     await binding.takeScreenshot(name);
+  }
+
+  /// Screenshots of the rest of the dashboard, then back to the top.
+  Future<void> scrollThrough(WidgetTester tester, String name) async {
+    // The first scrollable is the dashboard itself. Jump: a drag would move
+    // the map or the chart.
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+    for (var page = 2; position.pixels < position.maxScrollExtent; page++) {
+      position.jumpTo(
+        (position.pixels + position.viewportDimension * 0.85)
+            .clamp(0, position.maxScrollExtent),
+      );
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      await binding.takeScreenshot('${name}_page$page');
+    }
+    position.jumpTo(0);
+    await tester.pump();
   }
 
   testWidgets('shows local weather, then the weather of a searched city', (
@@ -45,7 +69,6 @@ void main() {
         : failTest?.call(details);
     addTearDown(() => debugPrint('KNMI radar tiles that failed: $lostTiles'));
 
-    // main() would wait for an answer to the notification prompt.
     await tester.pumpWidget(
       MyApp(
         rainNotifications: RainNotificationService(),
@@ -61,20 +84,29 @@ void main() {
       reason: 'fell back to Amsterdam: the device location was not used',
     );
     await screenshot(tester, '1_local_weather');
+    await scrollThrough(tester, '1_local_weather');
 
     await tester.tap(find.byIcon(Icons.search));
     await waitFor(tester, find.byType(TextField));
     await tester.enterText(find.byType(TextField), 'Groningen');
+    // Several places share the name; the biggest comes first.
     final result = find.widgetWithText(ListTile, 'Groningen');
     await waitFor(tester, result);
-    await tester.tap(result);
+    await screenshot(tester, '2_search');
+    await tester.tap(result.first);
     // The search page closes and the dashboard reloads for the new city.
     while (find.byType(TextField).evaluate().isNotEmpty) {
       await tester.pump(const Duration(milliseconds: 250));
     }
     await waitFor(tester, find.byType(RadarMap));
     expect(find.text('Groningen'), findsOneWidget);
-    await screenshot(tester, '2_searched_city');
+    await screenshot(tester, '3_searched_city');
+
+    // The same in the dark theme.
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await screenshot(tester, '4_dark');
+    await scrollThrough(tester, '4_dark');
 
     // Close the app and let the last tile requests time out before the test
     // framework takes error handling back.

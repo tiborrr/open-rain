@@ -6,19 +6,27 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/l10n.dart';
 import '../models/weather_models.dart';
 import '../theme.dart';
+import '../utils/clock_format.dart';
+import '../utils/weather_units.dart';
 import '../utils/weather_utils.dart';
 import 'section_header.dart';
+
+/// Below this chance (%) the forecast shows no rain chance: a column of
+/// zeros hides the hours that matter.
+const _minShownRainChance = 5;
 
 class HourlyForecastList extends StatelessWidget {
   final HourlyForecast forecast;
   final Duration utcOffset;
   final DateTime localNow;
+  final WeatherUnits units;
 
   const HourlyForecastList({
     super.key,
     required this.forecast,
     required this.utcOffset,
     required this.localNow,
+    this.units = WeatherUnits.metric,
   });
 
   @override
@@ -33,83 +41,111 @@ class HourlyForecastList extends StatelessWidget {
       localNow.day,
       localNow.hour,
     );
-    final startIndex = forecast.times.indexWhere((t) {
-      final localT = t.add(utcOffset);
-      return localT.isAtSameMomentAs(nowHour) || localT.isAfter(nowHour);
-    });
-
-    final actualStartIndex = startIndex < 0 ? 0 : startIndex;
-    final remainingItems = forecast.times.length - actualStartIndex;
-    final length = remainingItems > 24 ? 24 : remainingItems;
-
-    final textScaler = MediaQuery.textScalerOf(context);
-    final cardHeight = textScaler.scale(120.0).clamp(120.0, 160.0);
+    final start = forecast.times.indexWhere(
+      (t) => !t.add(utcOffset).isBefore(nowHour),
+    );
+    // Only hours that are over (very old weather): show nothing.
+    if (start < 0) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(context.l10n.next24Hours),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         // One card around the strip, like the 14-day outlook. Separate tinted
         // tiles per hour looked like buttons.
         Container(
-          height: cardHeight + 24,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
+          width: double.infinity,
+          decoration: AppTheme.card(context),
           clipBehavior: Clip.antiAlias,
-          child: ListView.separated(
+          // Not a ListView: that needs a fixed height, which large text
+          // would not fit.
+          child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            itemCount: length,
-            separatorBuilder: (context, index) => const SizedBox(width: 4),
-            itemBuilder: (context, index) {
-              final forecastIndex = actualStartIndex + index;
-              final time = forecast.times[forecastIndex].add(utcOffset);
-              final isNow = time.isAtSameMomentAs(nowHour);
-              final hour = isNow
-                  ? context.l10n.hourlyNow
-                  : '${time.hour.toString().padLeft(2, '0')}:00';
-              final code = forecast.weatherCodes[forecastIndex];
-
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      hour,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: isNow ? FontWeight.bold : null,
-                      ),
-                    ),
-                    Icon(
-                      WeatherUtils.getWeatherIcon(code),
-                      color: WeatherUtils.getWeatherColor(code),
-                      semanticLabel: WeatherUtils.getWeatherDescription(
-                        context.l10n,
-                        code,
-                      ),
-                    ),
-                    Text(
-                      '${forecast.temperatures[forecastIndex].toStringAsFixed(0)}°',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ],
-                ),
-              );
-            },
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+            child: Row(
+              children: [
+                for (
+                  var i = start;
+                  i < math.min(start + 24, forecast.times.length);
+                  i++
+                )
+                  _buildHour(context, i, nowHour),
+              ],
+            ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildHour(BuildContext context, int index, DateTime nowHour) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final time = forecast.times[index].add(utcOffset);
+    final isNow = time.isAtSameMomentAs(nowHour);
+    final code = forecast.weatherCodes[index];
+    final isDay = forecast.isDayAt(index);
+
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Column(
+          children: [
+            Text(
+              isNow ? l10n.hourlyNow : ClockFormat.of(context).hour(time),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: isNow ? FontWeight.bold : null,
+                color: isNow
+                    ? theme.colorScheme.onSurface
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Icon(
+              WeatherUtils.getWeatherIcon(code, isDay: isDay),
+              color: WeatherUtils.getWeatherColor(
+                code,
+                brightness: theme.brightness,
+                isDay: isDay,
+              ),
+              size: 28,
+              semanticLabel: WeatherUtils.getWeatherDescription(l10n, code),
+            ),
+            const SizedBox(height: 2),
+            _RainChance(forecast.rainChanceAt(index)),
+            const SizedBox(height: 6),
+            Text(
+              '${units.degrees(forecast.temperatures[index])}°',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The chance of rain, or an empty line of the same height when it is small.
+class _RainChance extends StatelessWidget {
+  const _RainChance(this.chance);
+
+  final int? chance;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final chance = this.chance;
+    final shown = chance != null && chance >= _minShownRainChance;
+    return Text(
+      shown ? '$chance%' : '',
+      semanticsLabel: shown ? context.l10n.rainChance(chance) : null,
+      style: theme.textTheme.bodySmall?.copyWith(
+        fontWeight: FontWeight.w600,
+        color: theme.colorScheme.primary,
+      ),
     );
   }
 }
@@ -117,11 +153,17 @@ class HourlyForecastList extends StatelessWidget {
 class DailyForecastList extends StatefulWidget {
   final DailyForecast forecast;
   final Duration utcOffset;
+  final WeatherUnits units;
+
+  /// The current time; only tests set it.
+  final DateTime? nowUtc;
 
   const DailyForecastList({
     super.key,
     required this.forecast,
     required this.utcOffset,
+    this.units = WeatherUnits.metric,
+    this.nowUtc,
   });
 
   @override
@@ -129,140 +171,164 @@ class DailyForecastList extends StatefulWidget {
 }
 
 class _DailyForecastListState extends State<DailyForecastList> {
+  static const _collapsedCount = 5;
   bool _isExpanded = false;
-
-  String _formatDate(AppLocalizations l10n, DateTime date, DateTime localNow) {
-    final diff = DateTime(date.year, date.month, date.day)
-        .difference(DateTime(localNow.year, localNow.month, localNow.day))
-        .inDays;
-
-    return switch (diff) {
-      0 => l10n.today,
-      1 => l10n.tomorrow,
-      _ => DateFormat.E(l10n.localeName).addPattern('d').format(date),
-    };
-  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final localNow = DateTime.now().toUtc().add(widget.utcOffset);
-    final total = widget.forecast.times.length;
-    const collapsedCount = 5;
-    final displayedCount =
-        _isExpanded ? total : math.min(collapsedCount, total);
-    final hiddenCount = total - collapsedCount;
+    final localNow = (widget.nowUtc ?? DateTime.now().toUtc()).add(
+      widget.utcOffset,
+    );
+    final today = DateTime.utc(localNow.year, localNow.month, localNow.day);
+    // Older weather can start with days that are over.
+    final days = [
+      for (var i = 0; i < widget.forecast.times.length; i++)
+        if (!widget.forecast.times[i].add(widget.utcOffset).isBefore(today)) i,
+    ];
+    if (days.isEmpty) return const SizedBox.shrink();
+    final hiddenCount = days.length - _collapsedCount;
+    final shown = _isExpanded ? days : days.take(_collapsedCount).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(l10n.dailyOutlookHeading),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+          decoration: AppTheme.card(context),
+          child: Column(
+            children: [
+              for (final (row, index) in shown.indexed) ...[
+                if (row > 0) const Divider(),
+                _buildDay(context, index, today),
+              ],
             ],
           ),
-          child: ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: displayedCount,
-            separatorBuilder: (context, index) => const Divider(height: 32, thickness: 0.5, color: Colors.black12),
-            itemBuilder: (context, index) {
-              final date = widget.forecast.times[index].add(widget.utcOffset);
-              final dateStr = _formatDate(l10n, date, localNow);
-              
-              return Row(
-                children: [
-                  SizedBox(
-                    width: 75,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        dateStr,
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    WeatherUtils.getWeatherIcon(widget.forecast.weatherCodes[index]),
-                    color: WeatherUtils.getWeatherColor(widget.forecast.weatherCodes[index]),
-                    size: 24,
-                    semanticLabel: WeatherUtils.getWeatherDescription(
-                      l10n,
-                      widget.forecast.weatherCodes[index],
-                    ),
-                  ),
-                  const Spacer(),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${widget.forecast.maxTemps[index].toStringAsFixed(0)}°',
-                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: Theme.of(context).colorScheme.onSurface,
-                                ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            '${widget.forecast.minTemps[index].toStringAsFixed(0)}°',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
         ),
-        if (hiddenCount > 0) ...[
-        const SizedBox(height: 8),
-        Center(
-          child: TextButton.icon(
-            onPressed: () {
-              setState(() {
-                _isExpanded = !_isExpanded;
-              });
-            },
-            icon: Icon(
-              _isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, 
-              size: 20,
-            ),
-            label: Text(
-              _isExpanded
-                  ? l10n.showLess
-                  : l10n.showRemainingDays(hiddenCount),
-            ),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.primary,
+        if (hiddenCount > 0)
+          Center(
+            child: TextButton.icon(
+              onPressed: () => setState(() => _isExpanded = !_isExpanded),
+              icon: Icon(
+                _isExpanded
+                    ? Icons.keyboard_arrow_up
+                    : Icons.keyboard_arrow_down,
+                size: 20,
+              ),
+              label: Text(
+                _isExpanded
+                    ? l10n.showLess
+                    : l10n.showRemainingDays(hiddenCount),
+              ),
             ),
           ),
-        ),
-        ],
       ],
     );
   }
+
+  Widget _buildDay(BuildContext context, int index, DateTime today) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final forecast = widget.forecast;
+    final date = forecast.times[index].add(widget.utcOffset);
+    final name = switch (date.difference(today).inDays) {
+      0 => l10n.today,
+      1 => l10n.tomorrow,
+      _ => DateFormat.E(l10n.localeName).addPattern('d').format(date),
+    };
+    final code = forecast.weatherCodes[index];
+    final sum = forecast.precipitationSumAt(index);
+
+    final nameText = Text(
+      name,
+      style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+    );
+    final icon = Icon(
+      WeatherUtils.getWeatherIcon(code),
+      color: WeatherUtils.getWeatherColor(code, brightness: theme.brightness),
+      size: 26,
+      semanticLabel: WeatherUtils.getWeatherDescription(l10n, code),
+    );
+    final rain = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _RainChance(forecast.rainChanceAt(index)),
+        if (sum != null && sum >= 0.1) ...[
+          const SizedBox(width: 8),
+          Text(
+            '${WeatherUtils.formatDecimal(l10n, sum, 1)} mm',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
+    );
+    final temperatures = Semantics(
+      label: l10n.highAndLow(
+        widget.units.temperature(forecast.maxTemps[index]),
+        widget.units.temperature(forecast.minTemps[index]),
+      ),
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '${widget.units.degrees(forecast.maxTemps[index])}°',
+            style: theme.textTheme.bodyLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            '${widget.units.degrees(forecast.minTemps[index])}°',
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    // Large text needs the width: the row becomes two lines.
+    final isLargeText = MediaQuery.textScalerOf(context).scale(10) > 13;
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: isLargeText
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  nameText,
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [icon, temperatures, rain],
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  _cell(4, Alignment.centerLeft, nameText),
+                  const SizedBox(width: 8),
+                  icon,
+                  const SizedBox(width: 8),
+                  _cell(5, Alignment.centerLeft, rain),
+                  const SizedBox(width: 8),
+                  _cell(3, Alignment.centerRight, temperatures),
+                ],
+              ),
+      ),
+    );
+  }
+
+  /// Shrinks a text that is a little too wide, such as a long day name.
+  static Widget _cell(int flex, Alignment alignment, Widget child) => Expanded(
+    flex: flex,
+    child: FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child),
+  );
 }

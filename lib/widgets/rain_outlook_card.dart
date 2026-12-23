@@ -1,0 +1,233 @@
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../l10n/l10n.dart';
+import '../models/rain_outlook.dart';
+import '../models/weather_models.dart';
+import '../theme.dart';
+import '../utils/clock_format.dart';
+import '../utils/rain_intensity_scale.dart';
+import '../utils/weather_units.dart';
+
+/// Below this chance (%) the headline says rain is possible, not that it comes.
+const _likelyChance = 50;
+
+/// Such as "Light rain" or "Heavy snow".
+String _precipitationName(
+  AppLocalizations l10n,
+  RainIntensity? intensity, {
+  required bool isSnow,
+}) => switch ((intensity, isSnow)) {
+  (RainIntensity.heavy, false) => l10n.weatherHeavyRain,
+  (RainIntensity.moderate, false) => l10n.weatherModerateRain,
+  (_, false) => l10n.weatherLightRain,
+  (RainIntensity.heavy, true) => l10n.weatherHeavySnow,
+  (RainIntensity.moderate, true) => l10n.weatherModerateSnow,
+  (_, true) => l10n.weatherLightSnow,
+};
+
+/// The outlook in words, such as "Light rain from 11:05".
+String rainOutlookTitle(
+  AppLocalizations l10n,
+  RainOutlook outlook, {
+  required String Function(DateTime utc) formatTime,
+  bool isSnow = false,
+  bool isUncertain = false,
+}) {
+  final precipitation = _precipitationName(
+    l10n,
+    outlook.intensity,
+    isSnow: isSnow,
+  );
+  return switch (outlook) {
+    RainOutlook(kind: RainOutlookKind.unknown) => l10n.rainOutlookUnknown,
+    RainOutlook(kind: RainOutlookKind.dry, :final horizon) => l10n.dryUntil(
+      formatTime(horizon!),
+    ),
+    RainOutlook(kind: RainOutlookKind.drops, :final start) =>
+      start!.isAfter(DateTime.now())
+          ? l10n.dropsFrom(formatTime(start))
+          : l10n.dropsNow,
+    RainOutlook(kind: RainOutlookKind.rainLater, :final start) =>
+      isUncertain
+          ? l10n.rainPossibleFrom(precipitation, formatTime(start!))
+          : l10n.rainFrom(precipitation, formatTime(start!)),
+    RainOutlook(kind: RainOutlookKind.rainNow) => l10n.rainNow(precipitation),
+  };
+}
+
+/// For the middle of a sentence.
+String _lowerFirst(String text) =>
+    text.isEmpty ? text : text[0].toLowerCase() + text.substring(1);
+
+/// [rainOutlookTitle] for [weather], with what the hourly forecast knows:
+/// whether it is snow, and how likely it is.
+String weatherOutlookTitle(
+  BuildContext context,
+  WeatherData weather, {
+  DateTime? nowUtc,
+}) {
+  final now = nowUtc ?? DateTime.now().toUtc();
+  final outlook = RainOutlook.from(weather.minutely, now);
+  final isLater = outlook.kind == RainOutlookKind.rainLater;
+  final hour = isLater ? weather.hourly.indexAt(outlook.start!) : null;
+  final chance = hour == null ? null : weather.hourly.rainChanceAt(hour);
+  return rainOutlookTitle(
+    context.l10n,
+    outlook,
+    formatTime: (utc) => ClockFormat.of(
+      context,
+    ).at(utc, utcOffset: weather.utcOffset, nowUtc: now),
+    isSnow: weather.isSnowAt(isLater ? outlook.start! : now),
+    // The radar sees the rain coming, whatever the model's chance.
+    isUncertain:
+        !weather.minutely.isRadar && chance != null && chance < _likelyChance,
+  );
+}
+
+/// The first thing on the dashboard: will I get wet, and when?
+class RainOutlookCard extends StatelessWidget {
+  const RainOutlookCard({
+    super.key,
+    required this.weather,
+    this.units = WeatherUnits.metric,
+    this.nowUtc,
+  });
+
+  final WeatherData weather;
+  final WeatherUnits units;
+
+  /// The current time; only tests set it.
+  final DateTime? nowUtc;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final now = nowUtc ?? DateTime.now().toUtc();
+    final outlook = RainOutlook.from(weather.minutely, now);
+    final clock = ClockFormat.of(context);
+
+    String formatTime(DateTime utc) =>
+        clock.at(utc, utcOffset: weather.utcOffset, nowUtc: now);
+
+    final title = weatherOutlookTitle(context, weather, nowUtc: now);
+
+    /// The next real chance of rain, or [otherwise].
+    String nextRain({required String otherwise}) {
+      final next = nextLikelyRain(weather.hourly, afterUtc: outlook.horizon!);
+      return next == null
+          ? otherwise
+          : l10n.nextRainChance(formatTime(next.time), next.chance);
+    }
+
+    final detail = switch (outlook) {
+      RainOutlook(kind: RainOutlookKind.unknown) =>
+        l10n.rainOutlookUnknownDetail,
+      RainOutlook(kind: RainOutlookKind.dry) => nextRain(
+        otherwise: l10n.dryNext24Hours,
+      ),
+      RainOutlook(kind: RainOutlookKind.drops, :final horizon) => nextRain(
+        otherwise: l10n.dropsDetail(formatTime(horizon!)),
+      ),
+      RainOutlook(:final end?, :final next?) => l10n.dryThen(
+        formatTime(end),
+        formatTime(next.start),
+        _lowerFirst(
+          _precipitationName(
+            l10n,
+            next.intensity,
+            isSnow: weather.isSnowAt(next.start),
+          ),
+        ),
+      ),
+      RainOutlook(:final end?) => l10n.dryFrom(formatTime(end)),
+      RainOutlook(:final horizon) => l10n.rainLastsUntil(formatTime(horizon!)),
+    };
+
+    // Old weather says nothing about the temperature now.
+    final isCurrent =
+        weather.updatedAt == null ||
+        now.difference(weather.updatedAt!) <= const Duration(hours: 1);
+
+    final isWet =
+        outlook.kind == RainOutlookKind.rainLater ||
+        outlook.kind == RainOutlookKind.rainNow;
+    final (background, foreground) = isWet
+        ? (colors.primaryContainer, colors.onPrimaryContainer)
+        : (colors.surfaceContainerLowest, colors.onSurface);
+    final icon = switch (outlook.kind) {
+      RainOutlookKind.unknown => Symbols.help_rounded,
+      RainOutlookKind.dry => Symbols.check_circle_rounded,
+      RainOutlookKind.drops => Symbols.water_drop_rounded,
+      _ => Icons.umbrella,
+    };
+
+    return Semantics(
+      container: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: AppTheme.card(context).copyWith(color: background),
+        child: Row(
+          children: [
+            Icon(icon, size: 36, color: isWet ? foreground : colors.primary),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    // Screen readers tell when the answer changes.
+                    liveRegion: true,
+                    child: Text(
+                      title,
+                      style: text.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: foreground,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    detail,
+                    style: text.bodyMedium?.copyWith(
+                      color: isWet ? foreground : colors.onSurfaceVariant,
+                    ),
+                  ),
+                  if (weather.minutely.fetchedAt ?? weather.updatedAt
+                      case final updated?) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.updatedFrom(
+                        formatTime(updated),
+                        weather.minutely.isRadar
+                            ? l10n.sourceRadar
+                            : 'Open-Meteo',
+                      ),
+                      style: text.bodySmall?.copyWith(
+                        color: isWet ? foreground : colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (isCurrent) ...[
+              const SizedBox(width: 12),
+              Text(
+                '${units.degrees(weather.current.temperature)}°',
+                semanticsLabel: units.temperature(weather.current.temperature),
+                style: text.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: foreground,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

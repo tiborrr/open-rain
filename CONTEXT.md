@@ -5,16 +5,16 @@ Open Rain provides high-resolution precipitation nowcasting, live radar visualiz
 ## Language
 
 **Precipitation Nowcast**:
-The short-term (0–2 hour) precipitation projection derived from radar extrapolation, synchronized with radar frames and enriched with spatial neighbor samples.
+The short-term (0–2 hour) precipitation projection derived from radar extrapolation, synchronized with radar frames.
 _Avoid_: Weather forecast, rain prediction, chart forecast
 
 **Radar Frame**:
 A single timestamped raster or WMS precipitation layer representing an observed or extrapolated nowcast step.
 _Avoid_: Map tile, radar slice, animation frame
 
-**Neighbor Sample**:
-A precipitation time series sampled from an adjacent coordinate point in a spatial grid surrounding the primary location to visualize precipitation uncertainty.
-_Avoid_: Grid point, surrounding forecast, spatial probe
+**Rain Outlook**:
+The answer in words to "will I get wet, and when?", derived from the part of the Minutely Forecast that is still ahead. Without that part it is unknown, never dry.
+_Avoid_: Summary, headline, rain status
 
 **Minutely Forecast**:
 The minute-by-minute (or 15-minute bucket) precipitation time series for a single coordinate.
@@ -25,7 +25,7 @@ An adapter supplying local weather conditions, high-resolution minutely precipit
 _Avoid_: Weather repository, weather client
 
 **Radar Provider**:
-An adapter supplying radar imagery layers, raster tile configurations, and tile cache invalidation for map rendering.
+An adapter supplying the radar frames, the image or tiles of each frame, and the radar's precipitation series for a point.
 _Avoid_: Radar repository, tile service
 
 **Location Provider**:

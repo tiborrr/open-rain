@@ -1,116 +1,142 @@
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../models/weather_models.dart';
 import '../theme.dart';
+import '../utils/weather_units.dart';
 import '../utils/weather_utils.dart';
 import 'section_header.dart';
 
 class CurrentConditionsCard extends StatelessWidget {
   final CurrentWeather current;
 
+  /// Replaces "currently" when the weather is not current any more.
+  final String? heading;
+  final WeatherUnits units;
+
+  /// The rain now (mm/h) from the radar, when there is one.
+  final double? radarMmPerHour;
+
+  /// The weather to show when the radar knows better than [current].
+  final int? weatherCode;
+
   const CurrentConditionsCard({
     super.key,
     required this.current,
+    this.heading,
+    this.units = WeatherUnits.metric,
+    this.radarMmPerHour,
+    this.weatherCode,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final conditionColor = WeatherUtils.getWeatherColor(current.weatherCode);
-    final description =
-        WeatherUtils.getWeatherDescription(l10n, current.weatherCode);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final code = weatherCode ?? current.weatherCode;
+    final description = WeatherUtils.getWeatherDescription(l10n, code);
+    String decimal(double value) => WeatherUtils.formatDecimal(l10n, value, 1);
+
+    final stats = [
+      if (current.windSpeed case final wind?)
+        _ConditionStat(
+          icon: Symbols.air_rounded,
+          label: l10n.windLabel,
+          value: units.speed(l10n, wind),
+        ),
+      _ConditionStat(
+        icon: Symbols.airwave_rounded,
+        label: l10n.gustsLabel,
+        value: units.speed(l10n, current.windGust),
+      ),
+      _ConditionStat(
+        icon: Symbols.rainy_rounded,
+        label: l10n.currentRainLabel,
+        value:
+            '${decimal(radarMmPerHour ?? current.precipitationMmPerHour)} mm/h',
+      ),
+      _ConditionStat(
+        icon: Symbols.humidity_percentage_rounded,
+        label: l10n.humidityLabel,
+        value: '${current.humidity}%',
+      ),
+    ];
 
     return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppTheme.borderRadius),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: AppTheme.card(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeader(l10n.currentlyHeading),
+          SectionHeader(heading ?? l10n.currentlyHeading),
           const SizedBox(height: 12),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${WeatherUtils.formatDecimal(l10n, current.temperature, 1)}°',
-                        style: Theme.of(context).textTheme.displayLarge?.copyWith(
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        units.temperature(current.temperature),
+                        style: theme.textTheme.displayMedium?.copyWith(
                           fontWeight: FontWeight.w700,
-                          height: 1.0,
+                          color: colors.onSurface,
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8.0, left: 4.0),
-                        child: Text(
-                          'C',
-                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                            fontWeight: FontWeight.bold,
-                          ),
+                    ),
+                    Text(
+                      description,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    if (current.feelsLike case final feelsLike?)
+                      Text(
+                        l10n.feelsLike(units.degrees(feelsLike)),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
                         ),
                       ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
               const SizedBox(width: 16),
               Icon(
-                WeatherUtils.getWeatherIcon(current.weatherCode),
-                size: 80,
-                color: conditionColor,
+                WeatherUtils.getWeatherIcon(code, isDay: current.isDay),
+                size: 72,
+                color: WeatherUtils.getWeatherColor(
+                  code,
+                  brightness: theme.brightness,
+                  isDay: current.isDay,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            description,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
-          const SizedBox(height: 20),
-          const Divider(height: 1, thickness: 0.5, color: Colors.black12),
           const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _ConditionStat(
-                  icon: Icons.water_drop_rounded,
-                  label: l10n.humidityLabel,
-                  value: '${current.humidity}%',
-                  color: const Color(0xFF007AFF),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _ConditionStat(
-                  icon: Icons.umbrella_rounded,
-                  label: l10n.precipitationLabel,
-                  value:
-                      '${WeatherUtils.formatDecimal(l10n, current.precipitation, 1)} mm',
-                  color: const Color(0xFF0056D2),
-                ),
-              ),
-            ],
+          const Divider(),
+          const SizedBox(height: 16),
+          // Two columns, or one when large text needs the width.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final scale = MediaQuery.textScalerOf(context).scale(1);
+              final columns = constraints.maxWidth >= 240 * scale ? 2 : 1;
+              const gap = 12.0;
+              final width =
+                  (constraints.maxWidth - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: 16,
+                children: [
+                  for (final stat in stats) SizedBox(width: width, child: stat),
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -124,13 +150,11 @@ class _ConditionStat extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
-  final Color color;
 
   const _ConditionStat({
     required this.icon,
     required this.label,
     required this.value,
-    required this.color,
   });
 
   @override
@@ -139,25 +163,22 @@ class _ConditionStat extends StatelessWidget {
     return MergeSemantics(
       child: Row(
         children: [
-          Icon(icon, size: 20, color: color),
-          const SizedBox(width: 8),
+          Icon(icon, size: 24, color: theme.colorScheme.primary),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   label,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant
-                        .withValues(alpha: 0.7),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 Text(
                   value,
-                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                     color: theme.colorScheme.onSurface,
                   ),
                 ),

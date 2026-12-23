@@ -1,9 +1,26 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../domain/models/location_models.dart';
 
 /// Repository interface for user preferences and app settings.
 abstract class SettingsRepository {
   Future<String?> getKnmiApiKey();
   Future<void> saveKnmiApiKey(String? key);
+
+  /// The place the user picked, or `null` for the device location.
+  Future<LocationResult?> getSelectedPlace();
+  Future<void> saveSelectedPlace(LocationResult? place);
+
+  /// Places the user picked before, newest first.
+  Future<List<LocationResult>> getRecentPlaces();
+  Future<void> saveRecentPlaces(List<LocationResult> places);
+
+  /// Fahrenheit and mph instead of Celsius and km/h.
+  Future<bool> getUseImperialUnits();
+  Future<void> saveUseImperialUnits(bool useImperial);
 }
 
 /// [SettingsRepository] backed by [SharedPreferencesAsync].
@@ -17,6 +34,54 @@ class SharedPreferencesSettingsRepository implements SettingsRepository {
       _injected ?? (_cached ??= SharedPreferencesAsync());
 
   static const String _knmiKey = 'knmi_wms_api_key';
+  static const String _selectedPlaceKey = 'selected_place';
+  static const String _recentPlacesKey = 'recent_places';
+  static const String _imperialUnitsKey = 'use_imperial_units';
+
+  @override
+  Future<bool> getUseImperialUnits() async {
+    try {
+      return await _prefs.getBool(_imperialUnitsKey) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> saveUseImperialUnits(bool useImperial) =>
+      _prefs.setBool(_imperialUnitsKey, useImperial);
+
+  @override
+  Future<LocationResult?> getSelectedPlace() async =>
+      LocationResult.fromJson(await _readJson(_selectedPlaceKey));
+
+  @override
+  Future<void> saveSelectedPlace(LocationResult? place) => place == null
+      ? _prefs.remove(_selectedPlaceKey)
+      : _prefs.setString(_selectedPlaceKey, json.encode(place.toJson()));
+
+  @override
+  Future<List<LocationResult>> getRecentPlaces() async => [
+        if (await _readJson(_recentPlacesKey) case final List<dynamic> places)
+          for (final place in places) ?LocationResult.fromJson(place),
+      ];
+
+  @override
+  Future<void> saveRecentPlaces(List<LocationResult> places) =>
+      _prefs.setString(
+        _recentPlacesKey,
+        json.encode([for (final place in places) place.toJson()]),
+      );
+
+  Future<Object?> _readJson(String key) async {
+    try {
+      final raw = await _prefs.getString(key);
+      return raw == null ? null : json.decode(raw);
+    } catch (e) {
+      debugPrint('Settings: could not read $key: $e');
+      return null;
+    }
+  }
 
   @override
   Future<String?> getKnmiApiKey() async {

@@ -57,25 +57,24 @@ class OpenMeteoService implements WeatherProvider {
     // surfaces network errors instead of silently succeeding with stale data).
     var emittedCached = false;
     if (!forceRefresh) {
-      final cachedMinutely = await _cache.readStale(minutelyKey);
-      final cachedHourly = await _cache.readStale(hourlyKey);
-      final cachedDaily = await _cache.readStale(dailyKey);
-      final cachedAirQuality = await _cache.readStale(airQualityKey);
+      final cachedMinutely = await _cache.readStaleDated(minutelyKey);
+      final cachedHourly = await _cache.readStaleDated(hourlyKey);
+      final cachedDaily = await _cache.readStaleDated(dailyKey);
+      final cachedAirQuality = await _cache.readStaleDated(airQualityKey);
 
       if ((cachedMinutely, cachedHourly, cachedDaily) case (
-        final Map<dynamic, dynamic> minutely,
-        final Map<dynamic, dynamic> hourly,
-        final Map<dynamic, dynamic> daily,
+        final CachedValue minutely,
+        final CachedValue hourly,
+        final CachedValue daily,
       )) {
         try {
           final weather = _parseWeatherData(
-            minutelyJson: Map<String, dynamic>.from(minutely),
-            hourlyJson: Map<String, dynamic>.from(hourly),
-            dailyJson: Map<String, dynamic>.from(daily),
-            airQualityJson: switch (cachedAirQuality) {
-              final Map<dynamic, dynamic> aq => Map<String, dynamic>.from(aq),
-              _ => const <String, dynamic>{},
-            },
+            lat: lat,
+            lon: lon,
+            minutely: minutely,
+            hourly: hourly,
+            daily: daily,
+            airQuality: cachedAirQuality,
           );
           yield Result.ok(weather);
           emittedCached = true;
@@ -96,23 +95,20 @@ class OpenMeteoService implements WeatherProvider {
 
     // 2. Fetch fresh data from network
     try {
-      final results = await Future.wait([
-        _fetchMinutely(lat, lon, start: startTime, end: endTime, forceRefresh: forceRefresh),
+      final (minutely, hourly, daily, airQuality) = await (
+        _fetchMinutely(lat, lon, forecastSteps, forceRefresh: forceRefresh),
         _fetchHourly(lat, lon, forceRefresh: forceRefresh),
         _fetchDaily(lat, lon, forceRefresh: forceRefresh),
         _fetchAirQuality(lat, lon, forceRefresh: forceRefresh),
-      ]);
-
-      final minutelyJson = results[0];
-      final hourlyJson = results[1];
-      final dailyJson = results[2];
-      final airQualityJson = results[3];
+      ).wait;
 
       final weather = _parseWeatherData(
-        minutelyJson: minutelyJson,
-        hourlyJson: hourlyJson,
-        dailyJson: dailyJson,
-        airQualityJson: airQualityJson,
+        lat: lat,
+        lon: lon,
+        minutely: minutely,
+        hourly: hourly,
+        daily: daily,
+        airQuality: airQuality,
       );
       yield Result.ok(weather);
     } on Exception catch (e) {
@@ -127,25 +123,34 @@ class OpenMeteoService implements WeatherProvider {
   }
 
   WeatherData _parseWeatherData({
-    required Map<String, dynamic> minutelyJson,
-    required Map<String, dynamic> hourlyJson,
-    required Map<String, dynamic> dailyJson,
-    required Map<String, dynamic> airQualityJson,
+    required double lat,
+    required double lon,
+    required CachedValue minutely,
+    required CachedValue hourly,
+    required CachedValue daily,
+    required CachedValue? airQuality,
   }) {
+    final minutelyJson = _jsonMap(minutely.data);
+    final hourlyJson = _jsonMap(hourly.data);
+    final dailyJson = _jsonMap(daily.data);
+    final airQualityJson = _jsonMap(airQuality?.data);
     final offsetSeconds = (minutelyJson['utc_offset_seconds'] as num).toInt();
     final currentMap = Map<String, dynamic>.from(
         minutelyJson['current'] as Map<dynamic, dynamic>);
-    currentMap['latitude'] = minutelyJson['latitude'];
-    currentMap['longitude'] = minutelyJson['longitude'];
+    // The place that was asked for. Open-Meteo answers with the nearest point
+    // of its grid, which would move the pin and look like another place.
+    currentMap['latitude'] = lat;
+    currentMap['longitude'] = lon;
 
     final current = CurrentWeather.fromJson(currentMap);
-    final minutely = MinutelyForecast.fromJson(
+    final minutelyForecast = MinutelyForecast.fromJson(
       minutelyJson['minutely_15'] as Map<String, dynamic>,
       offsetSeconds,
     );
     final alert = WeatherAlertAnalyzer.analyze(
       current: current,
-      minutely: minutely,
+      minutely: minutelyForecast,
+      nowUtc: DateTime.now().toUtc(),
     );
 
     return WeatherData(
@@ -154,7 +159,7 @@ class OpenMeteoService implements WeatherProvider {
         hourlyJson['hourly'] as Map<String, dynamic>,
         offsetSeconds,
       ),
-      minutely: minutely,
+      minutely: minutelyForecast,
       daily: DailyForecast.fromJson(
         dailyJson['daily'] as Map<String, dynamic>,
         offsetSeconds,
@@ -162,15 +167,22 @@ class OpenMeteoService implements WeatherProvider {
       utcOffset: Duration(seconds: offsetSeconds),
       timezone: minutelyJson['timezone'] as String,
       airQuality: airQualityJson['current'] != null
-          ? AirQuality.fromJson(
+          ? AirQuality.tryParse(
               Map<String, dynamic>.from(
                 airQualityJson['current'] as Map<dynamic, dynamic>,
               ),
             )
           : null,
       alert: alert,
+      updatedAt: minutely.savedAt.toUtc(),
+      updateFailed:
+          minutely.fetchFailed || hourly.fetchFailed || daily.fetchFailed,
     );
   }
+
+  static Map<String, dynamic> _jsonMap(dynamic raw) => raw is Map
+      ? Map<String, dynamic>.from(raw)
+      : const <String, dynamic>{};
 
   @override
   Future<Result<MinutelyForecast>> fetchMinutelyForecast({
@@ -180,12 +192,13 @@ class OpenMeteoService implements WeatherProvider {
     bool useCache = true,
   }) async {
     try {
-      final jsonMap = await _fetchMinutelyRaw(
-        lat,
-        lon,
-        forecastSteps: forecastSteps,
-        useCache: useCache,
-      );
+      final jsonMap = useCache
+          ? _jsonMap((await _fetchMinutely(lat, lon, forecastSteps)).data)
+          : await _client.fetchMinutely(
+              lat: lat,
+              lon: lon,
+              forecastSteps: forecastSteps,
+            );
       final offsetSeconds = (jsonMap['utc_offset_seconds'] as num).toInt();
       final minutely = MinutelyForecast.fromJson(
         Map<String, dynamic>.from(jsonMap['minutely_15'] as Map),
@@ -199,130 +212,88 @@ class OpenMeteoService implements WeatherProvider {
     }
   }
 
-  Future<Map<String, dynamic>> _fetchMinutely(
+  // Use count-based windowing (`past_minutely_15` / `forecast_minutely_15`)
+  // instead of `start_minutely_15` / `end_minutely_15`.
+  //
+  // Open-Meteo with `timezone=auto` interprets absolute `start_*`/`end_*`
+  // values as the *location's local time*. Sending UTC ISO strings was
+  // therefore being read as local time, which silently shifted the chart
+  // window by the location's UTC offset (e.g. 2h of "past" data instead of
+  // the requested future window for Europe in DST).
+  Future<CachedValue> _fetchMinutely(
     double lat,
-    double lon, {
-    DateTime? start,
-    DateTime? end,
+    double lon,
+    int forecastSteps, {
     bool forceRefresh = false,
-  }) async {
-    final forecastSteps = _forecastMinutelyStepsFor(end);
-    return _fetchMinutelyRaw(
-      lat,
-      lon,
-      forecastSteps: forecastSteps,
-      useCache: true,
-      forceRefresh: forceRefresh,
-    );
-  }
-
-  Future<Map<String, dynamic>> _fetchMinutelyRaw(
-    double lat,
-    double lon, {
-    required int forecastSteps,
-    required bool useCache,
-    bool forceRefresh = false,
-  }) async {
-    // Use count-based windowing (`past_minutely_15` / `forecast_minutely_15`)
-    // instead of `start_minutely_15` / `end_minutely_15`.
-    //
-    // Open-Meteo with `timezone=auto` interprets absolute `start_*`/`end_*`
-    // values as the *location's local time*. Sending UTC ISO strings was
-    // therefore being read as local time, which silently shifted the chart
-    // window by the location's UTC offset (e.g. 2h of "past" data instead of
-    // the requested future window for Europe in DST).
-    //
-    Future<Map<String, dynamic>> doFetch() => _client.fetchMinutely(
+  }) =>
+      _cache.getOrFetchDated(
+        key: 'weather_minutely_${lat}_${lon}_$forecastSteps',
+        expiresAt: CacheExpiration.alignedNext(15, 2),
+        forceRefresh: forceRefresh,
+        fetch: () => _client.fetchMinutely(
           lat: lat,
           lon: lon,
           forecastSteps: forecastSteps,
-        );
-
-    if (!useCache) {
-      return await doFetch();
-    }
-
-    final key = 'weather_minutely_${lat}_${lon}_$forecastSteps';
-    final raw = await _cache.getOrFetch(
-      key: key,
-      expiresAt: CacheExpiration.alignedNext(15, 2),
-      fetch: doFetch,
-      forceRefresh: forceRefresh,
-    );
-    return Map<String, dynamic>.from(raw as Map<dynamic, dynamic>);
-  }
+        ),
+      );
 
   /// Number of 15-min steps from "now" that covers up to [end], inclusive.
   ///
-  /// Open-Meteo returns N points where the LAST point sits at
-  /// `start + (N - 1) * 15 min`. Using `ceil(minutesAhead / 15)` would place
-  /// the final sample one bucket *short* of [end], so the chart would stop
-  /// ~15 min before the last radar frame. We add one step to guarantee
-  /// `times.last >= end`. The caller (HomeViewModel) clips the KNMI frame
-  /// list to the actual returned range, so a tiny overshoot is harmless.
+  /// Open-Meteo's first step is the 15 minutes before now, and the last one
+  /// must start at or after [end] or the chart would stop before the last
+  /// radar frame. That takes two steps more than `ceil(minutesAhead / 15)`.
   int _forecastMinutelyStepsFor(DateTime? end) {
     const fallback = 12; // 3 hours
     if (end == null) return fallback;
     final minutesAhead =
         end.toUtc().difference(DateTime.now().toUtc()).inMinutes;
     if (minutesAhead <= 0) return 2;
-    final steps = ((minutesAhead + 14) ~/ 15) + 1;
+    final steps = ((minutesAhead + 14) ~/ 15) + 2;
     if (steps > _maxMinutelyForecastSteps) return _maxMinutelyForecastSteps;
     return steps;
   }
 
-  Future<Map<String, dynamic>> _fetchHourly(
+  Future<CachedValue> _fetchHourly(
     double lat,
     double lon, {
     bool forceRefresh = false,
-  }) async {
-    final key = 'weather_hourly_${lat}_$lon';
-    final raw = await _cache.getOrFetch(
-      key: key,
-      expiresAt: CacheExpiration.alignedNext(60, 2),
-      forceRefresh: forceRefresh,
-      fetch: () => _client.fetchHourly(lat: lat, lon: lon),
-    );
-    return Map<String, dynamic>.from(raw as Map<dynamic, dynamic>);
-  }
+  }) =>
+      _cache.getOrFetchDated(
+        key: 'weather_hourly_${lat}_$lon',
+        expiresAt: CacheExpiration.alignedNext(60, 2),
+        forceRefresh: forceRefresh,
+        fetch: () => _client.fetchHourly(lat: lat, lon: lon),
+      );
 
-  Future<Map<String, dynamic>> _fetchDaily(
+  Future<CachedValue> _fetchDaily(
     double lat,
     double lon, {
     bool forceRefresh = false,
-  }) async {
-    final key = 'weather_daily_${lat}_$lon';
-    final raw = await _cache.getOrFetch(
-      key: key,
-      expiresAt: CacheExpiration.alignedNext(360, 5),
-      forceRefresh: forceRefresh,
-      fetch: () => _client.fetchDaily(lat: lat, lon: lon),
-    );
-    return Map<String, dynamic>.from(raw as Map<dynamic, dynamic>);
-  }
+  }) =>
+      _cache.getOrFetchDated(
+        key: 'weather_daily_${lat}_$lon',
+        expiresAt: CacheExpiration.alignedNext(360, 5),
+        forceRefresh: forceRefresh,
+        fetch: () => _client.fetchDaily(lat: lat, lon: lon),
+      );
 
-  Future<Map<String, dynamic>> _fetchAirQuality(
+  /// Air quality is not essential: without it the dashboard shows the rest.
+  /// The cache keeps the last good answer when a fetch fails.
+  Future<CachedValue?> _fetchAirQuality(
     double lat,
     double lon, {
     bool forceRefresh = false,
   }) async {
-    final key = 'weather_air_quality_${lat}_$lon';
-    final raw = await _cache.getOrFetch(
-      key: key,
-      expiresAt: CacheExpiration.alignedNext(60, 5),
-      forceRefresh: forceRefresh,
-      // Air quality is non-essential: tolerate failures by returning {} so the
-      // rest of the dashboard still loads.
-      fetch: () async {
-        try {
-          return await _client.fetchAirQuality(lat: lat, lon: lon);
-        } catch (_) {
-          return <String, dynamic>{};
-        }
-      },
-    );
-    return raw == null
-        ? <String, dynamic>{}
-        : Map<String, dynamic>.from(raw as Map<dynamic, dynamic>);
+    try {
+      return await _cache.getOrFetchDated(
+        key: 'weather_air_quality_${lat}_$lon',
+        expiresAt: CacheExpiration.alignedNext(60, 5),
+        forceRefresh: forceRefresh,
+        fetch: () => _client.fetchAirQuality(lat: lat, lon: lon),
+      );
+    } catch (e) {
+      debugPrint('OpenMeteoService: no air quality: $e');
+      return null;
+    }
   }
 }

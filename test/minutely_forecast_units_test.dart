@@ -11,6 +11,10 @@ void main() {
       'precipitation': [0, 0.1, 0.625],
     });
     expect(forecast.precipitation, [0.0, 0.4, 2.5]);
+    // Open-Meteo stamps the end of each 15 minutes; the model keeps the start,
+    // or rain would seem to begin 15 minutes late.
+    expect(forecast.times.last, DateTime.utc(2026, 4, 20, 12, 15));
+    expect(forecast.step, const Duration(minutes: 15));
   });
 
   test('KNMI nowcast values stay mm/h', () {

@@ -1,10 +1,18 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/l10n/l10n.dart';
+import 'package:flutter_weather/models/radar_frame.dart';
 import 'package:flutter_weather/models/weather_models.dart';
+import 'package:flutter_weather/providers/radar_provider.dart';
 import 'package:flutter_weather/providers/weather_provider.dart';
 import 'package:flutter_weather/services/rain_check_runner.dart';
+import 'package:flutter_weather/services/rain_forecast_analyzer.dart';
 import 'package:flutter_weather/utils/result.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import 'support/fakes.dart';
 
 class _FakeWeatherProvider implements WeatherProvider {
   _FakeWeatherProvider({this.minutelyResult});
@@ -42,6 +50,37 @@ class _FakeWeatherProvider implements WeatherProvider {
   }
 }
 
+/// KNMI's radar for the coming hour in 5-minute steps, or no radar at all.
+class _FakeRadar extends FakeRadarProvider {
+  _FakeRadar([this.mmPerHour]);
+  final List<double>? mmPerHour;
+
+  @override
+  Future<Result<MinutelyForecast?>> fetchPrecipitationSeries({
+    required double lat,
+    required double lon,
+    required List<RadarFrame> frames,
+  }) async => Result.ok(
+    mmPerHour == null
+        ? null
+        : MinutelyForecast(
+            times: [for (final f in frames) f.time],
+            precipitation: mmPerHour!,
+            isRadar: true,
+          ),
+  );
+}
+
+Future<RainForecast?> _check({
+  required WeatherProvider weatherProvider,
+  RadarProvider? radarProvider,
+  DateTime? nowUtcOverride,
+}) => RainCheckRunner.check(
+  weatherProvider: weatherProvider,
+  radarProvider: radarProvider ?? _FakeRadar(),
+  nowUtcOverride: nowUtcOverride,
+);
+
 void main() {
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
@@ -50,9 +89,17 @@ void main() {
 
   test('returns null when no location is saved', () async {
     final fakeProvider = _FakeWeatherProvider();
-    final result = await RainCheckRunner.check(weatherProvider: fakeProvider);
+    final result = await _check(weatherProvider: fakeProvider);
 
     expect(result, isNull);
+    expect(fakeProvider.lastLat, isNull);
+  });
+
+  test('checks nothing after the user turned alerts off', () async {
+    await RainCheckRunner.saveLocation(52.3676, 4.9041, name: 'Amsterdam');
+    await RainCheckRunner.setAlertsEnabled(false);
+    final fakeProvider = _FakeWeatherProvider();
+    expect(await _check(weatherProvider: fakeProvider), isNull);
     expect(fakeProvider.lastLat, isNull);
   });
 
@@ -62,7 +109,7 @@ void main() {
       minutelyResult: Result.err(Exception('Network error')),
     );
 
-    final result = await RainCheckRunner.check(weatherProvider: fakeProvider);
+    final result = await _check(weatherProvider: fakeProvider);
     expect(result, isNull);
     expect(fakeProvider.lastLat, 52.3676);
     expect(fakeProvider.lastLon, 4.9041);
@@ -70,7 +117,7 @@ void main() {
   });
 
   test('returns forecast and dedupes on subsequent check for same event', () async {
-    await RainCheckRunner.saveLocation(52.3676, 4.9041);
+    await RainCheckRunner.saveLocation(52.3676, 4.9041, name: 'Amsterdam');
 
     final now = DateTime.utc(2024, 6, 1, 12);
     final rainStart = now.add(const Duration(minutes: 10));
@@ -79,17 +126,15 @@ void main() {
       minutelyResult: Result.ok(
         MinutelyForecast(
           times: [
-            now,
-            rainStart,
-            rainStart.add(const Duration(minutes: 15)),
+            for (var i = 0; i < 5; i++) now.add(Duration(minutes: i * 10)),
           ],
-          precipitation: const [0.0, 1.5, 2.0],
+          precipitation: const [0.0, 1.5, 2.0, 2.0, 0.0],
         ),
       ),
     );
 
     // First check finds imminent rain and notifies
-    final firstResult = await RainCheckRunner.check(
+    final firstResult = await _check(
       weatherProvider: fakeProvider,
       nowUtcOverride: now,
     );
@@ -98,12 +143,108 @@ void main() {
     expect(firstResult!.startUtc, rainStart);
     expect(firstResult.duration, const Duration(minutes: 30));
 
+    expect(
+      rainNotificationTitle(
+        lookupAppLocalizations(const Locale('en')),
+        firstResult,
+      ),
+      'Amsterdam: Rain in 10 min',
+    );
+
     // Second check within same event is deduped
-    final secondResult = await RainCheckRunner.check(
+    final secondResult = await _check(
       weatherProvider: fakeProvider,
       nowUtcOverride: now.add(const Duration(minutes: 2)),
     );
 
     expect(secondResult, isNull);
+  });
+
+  test('a shower whose start moves a little is not announced twice', () async {
+    await RainCheckRunner.saveLocation(52, 5);
+    final now = DateTime.utc(2024, 6, 1, 12);
+    Future<RainForecast?> checkWithRainAt(int minutes, {int after = 0}) {
+      final checkedAt = now.add(Duration(minutes: after));
+      final start = now.add(Duration(minutes: minutes));
+      return _check(
+        nowUtcOverride: checkedAt,
+        weatherProvider: _FakeWeatherProvider(
+          minutelyResult: Result.ok(
+            MinutelyForecast(
+              times: [checkedAt, start, start.add(const Duration(minutes: 15))],
+              precipitation: const [0, 1.5, 0],
+            ),
+          ),
+        ),
+      );
+    }
+
+    expect(await checkWithRainAt(15), isNotNull);
+    expect(await checkWithRainAt(30, after: 10), isNull);
+    expect(await checkWithRainAt(200, after: 180), isNotNull);
+  });
+
+  group('with KNMI radar', () {
+    final now = DateTime.utc(2024, 6, 1, 12);
+    _FakeWeatherProvider model(List<double> rain, {List<double> snow = const []}) =>
+        _FakeWeatherProvider(
+          minutelyResult: Result.ok(
+            MinutelyForecast(
+              times: [
+                for (var i = 0; i < rain.length; i++)
+                  now.add(Duration(minutes: i * 15)),
+              ],
+              precipitation: rain,
+              snowfall: snow,
+            ),
+          ),
+        );
+    List<double> radarRain(int from, int to) => [
+      for (var i = 0; i < 12; i++) i >= from && i < to ? 2.0 : 0.0,
+    ];
+
+    test('the radar decides, not the model', () async {
+      await RainCheckRunner.saveLocation(52, 5);
+      expect(
+        await _check(
+          weatherProvider: model([0, 5, 5, 0]),
+          radarProvider: _FakeRadar(radarRain(0, 0)),
+          nowUtcOverride: now,
+        ),
+        isNull,
+      );
+      final shower = await _check(
+        weatherProvider: model([0, 0, 0, 0]),
+        radarProvider: _FakeRadar(radarRain(4, 7)),
+        nowUtcOverride: now,
+      );
+      expect(shower?.untilStart, const Duration(minutes: 20));
+      expect(shower?.duration, const Duration(minutes: 15));
+    });
+
+    test('the model adds snow, and the rain after the hour', () async {
+      await RainCheckRunner.saveLocation(52, 5);
+      final snow = await _check(
+        weatherProvider: model(
+          [0, 1, 1, 1, 1, 1, 0, 0],
+          snow: [0, 1, 1, 1, 1, 1, 0, 0],
+        ),
+        radarProvider: _FakeRadar(radarRain(3, 12)),
+        nowUtcOverride: now,
+      );
+      expect(snow?.isSnow, isTrue);
+      expect(snow?.duration, const Duration(minutes: 75));
+    });
+
+    test('without an answer from KNMI the model decides', () async {
+      await RainCheckRunner.saveLocation(52, 5);
+      expect(
+        await _check(
+          weatherProvider: model([0, 5, 5, 0]),
+          nowUtcOverride: now,
+        ),
+        isNotNull,
+      );
+    });
   });
 }
