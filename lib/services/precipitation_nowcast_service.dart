@@ -260,9 +260,10 @@ class PrecipitationNowcastService {
       ];
     }
     if (frames.isEmpty || minutely.times.isEmpty) return frames;
-    // Also the last measured image, just before the series starts.
+    // Also what was measured just before the series starts: it shows where the
+    // rain comes from.
     final start = minutely.times.first.subtract(
-      const Duration(minutes: interval - 1),
+      KnmiRadarConstants.shownHistory,
     );
     final end = minutely.times.last;
     return [

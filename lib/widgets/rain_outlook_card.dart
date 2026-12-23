@@ -1,12 +1,14 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/models/radar_fusion.dart';
 import '../domain/models/rain_outlook.dart';
 import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../utils/clock_format.dart';
 import '../utils/precipitation_name.dart';
+import '../utils/rain_intensity_scale.dart';
 import '../utils/weather_units.dart';
 
 /// Below this chance (%) the headline says rain is possible, not that it comes.
@@ -20,11 +22,7 @@ String rainOutlookTitle(
   PrecipitationType type = PrecipitationType.rain,
   bool isUncertain = false,
 }) {
-  final precipitation = precipitationName(
-    l10n,
-    outlook.intensity,
-    type: type,
-  );
+  final precipitation = precipitationName(l10n, outlook.intensity, type: type);
   return switch (outlook) {
     RainOutlook(kind: RainOutlookKind.unknown) => l10n.rainOutlookUnknown,
     RainOutlook(kind: RainOutlookKind.dry, :final horizon) => l10n.dryUntil(
@@ -112,6 +110,16 @@ class RainOutlookCard extends StatelessWidget {
           : l10n.nextRainChance(formatTime(next.time), next.chance);
     }
 
+    /// Such as "light rain until 14:35".
+    String shower(RainIntensity intensity, DateTime start, DateTime? end) {
+      final precipitation = _lowerFirst(
+        precipitationName(l10n, intensity, type: weather.typeAt(start)),
+      );
+      return end == null
+          ? precipitation
+          : l10n.precipitationUntil(precipitation, formatTime(end));
+    }
+
     final after = switch (outlook) {
       RainOutlook(kind: RainOutlookKind.unknown) =>
         l10n.rainOutlookUnknownDetail,
@@ -121,19 +129,12 @@ class RainOutlookCard extends StatelessWidget {
       RainOutlook(kind: RainOutlookKind.drops, :final horizon) => nextRain(
         otherwise: l10n.dropsDetail(formatTime(horizon!)),
       ),
-      RainOutlook(:final end?, :final next?) => (outlook.hasDropsAfter
-          ? l10n.dropsThen
-          : l10n.dryThen)(
-        formatTime(end),
-        formatTime(next.start),
-        _lowerFirst(
-          precipitationName(
-            l10n,
-            next.intensity,
-            type: weather.typeAt(next.start),
-          ),
+      RainOutlook(:final end?, :final next?) =>
+        (outlook.hasDropsAfter ? l10n.dropsThen : l10n.dryThen)(
+          formatTime(end),
+          formatTime(next.start),
+          shower(next.intensity, next.start, next.end),
         ),
-      ),
       RainOutlook(:final end?) =>
         outlook.hasDropsAfter
             ? l10n.untilThenDrops(formatTime(end))
@@ -184,47 +185,45 @@ class RainOutlookCard extends StatelessWidget {
           )
         : null;
     final answer = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    // Screen readers tell when the answer changes.
-                    liveRegion: true,
-                    child: Text(
-                      title,
-                      style: text.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: foreground,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    detail,
-                    style: text.bodyMedium?.copyWith(
-                      color: isWet ? foreground : colors.onSurfaceVariant,
-                    ),
-                  ),
-                  if (weather.minutely.fetchedAt ?? weather.updatedAt
-                      case final updated?) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      [
-                        l10n.updatedFrom(
-                          formatTime(updated),
-                          weather.minutely.isRadar
-                              ? l10n.sourceRadar
-                              : 'Open-Meteo',
-                        ),
-                        if (isRadarLoading && !weather.minutely.isRadar)
-                          l10n.loadingRadar,
-                      ].join(' · '),
-                      style: text.bodySmall?.copyWith(
-                        color: isWet ? foreground : colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
-              );
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          // Screen readers tell when the answer changes.
+          liveRegion: true,
+          child: Text(
+            title,
+            style: text.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: foreground,
+            ),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          detail,
+          style: text.bodyMedium?.copyWith(
+            color: isWet ? foreground : colors.onSurfaceVariant,
+          ),
+        ),
+        if (weather.minutely.fetchedAt ?? weather.updatedAt
+            case final updated?) ...[
+          const SizedBox(height: 4),
+          Text(
+            [
+              l10n.updatedFrom(
+                formatTime(updated),
+                weather.minutely.isRadar ? l10n.sourceRadar : 'Open-Meteo',
+              ),
+              if (isRadarLoading && !weather.minutely.isRadar)
+                l10n.loadingRadar,
+            ].join(' · '),
+            style: text.bodySmall?.copyWith(
+              color: isWet ? foreground : colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
+    );
 
     return Semantics(
       container: true,

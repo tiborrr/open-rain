@@ -192,7 +192,11 @@ void main() {
   test('a shower whose start moves a little is not announced twice', () async {
     await RainCheckRunner.saveLocation(52, 5);
     final now = DateTime.utc(2024, 6, 1, 12);
-    Future<RainForecast?> checkWithRainAt(int minutes, {int after = 0}) {
+    Future<RainForecast?> checkWithRainAt(
+      int minutes, {
+      int after = 0,
+      double rain = 1.5,
+    }) {
       final checkedAt = now.add(Duration(minutes: after));
       final start = now.add(Duration(minutes: minutes));
       return _check(
@@ -201,7 +205,7 @@ void main() {
           minutelyResult: Result.ok(
             MinutelyForecast(
               times: [checkedAt, start, start.add(const Duration(minutes: 15))],
-              precipitation: const [0, 1.5, 0],
+              precipitation: [0, rain, 0],
             ),
           ),
         ),
@@ -210,6 +214,10 @@ void main() {
 
     expect(await checkWithRainAt(15), isNotNull);
     expect(await checkWithRainAt(30, after: 10), isNull);
+    // Heavier than the user was told is news, but only once.
+    expect(await checkWithRainAt(30, after: 12, rain: 15), isNotNull);
+    expect(await checkWithRainAt(30, after: 14, rain: 15), isNull);
+    expect(await checkWithRainAt(30, after: 16), isNull);
     expect(await checkWithRainAt(200, after: 180), isNotNull);
   });
 

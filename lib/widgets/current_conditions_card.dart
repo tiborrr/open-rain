@@ -37,7 +37,6 @@ class CurrentConditionsCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final code = weatherCode ?? current.weatherCode;
     final description = WeatherUtils.getWeatherDescription(l10n, code);
-    String decimal(double value) => WeatherUtils.formatDecimal(l10n, value, 1);
 
     final stats = [
       if (current.windSpeed case final wind?)
@@ -54,8 +53,10 @@ class CurrentConditionsCard extends StatelessWidget {
       _ConditionStat(
         icon: Symbols.rainy_rounded,
         label: l10n.currentRainLabel,
-        value:
-            '${decimal(radarMmPerHour ?? current.precipitationMmPerHour)} mm/h',
+        value: units.rainRate(
+          l10n,
+          radarMmPerHour ?? current.precipitationMmPerHour,
+        ),
       ),
       _ConditionStat(
         icon: Symbols.humidity_percentage_rounded,

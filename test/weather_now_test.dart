@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/domain/models/radar_fusion.dart';
 import 'package:flutter_weather/domain/models/weather_models.dart';
 
 import 'support/fakes.dart';
@@ -59,6 +60,23 @@ void main() {
     expect(codeNow(73, 1), 73, reason: 'snow');
     expect(codeNow(95, 0), 95, reason: 'thunderstorm');
     expect(codeNow(3, 5, isRadar: false), 3);
+  });
+
+  test('a large chance of rain is not a plain cloud', () {
+    final now = DateTime.now().toUtc();
+    final hour = DateTime.utc(now.year, now.month, now.day, now.hour);
+    final hourly = fakeWeather()
+        .copyWith(
+          hourly: HourlyForecast(
+            times: [for (var i = 6; i < 9; i++) hour.add(Duration(hours: i))],
+            temperatures: [8, 8, -3],
+            weatherCodes: [3, 3, 3],
+            rainChances: [45, 90, 90],
+          ),
+        )
+        .hourlyFrom(now);
+    expect(hourly.weatherCodes, [3, 51, 71]);
+    expect(hourly.onRadar, isEmpty);
   });
 
   group('the forecast agrees with the headline', () {

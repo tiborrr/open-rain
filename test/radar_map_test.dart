@@ -58,7 +58,10 @@ void main() {
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: MediaQuery(
-            data: const MediaQueryData(alwaysUse24HourFormat: true),
+            data: const MediaQueryData(
+              size: Size(400, 800),
+              alwaysUse24HourFormat: true,
+            ),
             child: Scaffold(
               body: RadarMap(
                 lat: lat,
@@ -134,6 +137,25 @@ void main() {
     controller.pause();
     await load(tester);
     expect(requests, hasLength(4));
+    await close(tester);
+  });
+
+  testWidgets('buttons zoom and enlarge the map', (tester) async {
+    controller.updateFrames(_frames(), now: _start);
+    await show(tester);
+    await load(tester);
+    final before = tester.getSize(find.byType(FlutterMap)).height;
+    expect(find.byTooltip('Center map'), findsNothing);
+    await tester.tap(find.byTooltip('Zoom in'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Center map'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Enlarge map'));
+    await tester.pump();
+    expect(tester.getSize(find.byType(FlutterMap)).height, greaterThan(before));
+    await tester.tap(find.byTooltip('Shrink map'));
+    await tester.pump();
+    expect(tester.getSize(find.byType(FlutterMap)).height, before);
     await close(tester);
   });
 

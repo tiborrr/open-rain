@@ -23,6 +23,9 @@ class RainForecast {
   /// The heaviest it gets.
   final RainIntensity? intensity;
 
+  /// [intensity] as a number, to compare: higher is heavier.
+  int get level => intensity?.index ?? 0;
+
   /// The place the forecast is for, when it has a name.
   final String? placeName;
   final DateTime startUtc;

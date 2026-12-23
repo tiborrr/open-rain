@@ -93,7 +93,7 @@ class HourlyForecastList extends StatelessWidget {
         child: Column(
           children: [
             Text(
-              isNow ? l10n.hourlyNow : ClockFormat.of(context).hour(time),
+              ClockFormat.of(context).hour(time),
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: isNow ? FontWeight.bold : null,
                 color: isNow
@@ -113,7 +113,10 @@ class HourlyForecastList extends StatelessWidget {
               semanticLabel: WeatherUtils.getWeatherDescription(l10n, code),
             ),
             const SizedBox(height: 2),
-            _RainChance(forecast.rainChanceAt(index)),
+            _RainChance(
+              forecast.rainChanceAt(index),
+              isOnRadar: forecast.onRadar.contains(index),
+            ),
             const SizedBox(height: 6),
             Text(
               '${units.degrees(forecast.temperatures[index])}°',
@@ -128,11 +131,13 @@ class HourlyForecastList extends StatelessWidget {
   }
 }
 
-/// The chance of rain, or an empty line of the same height when it is small.
+/// The chance of rain, or that the radar sees it. An empty line of the same
+/// height when the chance is small.
 class _RainChance extends StatelessWidget {
-  const _RainChance(this.chance);
+  const _RainChance(this.chance, {required this.isOnRadar});
 
   final int? chance;
+  final bool isOnRadar;
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +145,7 @@ class _RainChance extends StatelessWidget {
     final chance = this.chance;
     final shown = chance != null && chance >= _minShownRainChance;
     return Text(
-      shown ? '$chance%' : '',
+      isOnRadar ? context.l10n.rainOnRadar : (shown ? '$chance%' : ''),
       semanticsLabel: shown ? context.l10n.rainChance(chance) : null,
       style: theme.textTheme.bodySmall?.copyWith(
         fontWeight: FontWeight.w600,
@@ -255,21 +260,22 @@ class _DailyForecastListState extends State<DailyForecastList> {
       size: 26,
       semanticLabel: WeatherUtils.getWeatherDescription(l10n, code),
     );
+    final chance = _RainChance(
+      forecast.rainChanceAt(index),
+      isOnRadar: forecast.onRadar.contains(index),
+    );
     final rain = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         // Not in the narrow column of large text: that has no columns.
         if (isLargeText)
-          _RainChance(forecast.rainChanceAt(index))
+          chance
         else
-          SizedBox(
-            width: scaler.scale(36),
-            child: _RainChance(forecast.rainChanceAt(index)),
-          ),
+          SizedBox(width: scaler.scale(40), child: chance),
         if (sum != null && sum >= 0.1) ...[
           const SizedBox(width: 8),
           Text(
-            '${WeatherUtils.formatDecimal(l10n, sum, 1)} mm',
+            widget.units.rain(l10n, sum),
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),

@@ -8,6 +8,7 @@ import 'package:flutter_weather/widgets/radar_map.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/support/canned_weather.dart';
 
@@ -75,6 +76,9 @@ void main() {
         ? lostTiles++
         : failTest?.call(details);
     addTearDown(() => debugPrint('KNMI radar tiles that failed: $lostTiles'));
+
+    // The simulator is American, the weather is not.
+    await SharedPreferencesAsync().setBool('use_imperial_units', false);
 
     const weather = String.fromEnvironment('SMOKE_WEATHER');
     final rainNotifications = RainNotificationService();

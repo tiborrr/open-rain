@@ -16,13 +16,13 @@ A Flutter weather app focused on precipitation, featuring an animated radar map 
 - **Rain in words first**: "Light rain from 11:05", "Dry until at least 11:55", or that there is no current forecast
 - **Live radar map** with animated KNMI radar (Royal Netherlands Meteorological Institute), for the Netherlands and surroundings. The map says so when the radar is not available
 - **Rain chart** for the next two hours, synced to the radar
-- **Rain alerts**: a notification shortly before it rains (usually 15 to 30 minutes), based on KNMI's radar, or on Open-Meteo where the radar has no answer. The alerts follow your location, or stay at a city you choose. The app asks for permission only after you turn them on. **iOS & Android:** periodic background checks (subject to OS scheduling). **Web:** checks while the tab is open
+- **Rain alerts**: a notification shortly before it rains (usually 15 to 30 minutes), based on KNMI's radar, or on Open-Meteo where the radar has no answer. The alerts are for your last known location (it moves along while the app is open), or stay at a city you choose. You can turn them off for the night. The app asks for permission only after you turn them on. **iOS & Android:** periodic background checks (subject to OS scheduling). **Web:** checks while the tab is open
 - **Current conditions**: temperature, feels-like, wind, gusts, rain intensity, humidity
 - **Hourly and 14-day forecast** with the chance and amount of rain
 - **Air quality index** (European AQI, PM2.5, ozone)
-- **Heavy rain and heat warnings**, derived from the Open-Meteo forecast
+- **Warnings** for freezing rain, thunderstorms, heavy rain and heat, derived from the Open-Meteo forecast
 - **Your location or any city**, with recent places
-- Celsius or Fahrenheit; light and dark theme; English, Dutch, German and French
+- Metric or US units; light and dark theme; English, Dutch, German and French
 - Works without an API key via anonymous KNMI access
 
 ## Getting Started

@@ -30,6 +30,9 @@ abstract final class KnmiRadarConstants {
   /// How far before wall-clock (UTC) “now” to start the radar frame window.
   static const Duration historyLookback = Duration(minutes: 30);
 
+  /// How much of that the map shows, before the first step of the rain series.
+  static const Duration shownHistory = Duration(minutes: 25);
+
   /// Used when GetCapabilities does not specify an interval (typical nowcast is PT5M).
   static const int defaultFrameIntervalMinutes = 5;
 

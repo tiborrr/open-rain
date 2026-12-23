@@ -55,14 +55,35 @@ class RainOutlook {
   /// The heaviest rain in the coming shower.
   final RainIntensity? intensity;
 
-  /// The start (UTC) and heaviest rain of the shower after [end], if any.
-  final ({DateTime start, RainIntensity intensity})? next;
+  /// The shower after [end], if any. Its times are like [start] and [end].
+  final ({DateTime start, DateTime? end, RainIntensity intensity})? next;
 
   /// When a few drops start to fall (UTC), well before the rain at [start].
   final DateTime? dropsStart;
 
   /// Whether it stays a little wet after [end], until [next] or the [horizon].
   final bool hasDropsAfter;
+
+  /// The shower that starts at step [first] of [ahead]: its last wet step and
+  /// heaviest rain (mm/h). It goes on over breaks of up to [_shortBreak].
+  static ({int last, double peak}) _shower(
+    MinutelyForecast forecast,
+    List<int> ahead,
+    int first,
+    bool Function(int) isWet,
+  ) {
+    var last = first;
+    var peak = forecast.precipitation[first];
+    for (final i in ahead.where((i) => i > first && isWet(i))) {
+      final dry = forecast.times[i].difference(
+        forecast.times[last].add(forecast.step),
+      );
+      if (dry > _shortBreak) break;
+      last = i;
+      peak = math.max(peak, forecast.precipitation[i]);
+    }
+    return (last: last, peak: peak);
+  }
 
   factory RainOutlook.from(MinutelyForecast forecast, DateTime nowUtc) {
     final step = forecast.step;
@@ -90,25 +111,12 @@ class RainOutlook {
       );
     }
 
-    var lastWet = first;
-    var peak = forecast.precipitation[first];
-    for (final i in ahead.where((i) => i > first && isWet(i))) {
-      final dry = forecast.times[i].difference(
-        forecast.times[lastWet].add(step),
-      );
-      if (dry > _shortBreak) break;
-      lastWet = i;
-      if (forecast.precipitation[i] > peak) peak = forecast.precipitation[i];
-    }
-
-    // The shower after this one, up to its own next dry spell.
+    final (last: lastWet, :peak) = _shower(forecast, ahead, first, isWet);
     final nextWet = ahead.where((i) => i > lastWet && isWet(i)).firstOrNull;
-    var nextPeak = 0.0;
-    if (nextWet != null) {
-      for (final i in ahead.skipWhile((i) => i < nextWet).takeWhile(isWet)) {
-        nextPeak = math.max(nextPeak, forecast.precipitation[i]);
-      }
-    }
+    final next = nextWet == null
+        ? null
+        : _shower(forecast, ahead, nextWet, isWet);
+    final nextEnd = next == null ? null : forecast.times[next.last].add(step);
 
     final after = ahead
         .where((i) => i > lastWet && (nextWet == null || i < nextWet))
@@ -142,7 +150,8 @@ class RainOutlook {
           ? null
           : (
               start: forecast.times[nextWet],
-              intensity: RainIntensity.of(nextPeak),
+              end: nextEnd!.isBefore(horizon) ? nextEnd : null,
+              intensity: RainIntensity.of(next!.peak),
             ),
       dropsStart: dropsStart,
       // A break counts as dry when most of it is.

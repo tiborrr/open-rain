@@ -37,6 +37,8 @@ void main() {
             'lon': _utrecht['longitude'],
             'name': 'Utrecht',
           }),
+          // The test device is American.
+          'use_imperial_units': false,
         });
     MapLibrePlatform.instance = _NoBasemap();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

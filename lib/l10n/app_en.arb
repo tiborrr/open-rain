@@ -133,10 +133,6 @@
   "@next24Hours": {
     "description": "Heading of the hourly forecast, in capitals."
   },
-  "hourlyNow": "Now",
-  "@hourlyNow": {
-    "description": "Hourly forecast: label of the current hour, in place of its time."
-  },
   "dailyOutlookHeading": "14-DAY OUTLOOK",
   "@dailyOutlookHeading": {
     "description": "Heading of the daily forecast, in capitals."
@@ -596,9 +592,9 @@
   "@radarTimeControl": {
     "description": "Read aloud: name of the control that moves the radar in time."
   },
-  "radarTimeValue": "{time}, {intensity} millimetres per hour",
+  "radarTimeValue": "{time}, {intensity}",
   "@radarTimeValue": {
-    "description": "Read aloud: the time of the radar image and how hard it rains then.",
+    "description": "Screen readers: the time of the radar and the rain then, such as \"13:20, 0.4 mm/h\".",
     "placeholders": {
       "time": {
         "type": "String"
@@ -608,9 +604,9 @@
       }
     }
   },
-  "chartSummary": "Rain chart. {outlook}. At most {peak} millimetres per hour.",
+  "chartSummary": "Rain chart. {outlook}. At most {peak}.",
   "@chartSummary": {
-    "description": "Read aloud: what the rain chart shows.",
+    "description": "Screen readers: what the chart shows. {peak} is such as \"0.4 mm/h\".",
     "placeholders": {
       "outlook": {
         "type": "String"
@@ -750,7 +746,7 @@
       }
     }
   },
-  "imperialUnits": "Fahrenheit and mph",
+  "imperialUnits": "Fahrenheit, mph and inches",
   "@imperialUnits": {
     "description": "Settings: switch for units."
   },
@@ -896,9 +892,17 @@
       }
     }
   },
-  "rainAlertsQuiet": "No alerts between 22:00 and 07:00",
+  "rainAlertsQuiet": "No alerts between {from} and {until}",
   "@rainAlertsQuiet": {
-    "description": "Setting: no rain alerts at night"
+    "description": "Setting: no rain alerts at night",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "until": {
+        "type": "String"
+      }
+    }
   },
   "showKey": "Show key",
   "@showKey": {
@@ -907,5 +911,46 @@
   "hideKey": "Hide key",
   "@hideKey": {
     "description": "Button that hides the API key"
+  },
+  "precipitationUntil": "{precipitation} until {time}",
+  "@precipitationUntil": {
+    "description": "Under the headline: the second shower and its end, as in \"Dry 13:50–14:10, then light rain until 14:35\". {precipitation} is such as \"light rain\".",
+    "placeholders": {
+      "precipitation": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "rainAlertsForDevice": "Alerts for {place}, your last known location. Open the app after you travel to update it.",
+  "@rainAlertsForDevice": {
+    "description": "Settings: the place the rain alerts are for, when they follow the device.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "zoomIn": "Zoom in",
+  "@zoomIn": {
+    "description": "Map button"
+  },
+  "zoomOut": "Zoom out",
+  "@zoomOut": {
+    "description": "Map button"
+  },
+  "enlargeMap": "Enlarge map",
+  "@enlargeMap": {
+    "description": "Map button that makes the map higher"
+  },
+  "shrinkMap": "Shrink map",
+  "@shrinkMap": {
+    "description": "Map button that makes the map as high as before"
+  },
+  "rainOnRadar": "Radar",
+  "@rainOnRadar": {
+    "description": "Short label in place of the chance of rain, when the radar sees the rain coming. At most 6 letters."
   }
 }

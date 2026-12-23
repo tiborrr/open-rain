@@ -10,7 +10,7 @@ import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../utils/clock_format.dart';
 import '../utils/rain_intensity_scale.dart';
-import '../utils/weather_utils.dart';
+import '../utils/weather_units.dart';
 import 'rain_outlook_card.dart';
 import 'section_header.dart';
 
@@ -49,6 +49,8 @@ class PrecipitationChart extends StatelessWidget {
   final Duration utcOffset;
   final bool isRadarLoading;
 
+  final WeatherUnits units;
+
   /// The headline of the dashboard, for screen readers.
   final String? outlookTitle;
 
@@ -60,6 +62,7 @@ class PrecipitationChart extends StatelessWidget {
     this.utcOffset = Duration.zero,
     this.isRadarLoading = false,
     this.outlookTitle,
+    this.units = WeatherUnits.metric,
   });
 
   @override
@@ -96,6 +99,7 @@ class PrecipitationChart extends StatelessWidget {
             forecast: forecast,
             controller: controller,
             utcOffset: utcOffset,
+            units: units,
             summary: l10n.chartSummary(
               outlookTitle ??
                   rainOutlookTitle(
@@ -104,7 +108,7 @@ class PrecipitationChart extends StatelessWidget {
                     formatTime: (utc) =>
                         ClockFormat.of(context).time(utc.add(utcOffset)),
                   ),
-              WeatherUtils.formatDecimal(l10n, peak, 1),
+              units.rainRate(l10n, peak),
             ),
             child: SizedBox(
               height:
@@ -120,6 +124,7 @@ class PrecipitationChart extends StatelessWidget {
                   nowUtc: localNow.subtract(utcOffset),
                   utcOffset: utcOffset,
                   peak: peak,
+                  units: units,
                 ),
               ),
             ),
@@ -232,6 +237,7 @@ class _RainPlot extends StatelessWidget {
     required this.nowUtc,
     required this.utcOffset,
     required this.peak,
+    required this.units,
   });
 
   final MinutelyForecast forecast;
@@ -239,6 +245,7 @@ class _RainPlot extends StatelessWidget {
   final DateTime nowUtc;
   final Duration utcOffset;
   final double peak;
+  final WeatherUnits units;
 
   static double axisHeight(BuildContext context) => MediaQuery.textScalerOf(
     context,
@@ -255,9 +262,9 @@ class _RainPlot extends StatelessWidget {
     final shown = [
       ...forecast.times,
       nowUtc,
-      ?controller.frames.firstOrNull?.time,
-      ?controller.frames.lastOrNull?.time,
       if (forecast.times.isEmpty) ...[
+        ?controller.frames.firstOrNull?.time,
+        ?controller.frames.lastOrNull?.time,
         nowUtc.subtract(_PrecipitationChartLayout.emptyStatePastExtent),
         nowUtc.add(_PrecipitationChartLayout.emptyStateFutureExtent),
       ],
@@ -276,6 +283,7 @@ class _RainPlot extends StatelessWidget {
           extraLinesData: _lines(
             context,
             constraints.maxWidth / math.max(maxX - minX, 1),
+            minX,
           ),
           titlesData: _axis(context, maxX - minX, constraints.maxWidth),
           gridData: const FlGridData(show: false),
@@ -341,14 +349,19 @@ class _RainPlot extends StatelessWidget {
               Align(
                 alignment: Alignment(-1, 1 - 2 * y / maxY),
                 widthFactor: 1,
-                child: Text(
-                  switch (level) {
-                    RainIntensity.light => l10n.rainLight,
-                    RainIntensity.moderate => l10n.rainModerate,
-                    RainIntensity.heavy => l10n.rainHeavy,
-                  },
-                  style: style,
-                  textScaler: TextScaler.noScaling,
+                // [Align] keeps the text inside; this puts its middle on the
+                // line.
+                child: FractionalTranslation(
+                  translation: Offset(0, 0.5 - y / maxY),
+                  child: Text(
+                    switch (level) {
+                      RainIntensity.light => l10n.rainLight,
+                      RainIntensity.moderate => l10n.rainModerate,
+                      RainIntensity.heavy => l10n.rainHeavy,
+                    },
+                    style: style,
+                    textScaler: TextScaler.noScaling,
+                  ),
                 ),
               ),
         ],
@@ -391,8 +404,10 @@ class _RainPlot extends StatelessWidget {
               ),
               children: [
                 TextSpan(
-                  text:
-                      '${WeatherUtils.formatDecimal(l10n, RainIntensityScale.fromChartY(spot.y), 1)} mm/h',
+                  text: units.rainRate(
+                    l10n,
+                    RainIntensityScale.fromChartY(spot.y),
+                  ),
                   style: TextStyle(
                     color: colors.onInverseSurface,
                     fontWeight: FontWeight.bold,
@@ -434,7 +449,11 @@ class _RainPlot extends StatelessWidget {
     );
   }
 
-  ExtraLinesData _lines(BuildContext context, double pixelsPerMs) {
+  ExtraLinesData _lines(
+    BuildContext context,
+    double pixelsPerMs,
+    double minX,
+  ) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final labelStyle = _labelStyle(context);
@@ -472,7 +491,8 @@ class _RainPlot extends StatelessWidget {
             labelResolver: (_) => l10n.chartNow,
           ),
         ),
-        if (controller.currentFrame case final frame? when controller.hasImages)
+        // The past is not on the chart, only on the radar.
+        if (frame != null && _x(frame.time) >= minX)
           VerticalLine(
             x: _x(frame.time),
             color: colors.primary,
@@ -537,6 +557,7 @@ class _ChartSemantics extends StatelessWidget {
     required this.forecast,
     required this.controller,
     required this.utcOffset,
+    required this.units,
     required this.summary,
     required this.child,
   });
@@ -544,6 +565,7 @@ class _ChartSemantics extends StatelessWidget {
   final MinutelyForecast forecast;
   final RadarController controller;
   final Duration utcOffset;
+  final WeatherUnits units;
   final String summary;
   final Widget child;
 
@@ -580,15 +602,14 @@ class _ChartSemantics extends StatelessWidget {
   String _valueAt(BuildContext context, int index) {
     final frames = controller.frames;
     final time = frames[index.clamp(0, frames.length - 1)].time;
-    final nearest = forecast.nearestTimeUtcToMillis(
-      time.millisecondsSinceEpoch,
-    );
-    final intensity = nearest == null
-        ? 0.0
-        : forecast.precipitation[forecast.times.indexOf(nearest)];
-    return context.l10n.radarTimeValue(
-      ClockFormat.of(context).time(time.add(utcOffset)),
-      WeatherUtils.formatDecimal(context.l10n, intensity, 1),
-    );
+    final clock = ClockFormat.of(context).time(time.add(utcOffset));
+    final intensity = forecast.intensityAt(time);
+    // The radar also shows what was measured before the series starts.
+    return intensity == null
+        ? clock
+        : context.l10n.radarTimeValue(
+            clock,
+            units.rainRate(context.l10n, intensity),
+          );
   }
 }

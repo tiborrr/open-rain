@@ -18,8 +18,9 @@ abstract class SettingsRepository {
   Future<List<LocationResult>> getRecentPlaces();
   Future<void> saveRecentPlaces(List<LocationResult> places);
 
-  /// Fahrenheit and mph instead of Celsius and km/h.
-  Future<bool> getUseImperialUnits();
+  /// Fahrenheit, mph and inches instead of Celsius, km/h and mm, or `null` when
+  /// the user did not choose.
+  Future<bool?> getUseImperialUnits();
   Future<void> saveUseImperialUnits(bool useImperial);
 }
 
@@ -39,11 +40,11 @@ class SharedPreferencesSettingsRepository implements SettingsRepository {
   static const String _imperialUnitsKey = 'use_imperial_units';
 
   @override
-  Future<bool> getUseImperialUnits() async {
+  Future<bool?> getUseImperialUnits() async {
     try {
-      return await _prefs.getBool(_imperialUnitsKey) ?? false;
+      return await _prefs.getBool(_imperialUnitsKey);
     } catch (_) {
-      return false;
+      return null;
     }
   }
 

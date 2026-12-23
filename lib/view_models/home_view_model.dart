@@ -110,7 +110,9 @@ class HomeViewModel extends ChangeNotifier {
   bool _mayAskPermission = false;
   bool _hasAskedPermission = false;
   bool _needsLocationChoice = false;
-  WeatherUnits _units = WeatherUnits.metric;
+  WeatherUnits _units = WeatherUnits.forLocale(
+    PlatformDispatcher.instance.locale,
+  );
   LocationSelection? _manualLocation;
 
   /// Set by [refresh] so the *next* dashboard load bypasses the radar cache.
@@ -356,7 +358,9 @@ class HomeViewModel extends ChangeNotifier {
     final recent = await _settingsRepository.getRecentPlaces();
     final useImperial = await _settingsRepository.getUseImperialUnits();
     if (_disposed) return;
-    if (useImperial) _units = WeatherUnits.imperial;
+    if (useImperial != null) {
+      _units = useImperial ? WeatherUnits.imperial : WeatherUnits.metric;
+    }
     // The user may already have picked a place while this was loading.
     if (_recentPlaces.isEmpty) _recentPlaces = recent;
     if (place != null && _useGps && _manualLocation == null) {
@@ -484,6 +488,7 @@ class HomeViewModel extends ChangeNotifier {
     _forceRadarRefresh = false;
 
     final completer = _pendingLoad = Completer<Result<void>>();
+    var hasError = false;
 
     _nowcastSubscription = _nowcastService
         .getNowcast(
@@ -493,12 +498,17 @@ class HomeViewModel extends ChangeNotifier {
         )
         .listen(
           (nowcast) {
+            // Saved weather comes first. After a failed update that is what is
+            // on screen already, so the notice stays until newer weather is in.
+            final isStillOld =
+                updateFailed &&
+                nowcast.weather.updatedAt == _weatherData?.updatedAt;
             showPlace();
             if (nowcast.frames.isNotEmpty) {
               _radarFrames = nowcast.frames;
             }
             _weatherData = nowcast.weather;
-            _loadFailed = false;
+            _loadFailed = isStillOld;
             _isRadarLoading = nowcast.isRadarLoading;
             if (!nowcast.isRadarLoading) {
               _isUserRefreshPending = false;
@@ -510,6 +520,7 @@ class HomeViewModel extends ChangeNotifier {
             }
           },
           onError: (Object error) {
+            hasError = true;
             debugPrint('Nowcast stream error: $error');
             _loadFailed = true;
             _isRadarLoading = false;
@@ -522,7 +533,10 @@ class HomeViewModel extends ChangeNotifier {
             }
           },
           onDone: () {
-            if (_isRadarLoading || _isUserRefreshPending) {
+            // Now the weather itself tells whether it is old.
+            final hadFailed = _loadFailed;
+            if (!hasError) _loadFailed = false;
+            if (hadFailed || _isRadarLoading || _isUserRefreshPending) {
               _isRadarLoading = false;
               _isUserRefreshPending = false;
               notifyListeners();

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -16,7 +17,7 @@ import '../theme.dart';
 import '../utils/clock_format.dart';
 import '../utils/radar_image.dart';
 import '../utils/radar_palette.dart';
-import '../utils/weather_utils.dart';
+import '../utils/weather_units.dart';
 import 'basemap_layer.dart';
 
 /// The map with the rain radar.
@@ -37,6 +38,7 @@ class RadarMap extends StatefulWidget {
 
   /// A higher map, for wide screens.
   final bool isTall;
+  final WeatherUnits units;
 
   /// Opens the setting for the user's own KNMI key.
   final VoidCallback? onUseOwnKey;
@@ -51,6 +53,7 @@ class RadarMap extends StatefulWidget {
     this.utcOffset = Duration.zero,
     this.onUseOwnKey,
     this.isTall = false,
+    this.units = WeatherUnits.metric,
   });
 
   @override
@@ -74,6 +77,15 @@ class _RadarMapState extends State<RadarMap> {
   Timer? _gestureHintTimer;
 
   static const double _initialZoom = 8.0;
+
+  /// The whole radar area, and about one town.
+  static const double _minZoom = 5;
+  static const double _maxZoom = 12;
+
+  /// How long one radar image takes to fade into the next.
+  static const Duration _fade = Duration(milliseconds: 300);
+
+  bool _isEnlarged = false;
 
   static const double _height = 260;
   static const double _tallHeight = 400;
@@ -101,6 +113,23 @@ class _RadarMapState extends State<RadarMap> {
     if (frame == null) return false;
     return widget.provider.getLayerConfig(frame).apiClient?.isOverQuota ??
         false;
+  }
+
+  void _zoom(double levels) {
+    final camera = _mapController.camera;
+    _mapController.move(
+      camera.center,
+      (camera.zoom + levels).clamp(_minZoom, _maxZoom),
+    );
+    setState(() => _isMoved = true);
+  }
+
+  /// Most of the screen, but with some page around it to scroll.
+  double _mapHeight(BuildContext context) {
+    final height = widget.isTall ? _tallHeight : _height;
+    return _isEnlarged
+        ? math.max(height, MediaQuery.sizeOf(context).height * 0.65)
+        : height;
   }
 
   void _recenter() {
@@ -222,7 +251,7 @@ class _RadarMapState extends State<RadarMap> {
       onPointerCancel: (_) => _pointers--,
       onPointerMove: _onPointerMove,
       child: Container(
-        height: widget.isTall ? _tallHeight : _height,
+        height: _mapHeight(context),
         decoration: const BoxDecoration(
           borderRadius: BorderRadius.only(
             topLeft: Radius.circular(AppTheme.borderRadius),
@@ -246,6 +275,8 @@ class _RadarMapState extends State<RadarMap> {
                     backgroundColor: BasemapLayer.background(
                       Theme.of(context).brightness,
                     ),
+                    minZoom: _minZoom,
+                    maxZoom: _maxZoom,
                     backgroundGridOptions: null,
                     interactionOptions: InteractionOptions(
                       flags: _interactions,
@@ -259,8 +290,6 @@ class _RadarMapState extends State<RadarMap> {
                   children: [
                     if (!BasemapLayer.isTransparent) const BasemapLayer(),
                     ..._buildRadarLayers(context),
-                    // Over the rain, so that place names stay readable.
-                    if (BasemapLayer.isTransparent) const BasemapLayer(),
                     MarkerLayer(
                       markers: [
                         Marker(
@@ -294,6 +323,8 @@ class _RadarMapState extends State<RadarMap> {
                         ),
                       ],
                     ),
+                    // Over the rain and the ring, so that place names stay readable.
+                    if (BasemapLayer.isTransparent) const BasemapLayer(),
                   ],
                 ),
               ),
@@ -317,6 +348,34 @@ class _RadarMapState extends State<RadarMap> {
                   ),
                 ),
               ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Column(
+                children: [
+                  MapButton(
+                    tooltip: _isEnlarged
+                        ? context.l10n.shrinkMap
+                        : context.l10n.enlargeMap,
+                    icon: Icon(
+                      _isEnlarged ? Icons.close_fullscreen : Icons.open_in_full,
+                      size: 20,
+                    ),
+                    onPressed: () => setState(() => _isEnlarged = !_isEnlarged),
+                  ),
+                  MapButton(
+                    tooltip: context.l10n.zoomIn,
+                    icon: const Icon(Icons.add, size: 20),
+                    onPressed: () => _zoom(1),
+                  ),
+                  MapButton(
+                    tooltip: context.l10n.zoomOut,
+                    icon: const Icon(Icons.remove, size: 20),
+                    onPressed: () => _zoom(-1),
+                  ),
+                ],
+              ),
+            ),
             if (_isMoved)
               Positioned(
                 top: 4,
@@ -342,7 +401,7 @@ class _RadarMapState extends State<RadarMap> {
     listenable: widget.controller,
     builder: (context, _) => _shownState == RadarImageState.missing
         ? const SizedBox.shrink()
-        : const _RadarLegend(),
+        : _RadarLegend(units: widget.units),
   );
 
   /// The bottom of the map: a message when there is something to know.
@@ -422,8 +481,9 @@ class _RadarMapState extends State<RadarMap> {
     return [
       for (final frame in frames)
         if (_mountedFrameIds.contains(frame.frameId))
-          Opacity(
+          AnimatedOpacity(
             key: ValueKey(frame.frameId),
+            duration: _fade,
             opacity:
                 frame == shown && _stateOf(frame) != RadarImageState.missing
                 ? (BasemapLayer.isTransparent ? 0.9 : 0.7)
@@ -557,7 +617,9 @@ class _MapStatus extends StatelessWidget {
 
 /// What the radar's colours mean, in mm/h.
 class _RadarLegend extends StatelessWidget {
-  const _RadarLegend();
+  const _RadarLegend({required this.units});
+
+  final WeatherUnits units;
 
   @override
   Widget build(BuildContext context) {
@@ -586,7 +648,7 @@ class _RadarLegend extends StatelessWidget {
                     Container(height: scaler.scale(6), color: color),
                     const SizedBox(height: 2),
                     Text(
-                      WeatherUtils.formatDecimal(l10n, from, from < 1 ? 1 : 0),
+                      units.rainStep(l10n, from),
                       style: style,
                       textScaler: scaler,
                     ),
@@ -594,7 +656,7 @@ class _RadarLegend extends StatelessWidget {
                 ),
               ),
             const SizedBox(width: 4),
-            Text('mm/h', style: style, textScaler: scaler),
+            Text(units.rainRateUnit, style: style, textScaler: scaler),
           ],
         ),
       ),

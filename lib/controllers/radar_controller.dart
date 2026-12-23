@@ -11,7 +11,7 @@ import '../utils/radar_image.dart';
 /// latching across background frame updates.
 class RadarController extends ChangeNotifier {
   RadarController({
-    Duration frameDuration = const Duration(milliseconds: 800),
+    Duration frameDuration = const Duration(milliseconds: 600),
   }) : _frameDuration = frameDuration;
 
   final Duration _frameDuration;

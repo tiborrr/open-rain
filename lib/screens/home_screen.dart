@@ -10,6 +10,7 @@ import '../constants/knmi_radar_constants.dart';
 import '../controllers/radar_controller.dart';
 import '../controllers/rain_alerts_controller.dart';
 import '../domain/models/radar_frame.dart';
+import '../domain/models/radar_fusion.dart';
 import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
 import '../providers/radar_provider.dart';
@@ -296,11 +297,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               provider: context.read<RadarProvider>(),
               isLoading: vm.isRadarLoading && vm.radarFrames.isEmpty,
               utcOffset: weather.utcOffset,
-              onUseOwnKey: _showSettings,
+              units: vm.units,
+              onUseOwnKey: () => _showSettings(showsKey: true),
               isTall: isWide,
             ),
             PrecipitationChart(
               forecast: weather.minutely,
+              units: vm.units,
               controller: _radarController,
               localNow: weather.localNow,
               utcOffset: weather.utcOffset,
@@ -531,8 +534,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         : name;
   }
 
-  void _showSettings() {
-    showDialog<void>(context: context, builder: (_) => const SettingsDialog());
+  void _showSettings({bool showsKey = false}) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => SettingsDialog(showsKey: showsKey),
+    );
   }
 
   void _showSearchOverlay() {

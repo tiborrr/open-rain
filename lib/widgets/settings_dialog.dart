@@ -5,12 +5,17 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../controllers/rain_alerts_controller.dart';
 import '../l10n/l10n.dart';
+import '../services/rain_check_runner.dart';
+import '../utils/clock_format.dart';
 import '../utils/weather_units.dart';
 import '../view_models/home_view_model.dart';
 
 /// Rain alerts and the optional KNMI key.
 class SettingsDialog extends StatefulWidget {
-  const SettingsDialog({super.key});
+  const SettingsDialog({super.key, this.showsKey = false});
+
+  /// Opens the part with the KNMI key, which few people need.
+  final bool showsKey;
 
   @override
   State<SettingsDialog> createState() => _SettingsDialogState();
@@ -62,7 +67,15 @@ class _SettingsDialogState extends State<SettingsDialog> {
             const _RainAlertsSetting(),
             const _UnitsSetting(),
             const Divider(height: 32),
-            ..._knmiKey(l10n),
+            ExpansionTile(
+              title: Text(l10n.knmiApiKeyTitle),
+              initiallyExpanded: widget.showsKey,
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 8),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              shape: const Border(),
+              children: _knmiKey(l10n),
+            ),
           ],
         ),
       ),
@@ -78,8 +91,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
   List<Widget> _knmiKey(AppLocalizations l10n) {
     final theme = Theme.of(context);
     return [
-      Text(l10n.knmiApiKeyTitle, style: theme.textTheme.titleMedium),
-      const SizedBox(height: 4),
       Text(l10n.knmiApiKeyExplanation),
       const SizedBox(height: 12),
       TextField(
@@ -164,6 +175,8 @@ class _RainAlertsSetting extends StatelessWidget {
     final status = alerts.status;
     if (status == RainAlertsStatus.unavailable) return const SizedBox.shrink();
     final isBlocked = status == RainAlertsStatus.blocked;
+    String hour(int hour) =>
+        ClockFormat.of(context).hour(DateTime.utc(2000, 1, 1, hour));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -184,12 +197,21 @@ class _RainAlertsSetting extends StatelessWidget {
         if (status == RainAlertsStatus.on) ...[
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(l10n.rainAlertsQuiet),
+            title: Text(
+              l10n.rainAlertsQuiet(
+                hour(RainCheckRunner.nightStart),
+                hour(RainCheckRunner.nightEnd),
+              ),
+            ),
             value: alerts.isQuietAtNight,
             onChanged: alerts.setQuietAtNight,
           ),
           if (alerts.place?.name case final place?)
-            Text(l10n.rainAlertsFor(place)),
+            Text(
+              alerts.followsDevice
+                  ? l10n.rainAlertsForDevice(place)
+                  : l10n.rainAlertsFor(place),
+            ),
           if (alerts.otherPlace case final other?)
             TextButton(
               onPressed: alerts.moveHere,

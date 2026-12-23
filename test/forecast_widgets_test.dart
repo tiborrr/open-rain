@@ -46,11 +46,10 @@ void main() {
       ),
     );
 
-    // 07:00 is the current hour, shown as "Now"; 08:00 comes next.
-    expect(find.text('Now'), findsOneWidget);
+    // 07:00 is the current hour; 08:00 comes next.
     // The test device uses AM and PM.
     expect(find.text('6\u202fAM'), findsNothing);
-    expect(find.text('7\u202fAM'), findsNothing);
+    expect(find.text('7\u202fAM'), findsOneWidget);
     expect(find.text('8\u202fAM'), findsOneWidget);
     expect(find.text('80%'), findsOneWidget);
     expect(find.text('3%'), findsNothing, reason: 'too small to matter');

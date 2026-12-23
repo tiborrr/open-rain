@@ -274,14 +274,15 @@ void main() {
     expect(find.byType(RadarMap), findsOneWidget);
   });
 
-  testWidgets('Fahrenheit is a setting', (tester) async {
+  testWidgets('US units are a setting', (tester) async {
     await pumpApp(tester);
     expect(find.text('8°C'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await settle(tester);
-    await tester.tap(find.text('Fahrenheit and mph'));
+    await tester.tap(find.text('Fahrenheit, mph and inches'));
     await settle(tester);
     expect(find.text('46°F'), findsOneWidget);
+    expect(find.textContaining(' in/h'), findsOneWidget);
     expect(settings.imperial, isTrue);
   });
 

@@ -14,9 +14,9 @@ const _l10nDir = 'lib/l10n';
 
 /// Translations that are the same as English on purpose.
 const _sameAsEnglish = <String, Set<String>>{
-  'fr': {'ozone'},
-  'nl': {'recentPlaces', 'windLabel'},
-  'de': {'windLabel'},
+  'fr': {'ozone', 'radarTimeValue', 'rainOnRadar'},
+  'nl': {'recentPlaces', 'windLabel', 'radarTimeValue', 'rainOnRadar'},
+  'de': {'windLabel', 'radarTimeValue', 'rainOnRadar'},
 };
 
 /// Text in code that is the same in every language: names, units and
@@ -35,6 +35,9 @@ const _untranslatedText = <String>{
   ' mm',
   ' mm/h',
   ' km/h',
+  ' in',
+  'mm/h',
+  'in/h',
 };
 
 /// Literals that look like words but are code: HTTP, XML and WMS
@@ -47,6 +50,12 @@ const _codeText = <String>{
   'PT',
   'TIME',
   'rate limit',
+  // A browser API, and countries.
+  'Notification',
+  'US',
+  'PR',
+  'GU',
+  'VI',
 };
 
 void main() {

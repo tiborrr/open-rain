@@ -53,8 +53,27 @@ void main() {
       _start,
     );
     expect(outlook.end, _at(10));
-    expect(outlook.next, (start: _at(30), intensity: RainIntensity.heavy));
+    expect(outlook.next, (
+      start: _at(30),
+      end: _at(40),
+      intensity: RainIntensity.heavy,
+    ));
     expect(RainOutlook.from(_series([1, 0, 0, 0]), _start).next, isNull);
+  });
+
+  test('a short dip does not end the second shower either', () {
+    final next = RainOutlook.from(
+      _series([0, 1, 0, 0, 0, 0, 0.6, 0.3, 12, 12, 0, 0]),
+      _start,
+    ).next!;
+    expect(next.intensity, RainIntensity.heavy);
+    expect(next.end, _at(50));
+
+    final toHorizon = RainOutlook.from(
+      _series([1, 0, 0, 0, 1, 1]),
+      _start,
+    ).next!;
+    expect(toHorizon.end, isNull, reason: 'it may go on');
   });
 
   test('rain that is over does not count', () {

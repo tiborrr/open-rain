@@ -95,10 +95,13 @@ abstract final class RainCheckRunner {
   static Future<void> setQuietAtNight(bool isQuiet) =>
       _prefs.setBool(_kQuietKey, isQuiet);
 
-  /// The user's night, on their own clock: 22:00 to 07:00.
+  /// The user's night, in whole hours on their own clock.
+  static const int nightStart = 22;
+  static const int nightEnd = 7;
+
   static bool _isNight(DateTime time) {
     final hour = time.toLocal().hour;
-    return hour >= 22 || hour < 7;
+    return hour >= nightStart || hour < nightEnd;
   }
 
   /// Whether the user got to choose about alerts, also when they did not yet.
@@ -127,7 +130,7 @@ abstract final class RainCheckRunner {
   ///   * no location has been cached yet, or
   ///   * upstream weather provider returned an error, or
   ///   * the analyzer found no imminent rain, or
-  ///   * we already notified for the same rain event.
+  ///   * we already notified for the same rain event, unless it gets heavier.
   ///
   /// Call [markNotified] once the user got the notification, so that later
   /// checks do not announce the same shower again.
@@ -169,8 +172,11 @@ abstract final class RainCheckRunner {
         (last.lat - location.lat).abs() < _samePlaceDegrees &&
         (last.lon - location.lon).abs() < _samePlaceDegrees &&
         !forecast.startUtc.isAfter(last.end.add(_sameShower))) {
+      if (forecast.level > last.level) return forecast;
       // It can last longer than it seemed.
-      if (forecast.endUtc.isAfter(last.end)) await markNotified(forecast);
+      if (forecast.endUtc.isAfter(last.end)) {
+        await _saveShower(location, end: forecast.endUtc, level: last.level);
+      }
       return null;
     }
     return forecast;
@@ -180,17 +186,26 @@ abstract final class RainCheckRunner {
   static Future<void> markNotified(RainForecast forecast) async {
     final location = await readLocation();
     if (location == null) return;
-    await _prefs.setString(
-      _kLastShowerKey,
-      json.encode({
-        'end': forecast.endUtc.toIso8601String(),
-        'lat': location.lat,
-        'lon': location.lon,
-      }),
-    );
+    await _saveShower(location, end: forecast.endUtc, level: forecast.level);
   }
 
-  static Future<({DateTime end, double lat, double lon})?> _lastShower() async {
+  /// Saves the shower the user knows about, with the heaviest [level] told.
+  static Future<void> _saveShower(
+    RainCheckLocation location, {
+    required DateTime end,
+    required int level,
+  }) => _prefs.setString(
+    _kLastShowerKey,
+    json.encode({
+      'end': end.toIso8601String(),
+      'lat': location.lat,
+      'lon': location.lon,
+      'level': level,
+    }),
+  );
+
+  static Future<({DateTime end, double lat, double lon, int level})?>
+  _lastShower() async {
     final raw = await _prefs.getString(_kLastShowerKey);
     if (raw == null) return null;
     final map = json.decode(raw) as Map<String, dynamic>;
@@ -198,6 +213,7 @@ abstract final class RainCheckRunner {
       end: DateTime.parse(map['end'] as String),
       lat: (map['lat'] as num).toDouble(),
       lon: (map['lon'] as num).toDouble(),
+      level: (map['level'] as num? ?? 0).toInt(),
     );
   }
 

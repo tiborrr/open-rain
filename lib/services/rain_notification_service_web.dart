@@ -1,12 +1,10 @@
-// This file is web-only and is selected by conditional imports in
-// `rain_notification_service.dart`. `dart:html` is flagged as deprecated in
-// favor of `package:web` but the Notification bindings we need are a tiny
-// slice of the legacy API and work identically on current Flutter stable.
-// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
+// Web only: `rain_notification_service.dart` picks it with a conditional import.
 import 'dart:async';
-import 'dart:html' as html;
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:flutter/foundation.dart';
+import 'package:web/web.dart' as web;
 
 import '../l10n/l10n.dart';
 import 'rain_alerts_platform.dart';
@@ -30,16 +28,16 @@ class PlatformRainNotificationService implements RainAlertsPlatform {
   Timer? _timer;
 
   @override
-  bool get isSupported => html.Notification.supported;
+  bool get isSupported => globalContext.has('Notification');
 
   @override
   Future<bool> hasPermission() async =>
-      html.Notification.permission == 'granted';
+      isSupported && web.Notification.permission == 'granted';
 
   @override
   Future<bool> requestPermission() async =>
       await hasPermission() ||
-      await html.Notification.requestPermission() == 'granted';
+      (await web.Notification.requestPermission().toDart).toDart == 'granted';
 
   @override
   Future<void> start() async {
@@ -68,10 +66,12 @@ class PlatformRainNotificationService implements RainAlertsPlatform {
 
   void _show(RainForecast forecast) {
     final l10n = deviceLocalizations();
-    html.Notification(
+    web.Notification(
       rainNotificationTitle(l10n, forecast),
-      body: rainNotificationBody(l10n, forecast),
-      tag: 'rain_alerts',
+      web.NotificationOptions(
+        body: rainNotificationBody(l10n, forecast),
+        tag: 'rain_alerts',
+      ),
     );
   }
 }

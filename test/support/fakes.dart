@@ -165,7 +165,7 @@ class FakeSettings implements SettingsRepository {
   bool imperial = false;
 
   @override
-  Future<bool> getUseImperialUnits() async => imperial;
+  Future<bool?> getUseImperialUnits() async => imperial;
   @override
   Future<void> saveUseImperialUnits(bool useImperial) async =>
       imperial = useImperial;
