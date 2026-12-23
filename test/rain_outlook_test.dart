@@ -126,6 +126,15 @@ void main() {
     expect(outlook.hasDropsBefore, isTrue);
     expect(outlook.hasDropsAfter, isTrue);
 
+    // Mostly dry between two showers.
+    expect(
+      RainOutlook.from(
+        _series([0, 1, 0, 0, 0, 0.2, 1]),
+        _start,
+      ).hasDropsAfter,
+      isFalse,
+    );
+
     // Drops after the next shower do not make the break before it wet.
     final dry = RainOutlook.from(
       _series([0, 1, 0, 0, 0, 0, 1, 0.2]),

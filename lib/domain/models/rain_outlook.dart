@@ -110,6 +110,9 @@ class RainOutlook {
       }
     }
 
+    final after = ahead
+        .where((i) => i > lastWet && (nextWet == null || i < nextWet))
+        .toList();
     final start = forecast.times[first];
     final end = forecast.times[lastWet].add(step);
     return RainOutlook._(
@@ -127,9 +130,10 @@ class RainOutlook {
               intensity: RainIntensity.of(nextPeak),
             ),
       hasDropsBefore: first != ahead.first && hasDrops(ahead.first),
-      hasDropsAfter: ahead
-          .where((i) => i > lastWet && (nextWet == null || i < nextWet))
-          .any(hasDrops),
+      // A break counts as dry when most of it is.
+      hasDropsAfter: nextWet == null
+          ? after.any(hasDrops)
+          : after.where(hasDrops).length * 2 >= after.length,
     );
   }
 }
