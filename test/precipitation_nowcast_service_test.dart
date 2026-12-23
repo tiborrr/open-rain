@@ -1,16 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_weather/models/precipitation_nowcast.dart';
-import 'package:flutter_weather/models/radar_frame.dart';
-import 'package:flutter_weather/models/radar_layer_config.dart';
-import 'package:flutter_weather/models/weather_models.dart';
+import 'package:flutter_weather/domain/models/precipitation_nowcast.dart';
+import 'package:flutter_weather/domain/models/radar_frame.dart';
+import 'package:flutter_weather/domain/models/radar_layer_config.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
+import 'package:flutter_weather/domain/repositories/weather_repository.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
-import 'package:flutter_weather/providers/weather_provider.dart';
 import 'package:flutter_weather/services/precipitation_nowcast_service.dart';
 import 'package:flutter_weather/utils/result.dart';
 
-class _FakeRadarProvider implements RadarProvider {
+class _FakeRadarProvider extends RadarProvider {
   _FakeRadarProvider({
     this.frames = const [],
     this.centerForecast,
@@ -60,7 +60,7 @@ class _SlowRadarProvider extends _FakeRadarProvider {
   }
 }
 
-class _FakeWeatherProvider implements WeatherProvider {
+class _FakeWeatherProvider implements WeatherRepository {
   _FakeWeatherProvider({required this.fallbackForecast});
   final MinutelyForecast fallbackForecast;
 

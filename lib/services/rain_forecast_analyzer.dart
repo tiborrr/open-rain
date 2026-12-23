@@ -1,6 +1,6 @@
+import '../domain/models/rain_outlook.dart';
+import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
-import '../models/rain_outlook.dart';
-import '../models/weather_models.dart';
 
 /// Result of [RainForecastAnalyzer.analyze] when rain is expected soon.
 ///
@@ -12,10 +12,10 @@ class RainForecast {
     required this.untilStart,
     required this.duration,
     this.placeName,
-    this.isSnow = false,
+    this.type = PrecipitationType.rain,
   });
 
-  final bool isSnow;
+  final PrecipitationType type;
 
   /// The place the forecast is for, when it has a name.
   final String? placeName;
@@ -59,7 +59,7 @@ abstract final class RainForecastAnalyzer {
       untilStart: start.difference(nowUtc),
       duration: (outlook.end ?? outlook.horizon!).difference(start),
       placeName: placeName,
-      isSnow: minutely.isSnowAt(minutely.times.indexOf(start)),
+      type: minutely.typeAt(minutely.times.indexOf(start)),
     );
   }
 }
@@ -67,11 +67,13 @@ abstract final class RainForecastAnalyzer {
 /// Notification title for [forecast], e.g. "Utrecht: Rain in 10 min".
 String rainNotificationTitle(AppLocalizations l10n, RainForecast forecast) {
   final untilMin = forecast.untilStart.inMinutes;
-  final title = switch ((untilMin <= 1, forecast.isSnow)) {
-    (true, false) => l10n.rainNowTitle,
-    (false, false) => l10n.rainSoonTitle(untilMin),
-    (true, true) => l10n.snowNowTitle,
-    (false, true) => l10n.snowSoonTitle(untilMin),
+  final title = switch ((untilMin <= 1, forecast.type)) {
+    (true, PrecipitationType.rain) => l10n.rainNowTitle,
+    (false, PrecipitationType.rain) => l10n.rainSoonTitle(untilMin),
+    (true, PrecipitationType.snow) => l10n.snowNowTitle,
+    (false, PrecipitationType.snow) => l10n.snowSoonTitle(untilMin),
+    (true, PrecipitationType.ice) => l10n.iceNowTitle,
+    (false, PrecipitationType.ice) => l10n.iceSoonTitle(untilMin),
   };
   final place = forecast.placeName;
   return place == null ? title : '$place: $title';
@@ -82,10 +84,12 @@ String rainNotificationTitle(AppLocalizations l10n, RainForecast forecast) {
 String rainNotificationBody(AppLocalizations l10n, RainForecast forecast) {
   final untilMin = forecast.untilStart.inMinutes;
   final durMin = forecast.duration.inMinutes;
-  return switch ((untilMin <= 1, forecast.isSnow)) {
-    (true, false) => l10n.rainNowBody(durMin),
-    (false, false) => l10n.rainSoonBody(untilMin, durMin),
-    (true, true) => l10n.snowNowBody(durMin),
-    (false, true) => l10n.snowSoonBody(untilMin, durMin),
+  return switch ((untilMin <= 1, forecast.type)) {
+    (true, PrecipitationType.rain) => l10n.rainNowBody(durMin),
+    (false, PrecipitationType.rain) => l10n.rainSoonBody(untilMin, durMin),
+    (true, PrecipitationType.snow) => l10n.snowNowBody(durMin),
+    (false, PrecipitationType.snow) => l10n.snowSoonBody(untilMin, durMin),
+    (true, PrecipitationType.ice) => l10n.iceNowBody(durMin),
+    (false, PrecipitationType.ice) => l10n.iceSoonBody(untilMin, durMin),
   };
 }

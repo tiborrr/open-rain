@@ -85,10 +85,17 @@ class RainAlertsController extends ChangeNotifier {
     if (!_platform.isSupported) return;
     _place ??= await RainCheckRunner.readLocation();
     final allowed = await _platform.hasPermission();
-    // Before version 1.13 the app asked at the first start, and that
-    // answer was the choice.
-    final wanted =
-        await RainCheckRunner.alertsEnabled() ?? (allowed ? true : null);
+    var wanted = await RainCheckRunner.alertsEnabled();
+    if (wanted == null && !await RainCheckRunner.alertsOffered()) {
+      // Before version 1.13 the app asked at the first start, and that answer
+      // was the choice. Only an earlier version has already saved a place. For
+      // new users being allowed means nothing: until Android 12 every app is.
+      if (allowed && _place != null) {
+        await RainCheckRunner.setAlertsEnabled(wanted = true);
+      } else {
+        await RainCheckRunner.setAlertsOffered();
+      }
+    }
     switch (wanted) {
       case null:
         _set(RainAlertsStatus.offered);

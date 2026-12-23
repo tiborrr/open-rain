@@ -2,10 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants/knmi_radar_constants.dart';
-import '../models/rain_outlook.dart';
-import '../models/weather_models.dart';
+import '../domain/models/rain_outlook.dart';
+import '../domain/models/weather_models.dart';
+import '../domain/repositories/weather_repository.dart';
 import '../providers/radar_provider.dart';
-import '../providers/weather_provider.dart';
 import '../utils/knmi_api_key_store.dart';
 import '../utils/result.dart';
 import 'knmi_service.dart';
@@ -29,7 +29,7 @@ class RainCheckLocation {
 ///   * how to display the notification,
 ///   * how/when to wake up this runner.
 ///
-/// Everything else — reading the cached location, querying the radar and [WeatherProvider],
+/// Everything else — reading the cached location, querying the radar and [WeatherRepository],
 /// running the analyzer, and deduping repeat alerts — lives here so the
 /// logic is unit-testable on the Dart VM.
 abstract final class RainCheckRunner {
@@ -42,6 +42,7 @@ abstract final class RainCheckRunner {
   static const String _kNameKey = 'rain_check_last_name';
   static const String _kFollowsDeviceKey = 'rain_alerts_follow_device';
   static const String _kAlertsEnabledKey = 'rain_alerts_enabled';
+  static const String _kAlertsOfferedKey = 'rain_alerts_offered';
   static const String _kLastNotifiedStartKey =
       'rain_check_last_notified_start_utc';
 
@@ -80,6 +81,13 @@ abstract final class RainCheckRunner {
   static Future<void> setAlertsEnabled(bool enabled) =>
       _prefs.setBool(_kAlertsEnabledKey, enabled);
 
+  /// Whether the user got to choose about alerts, also when they did not yet.
+  static Future<bool> alertsOffered() async =>
+      await _prefs.getBool(_kAlertsOfferedKey) ?? false;
+
+  static Future<void> setAlertsOffered() =>
+      _prefs.setBool(_kAlertsOfferedKey, true);
+
   /// Read the last-known location, or `null` if none has been stored yet.
   static Future<RainCheckLocation?> readLocation() async {
     final lat = await _prefs.getDouble(_kLatKey);
@@ -105,7 +113,7 @@ abstract final class RainCheckRunner {
   /// event before returning, so subsequent invocations within the same
   /// event return `null`.
   static Future<RainForecast?> check({
-    WeatherProvider? weatherProvider,
+    WeatherRepository? weatherProvider,
     RadarProvider? radarProvider,
     DateTime? nowUtcOverride,
   }) async {
@@ -185,7 +193,7 @@ abstract final class RainCheckRunner {
     return null;
   }
 
-  /// [radar] with what only the [model] knows: whether it is snow, and the
+  /// [radar] with what only the [model] knows: whether it is snow or ice, and the
   /// rain after the radar's hour. Without that a long shower would seem short.
   static MinutelyForecast _withModel(
     MinutelyForecast radar,
@@ -210,9 +218,12 @@ abstract final class RainCheckRunner {
     return MinutelyForecast(
       times: times,
       precipitation: precipitation,
-      snowfall: [
+      types: [
         for (final time in times)
-          if (indexAt(time) case final i? when model.isSnowAt(i)) 1 else 0,
+          if (indexAt(time) case final i?)
+            model.typeAt(i)
+          else
+            PrecipitationType.rain,
       ],
       isRadar: true,
     );

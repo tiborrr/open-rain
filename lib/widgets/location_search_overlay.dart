@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../domain/models/location_models.dart';
 import '../l10n/l10n.dart';
-import '../models/location_models.dart';
 import '../utils/result.dart';
 import '../view_models/home_view_model.dart';
 import 'section_header.dart';

@@ -5,9 +5,9 @@ import 'package:provider/provider.dart';
 
 import 'controllers/rain_alerts_controller.dart';
 import 'data/repositories/settings_repository.dart';
+import 'domain/repositories/weather_repository.dart';
 import 'l10n/l10n.dart';
 import 'providers/radar_provider.dart';
-import 'providers/weather_provider.dart';
 import 'screens/home_screen.dart';
 import 'services/knmi_service.dart';
 import 'services/location_service.dart';
@@ -69,7 +69,7 @@ class MyApp extends StatelessWidget {
 
     return MultiProvider(
       providers: [
-        Provider<WeatherProvider>.value(value: weatherProvider),
+        Provider<WeatherRepository>.value(value: weatherProvider),
         Provider<RadarProvider>.value(value: radarProvider),
         Provider<PrecipitationNowcastService>.value(value: nowcastService),
         Provider<LocationProvider>.value(value: locationService),

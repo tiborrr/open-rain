@@ -1,4 +1,25 @@
+import 'dart:math' as math;
+
 import '../../utils/rain_intensity_scale.dart';
+
+/// What falls from the sky, as far as it changes what to expect outside.
+enum PrecipitationType {
+  rain,
+  snow,
+
+  /// Freezing rain or drizzle: it turns to ice on the ground.
+  ice;
+
+  /// From a WMO weather code.
+  static PrecipitationType ofCode(int code) => switch (code) {
+    71 || 73 || 75 || 77 || 85 || 86 => snow,
+    56 || 57 || 66 || 67 => ice,
+    _ => rain,
+  };
+}
+
+/// Below this chance (%) the app calls rain unlikely.
+const littleRainChance = 20;
 
 class WeatherData {
   final CurrentWeather current;
@@ -55,28 +76,117 @@ class WeatherData {
     );
   }
 
-  /// Whether what falls at [utc] is snow. The radar does not tell.
-  bool isSnowAt(DateTime utc) {
+  /// What falls at [utc]. The radar does not tell.
+  PrecipitationType typeAt(DateTime utc) {
     final hour = hourly.indexAt(utc);
     final isNow = utc.difference(DateTime.now()).inMinutes < 5;
-    return isSnowCode(
+    return PrecipitationType.ofCode(
       isNow || hour == null ? current.weatherCode : hourly.weatherCodes[hour],
     );
   }
 
-  /// The WMO weather codes for snow.
-  static bool isSnowCode(int code) =>
-      const {71, 73, 75, 77, 85, 86}.contains(code);
-
   /// The weather code for now, made to agree with [minutely] when that comes
   /// from the radar: the model can miss a shower, or see one that is not there.
   int codeNow(DateTime utc) {
-    final code = current.weatherCode;
     final mmPerHour = minutely.isRadar ? minutely.intensityAt(utc) : null;
-    // Codes from 95 are thunderstorms, which the radar cannot rule out.
-    if (mmPerHour == null || code >= 95) return code;
-    final isWet = code >= 51;
-    if (mmPerHour < RainIntensity.dropsMinMmPerHour) return isWet ? 3 : code;
+    return mmPerHour == null
+        ? current.weatherCode
+        : _codeWithRadar(current.weatherCode, mmPerHour);
+  }
+
+  /// [hourly], made to agree with the radar in the hours it covers and with
+  /// the headline after that: there too, a small chance of rain is no rain.
+  HourlyForecast hourlyFrom(DateTime nowUtc) {
+    final codes = [...hourly.weatherCodes];
+    final chances = [
+      for (var i = 0; i < codes.length; i++) hourly.rainChanceAt(i),
+    ];
+    final amounts = [...hourly.precipitation];
+    for (var i = 0; i < codes.length; i++) {
+      final code = codes[i];
+      if (code >= _firstThunderCode) continue;
+      final start = hourly.times[i];
+      final end = start.add(const Duration(hours: 1));
+      if (!end.isAfter(nowUtc)) continue;
+      final peak = minutely.isRadar
+          ? minutely.peakBetween(start.isAfter(nowUtc) ? start : nowUtc, end)
+          : null;
+      if (peak != null) {
+        final isDry = peak < RainIntensity.dropsMinMmPerHour;
+        codes[i] = _codeWithRadar(code, peak);
+        // The radar sees the rain, so the model's chance says nothing more.
+        chances[i] = isDry ? 0 : null;
+        if (isDry && i < amounts.length) amounts[i] = 0;
+      } else if (code >= _firstWetCode &&
+          PrecipitationType.ofCode(code) != PrecipitationType.ice &&
+          (chances[i] ?? 100) < littleRainChance) {
+        codes[i] = _overcastCode;
+      }
+    }
+    return HourlyForecast(
+      times: hourly.times,
+      temperatures: hourly.temperatures,
+      weatherCodes: codes,
+      rainChances: chances,
+      precipitation: amounts,
+      daylight: hourly.daylight,
+    );
+  }
+
+  /// [daily], with only the rest of the day in today's weather and rain: a
+  /// shower of this morning is no reason to take an umbrella.
+  DailyForecast dailyFrom(DateTime nowUtc) {
+    final today = daily.times.lastIndexWhere((t) => !t.isAfter(nowUtc));
+    if (today < 0) return daily;
+    final midnight = daily.times[today].add(const Duration(days: 1));
+    final hours = hourlyFrom(nowUtc);
+    final rest = [
+      for (final (i, time) in hours.times.indexed)
+        if (time.add(const Duration(hours: 1)).isAfter(nowUtc) &&
+            time.isBefore(midnight))
+          i,
+    ];
+    if (rest.isEmpty) return daily;
+    final hasAmounts = rest.last < hours.precipitation.length;
+    return DailyForecast(
+      times: daily.times,
+      maxTemps: daily.maxTemps,
+      minTemps: daily.minTemps,
+      weatherCodes: [...daily.weatherCodes]
+        // The codes go up with how bad the weather is.
+        ..[today] = rest.map((i) => hours.weatherCodes[i]).reduce(math.max),
+      precipitationSums: [
+        for (final (i, sum) in daily.precipitationSums.indexed)
+          i == today && hasAmounts
+              ? rest.fold<double>(0, (sum, i) => sum + hours.precipitation[i])
+              : sum,
+      ],
+      rainChances: [
+        for (final (i, chance) in daily.rainChances.indexed)
+          i == today
+              ? rest
+                    // Rain on the radar has no chance of its own.
+                    .map((i) => hours.rainChanceAt(i) ?? chance ?? 0)
+                    .reduce(math.max)
+              : chance,
+      ],
+    );
+  }
+
+  static const _overcastCode = 3;
+
+  /// Drizzle, and everything after it is wet too.
+  static const _firstWetCode = 51;
+
+  /// Thunderstorms, which the radar cannot rule out.
+  static const _firstThunderCode = 95;
+
+  static int _codeWithRadar(int code, double mmPerHour) {
+    if (code >= _firstThunderCode) return code;
+    final isWet = code >= _firstWetCode;
+    if (mmPerHour < RainIntensity.dropsMinMmPerHour) {
+      return isWet ? _overcastCode : code;
+    }
     if (isWet) return code;
     if (mmPerHour < RainIntensity.light.minMmPerHour) return 51;
     return switch (RainIntensity.of(mmPerHour)) {
@@ -167,6 +277,10 @@ class HourlyForecast {
   /// `null` when unknown; may be shorter than [times].
   final List<int?> rainChances;
 
+  /// Precipitation (mm) in the hour that starts at each of [times]; may be
+  /// shorter than [times].
+  final List<double> precipitation;
+
   /// Whether each of [times] is in daylight; may be shorter than [times].
   final List<bool> daylight;
 
@@ -175,6 +289,7 @@ class HourlyForecast {
     required this.temperatures,
     required this.weatherCodes,
     this.rainChances = const [],
+    this.precipitation = const [],
     this.daylight = const [],
   });
 
@@ -212,6 +327,10 @@ class HourlyForecast {
             in (json['precipitation_probability'] as List? ?? const []).skip(1))
           (c as num?)?.round(),
       ],
+      precipitation: [
+        for (final p in (json['precipitation'] as List? ?? const []).skip(1))
+          (p as num? ?? 0).toDouble(),
+      ],
       daylight: [
         for (final d in json['is_day'] as List? ?? const []) d != 0,
       ],
@@ -226,8 +345,8 @@ class MinutelyForecast {
   /// Rain intensity in mm/h in each step, whatever the source's step length.
   final List<double> precipitation;
 
-  /// Snowfall in each step, when known; may be shorter than [times].
-  final List<double> snowfall;
+  /// What falls in each step, when known; may be shorter than [times].
+  final List<PrecipitationType> types;
 
   /// True for KNMI's radar nowcast, false for Open-Meteo's model.
   final bool isRadar;
@@ -235,7 +354,7 @@ class MinutelyForecast {
   MinutelyForecast({
     required this.times,
     required this.precipitation,
-    this.snowfall = const [],
+    this.types = const [],
     this.isRadar = false,
     this.fetchedAt,
   });
@@ -251,7 +370,22 @@ class MinutelyForecast {
     return precipitation[index];
   }
 
-  bool isSnowAt(int index) => index < snowfall.length && snowfall[index] > 0;
+  /// The heaviest intensity (mm/h) between [from] and [to], or `null` when the
+  /// series does not cover all of it.
+  double? peakBetween(DateTime from, DateTime to) {
+    if (times.isEmpty ||
+        times.first.isAfter(from) ||
+        times.last.add(step).isBefore(to)) {
+      return null;
+    }
+    return [
+      for (final (i, time) in times.indexed)
+        if (time.isBefore(to) && time.add(step).isAfter(from)) precipitation[i],
+    ].fold<double>(0, math.max);
+  }
+
+  PrecipitationType typeAt(int index) =>
+      index < types.length ? types[index] : PrecipitationType.rain;
 
   /// Open-Meteo's `minutely_15` steps per hour. Its `precipitation` is the mm
   /// that fell in the preceding 15 minutes, so this turns it into mm/h.
@@ -272,6 +406,8 @@ class MinutelyForecast {
     Map<String, dynamic> json, [
     int offsetSeconds = 0,
   ]) {
+    final snowfall = json['snowfall'] as List? ?? const [];
+    final codes = json['weather_code'] as List? ?? const [];
     return MinutelyForecast(
       times: (json['time'] as List)
           .map(
@@ -284,9 +420,13 @@ class MinutelyForecast {
       precipitation: (json['precipitation'] as List)
           .map((p) => (p as num).toDouble() * openMeteoStepsPerHour)
           .toList(),
-      snowfall: [
-        for (final s in json['snowfall'] as List? ?? const [])
-          (s as num? ?? 0).toDouble(),
+      types: [
+        for (final (i, s) in snowfall.indexed)
+          (s as num? ?? 0) > 0
+              ? PrecipitationType.snow
+              : PrecipitationType.ofCode(
+                  i < codes.length ? (codes[i] as num? ?? 0).toInt() : 0,
+                ),
       ],
     );
   }
@@ -373,6 +513,9 @@ class DailyForecast {
 /// What an alert warns about. The UI shows a translated title and message
 /// for each kind.
 enum WeatherAlertKind {
+  /// Freezing rain in the next 2 hours.
+  ice,
+
   /// Heavy rain in the next 2 hours.
   heavyRain,
 

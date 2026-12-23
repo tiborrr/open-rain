@@ -1,8 +1,8 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
-import '../models/weather_models.dart';
 import '../theme.dart';
 import '../utils/weather_units.dart';
 import '../utils/weather_utils.dart';

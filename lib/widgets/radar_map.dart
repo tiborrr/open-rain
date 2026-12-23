@@ -8,9 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import '../constants/knmi_radar_constants.dart';
 import '../controllers/radar_controller.dart';
 import '../controllers/radar_image_status.dart';
+import '../domain/models/radar_frame.dart';
+import '../domain/models/radar_layer_config.dart';
 import '../l10n/l10n.dart';
-import '../models/radar_frame.dart';
-import '../models/radar_layer_config.dart';
 import '../providers/radar_provider.dart';
 import '../theme.dart';
 import '../utils/clock_format.dart';
@@ -400,7 +400,7 @@ class _RadarMapState extends State<RadarMap> {
     _reportAvailability(_images.hasImages);
 
     final shown = widget.controller.currentFrame;
-    final filter = RadarPalette.of(Theme.of(context).brightness).filter;
+    final palette = RadarPalette.of(Theme.of(context).brightness);
     return [
       for (final frame in frames)
         if (_mountedFrameIds.contains(frame.frameId))
@@ -408,12 +408,9 @@ class _RadarMapState extends State<RadarMap> {
             key: ValueKey(frame.frameId),
             opacity:
                 frame == shown && _stateOf(frame) != RadarImageState.missing
-                ? 0.8
+                ? 0.75
                 : 0,
-            child: ColorFiltered(
-              colorFilter: filter,
-              child: _buildRadarLayer(frame),
-            ),
+            child: _buildRadarLayer(frame, palette),
           ),
     ];
   }
@@ -427,7 +424,7 @@ class _RadarMapState extends State<RadarMap> {
     });
   }
 
-  Widget _buildRadarLayer(RadarFrame frame) {
+  Widget _buildRadarLayer(RadarFrame frame, RadarPalette palette) {
     final config = widget.provider.getLayerConfig(frame);
     return switch (config) {
       RadarLayerConfig(
@@ -446,6 +443,7 @@ class _RadarMapState extends State<RadarMap> {
                 issuedAt: frame.issuedAt,
                 apiClient: apiClient,
                 headers: config.headers,
+                palette: palette,
                 attempt: _images.attempt(frame.frameId),
                 onResult: (result) => _onImageResult(frame.frameId, result),
               ),

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_weather/models/weather_models.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
 
 import 'support/fakes.dart';
 
@@ -44,5 +44,67 @@ void main() {
     expect(codeNow(73, 1), 73, reason: 'snow');
     expect(codeNow(95, 0), 95, reason: 'thunderstorm');
     expect(codeNow(3, 5, isRadar: false), 3);
+  });
+
+  group('the forecast agrees with the headline', () {
+    // 12:30 on a day with hours of weather codes, chances and mm.
+    final now = DateTime.utc(2026, 12, 23, 12, 30);
+    final midnight = DateTime.utc(2026, 12, 23);
+
+    WeatherData weather({
+      required Map<int, (int code, int chance, double mm)> hours,
+      List<double>? radar,
+    }) => fakeWeather().copyWith(
+      hourly: HourlyForecast(
+        times: [for (var h = 0; h < 48; h++) midnight.add(Duration(hours: h))],
+        temperatures: List.filled(48, 5),
+        weatherCodes: [for (var h = 0; h < 48; h++) hours[h]?.$1 ?? 3],
+        rainChances: [for (var h = 0; h < 48; h++) hours[h]?.$2 ?? 0],
+        precipitation: [for (var h = 0; h < 48; h++) hours[h]?.$3 ?? 0],
+      ),
+      daily: DailyForecast(
+        times: [midnight, midnight.add(const Duration(days: 1))],
+        maxTemps: [9, 9],
+        minTemps: [3, 3],
+        weatherCodes: [65, 61],
+        precipitationSums: [12, 2],
+        rainChances: [90, 40],
+      ),
+      minutely: MinutelyForecast(
+        times: [
+          for (var i = 0; i < 24; i++) now.add(Duration(minutes: 5 * i)),
+        ],
+        precipitation: radar ?? List.filled(24, 0),
+        isRadar: radar != null,
+      ),
+    );
+
+    test('hours the radar covers follow the radar', () {
+      final hourly = weather(
+        hours: {12: (61, 60, 1), 14: (61, 60, 1), 15: (61, 60, 1)},
+        // Dry until 13:30, then rain; the radar ends at 14:30.
+        radar: [for (var i = 0; i < 24; i++) i < 12 ? 0.0 : 3.0],
+      ).hourlyFrom(now);
+      expect((hourly.weatherCodes[12], hourly.rainChanceAt(12)), (3, 0));
+      expect((hourly.weatherCodes[13], hourly.rainChanceAt(13)), (63, null));
+      expect(hourly.weatherCodes[14], 61, reason: 'only half on the radar');
+      expect((hourly.weatherCodes[15], hourly.rainChanceAt(15)), (61, 60));
+    });
+
+    test('rain with a small chance gets no rain icon, ice does', () {
+      final hourly = weather(
+        hours: {14: (61, 8, 0.1), 15: (66, 8, 0.1), 16: (61, 30, 0.1)},
+      ).hourlyFrom(now);
+      expect(hourly.weatherCodes.sublist(14, 17), [3, 66, 61]);
+    });
+
+    test('today is about the rest of the day', () {
+      final daily = weather(
+        hours: {8: (65, 90, 11), 18: (61, 25, 1)},
+      ).dailyFrom(now);
+      expect(daily.weatherCodes, [61, 61]);
+      expect(daily.rainChances, [25, 40]);
+      expect(daily.precipitationSums, [1, 2]);
+    });
   });
 }

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_weather/models/rain_outlook.dart';
-import 'package:flutter_weather/models/weather_models.dart';
+import 'package:flutter_weather/domain/models/rain_outlook.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/services/rain_forecast_analyzer.dart';
 import 'package:flutter_weather/utils/rain_intensity_scale.dart';
 
@@ -79,7 +79,7 @@ void main() {
       weatherCodes: List.filled(30, 3),
       rainChances: [90, 10, null, 45, 80],
     );
-    final next = nextLikelyRain(hourly, afterUtc: _at(30));
+    final next = nextLikelyRain(hourly, afterUtc: _at(60));
     expect(next?.time, _start.add(const Duration(hours: 3)));
     expect(next?.chance, 45);
     expect(littleRainChance, 20, reason: '"little chance" is below 20%');
@@ -115,6 +115,37 @@ void main() {
         nowUtc: _start,
       ),
       isNull,
+    );
+  });
+
+  test('drops around the rain are not called dry', () {
+    // As on 23 December 2026: drizzle, a light shower, drizzle again.
+    final outlook = RainOutlook.from(_series([0.1, 0.1, 1, 0.1, 0.2]), _start);
+    expect(outlook.kind, RainOutlookKind.rainLater);
+    expect(outlook.end, _at(15));
+    expect(outlook.hasDropsBefore, isTrue);
+    expect(outlook.hasDropsAfter, isTrue);
+
+    // Drops after the next shower do not make the break before it wet.
+    final dry = RainOutlook.from(
+      _series([0, 1, 0, 0, 0, 0, 1, 0.2]),
+      _start,
+    );
+    expect(dry.next?.start, _at(30));
+    expect(dry.hasDropsBefore, isFalse);
+    expect(dry.hasDropsAfter, isFalse);
+  });
+
+  test('nextLikelyRain counts the hour that already started', () {
+    final hourly = HourlyForecast(
+      times: [_start, _start.add(const Duration(hours: 1))],
+      temperatures: [5, 5],
+      weatherCodes: [61, 3],
+      rainChances: [60, 0],
+    );
+    expect(
+      nextLikelyRain(hourly, afterUtc: _at(25)),
+      (time: _at(25), chance: 60),
     );
   });
 }

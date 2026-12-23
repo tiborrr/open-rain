@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/controllers/rain_alerts_controller.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/l10n/l10n.dart';
-import 'package:flutter_weather/models/weather_models.dart';
 import 'package:flutter_weather/providers/location_provider.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
 import 'package:flutter_weather/screens/home_screen.dart';
@@ -176,6 +176,15 @@ void main() {
     await settle(tester);
     expect(alerts.started, isTrue);
     expect(find.text('Turn on'), findsNothing);
+  });
+
+  testWidgets('refusing notifications tells how to allow them', (tester) async {
+    alerts.answer = false;
+    await pumpApp(tester);
+    await tester.ensureVisible(find.text('Turn on'));
+    await tester.tap(find.text('Turn on'));
+    await settle(tester);
+    expect(find.text('Open system settings'), findsOneWidget);
   });
 
   group('search', () {

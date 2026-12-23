@@ -1,9 +1,9 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/controllers/radar_controller.dart';
+import 'package:flutter_weather/domain/models/radar_frame.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/l10n/l10n.dart';
-import 'package:flutter_weather/models/radar_frame.dart';
-import 'package:flutter_weather/models/weather_models.dart';
 import 'package:flutter_weather/widgets/precipitation_chart.dart';
 import 'package:material_ui/material_ui.dart';
 

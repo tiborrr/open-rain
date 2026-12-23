@@ -11,7 +11,7 @@ import '../l10n/l10n.dart';
 import '../providers/location_provider.dart';
 import '../utils/result.dart';
 
-export '../models/location_models.dart';
+export '../domain/models/location_models.dart';
 export '../providers/location_provider.dart';
 
 /// Device-backed implementation of [LocationProvider].
@@ -23,7 +23,7 @@ export '../providers/location_provider.dart';
 /// Automatically falls back to default coordinates (Amsterdam) when permissions
 /// are denied or disabled, and to the last place when there is no position.
 ///
-/// Remembers the last place it named. A position within [placeRadiusMeters]
+/// Remembers the last place. A position within [placeRadiusMeters]
 /// of it resolves to that place, name and coordinates both: no reverse
 /// geocoding on a cold start, and the weather cached for that place is used.
 class LocationService implements LocationProvider {
@@ -153,13 +153,16 @@ class LocationService implements LocationProvider {
     if (last != null &&
         Geolocator.distanceBetween(last.lat, last.lon, lat, lon) <
             placeRadiusMeters) {
-      return last;
+      if (last.name != null) return last;
+      // The same place, that had no name yet.
+      (lat, lon) = (last.lat, last.lon);
     }
-    final city = await getCityFromCoordinates(lat, lon);
-    if (city == null) {
-      return ResolvedLocation(lat: lat, lon: lon, name: null);
-    }
-    final place = ResolvedLocation(lat: lat, lon: lon, name: city);
+    // Also a place without a name is remembered: in a browser none has one.
+    final place = ResolvedLocation(
+      lat: lat,
+      lon: lon,
+      name: await getCityFromCoordinates(lat, lon),
+    );
     _lastPlace = place;
     unawaited(_saveLastPlace(place));
     return place;
@@ -173,7 +176,7 @@ class LocationService implements LocationProvider {
       return ResolvedLocation(
         lat: (map['lat'] as num).toDouble(),
         lon: (map['lon'] as num).toDouble(),
-        name: map['name'] as String,
+        name: map['name'] as String?,
       );
     } catch (e) {
       debugPrint('LocationService: no last place: $e');

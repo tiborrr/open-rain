@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/controllers/radar_controller.dart';
-import 'package:flutter_weather/models/radar_frame.dart';
+import 'package:flutter_weather/domain/models/radar_frame.dart';
 import 'package:flutter_weather/utils/radar_image.dart';
 
 void main() {

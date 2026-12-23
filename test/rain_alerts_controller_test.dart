@@ -28,12 +28,25 @@ void main() {
   });
 
   test('someone who allowed notifications before keeps the alerts', () async {
+    // An earlier version saved a place at each start.
+    await RainCheckRunner.saveLocation(52, 5);
     final platform = FakeAlertsPlatform()..allowed = true;
     final alerts = RainAlertsController(platform);
     await alerts.load();
     expect(alerts.status, RainAlertsStatus.on);
     expect(platform.started, isTrue);
     expect(platform.asked, 0);
+  });
+
+  test('allowed without a question, as on Android 12, is no choice', () async {
+    final platform = FakeAlertsPlatform()..allowed = true;
+    for (var start = 0; start < 2; start++) {
+      final alerts = RainAlertsController(platform);
+      await alerts.load();
+      await alerts.showPlace(52, 5, 'Utrecht', isDevice: true);
+      expect(alerts.status, RainAlertsStatus.offered);
+      expect(platform.started, isFalse);
+    }
   });
 
   test('declining is remembered', () async {

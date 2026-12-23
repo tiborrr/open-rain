@@ -14,7 +14,6 @@ class SectionHeader extends StatelessWidget {
       header: true,
       child: Text(
         text,
-        overflow: TextOverflow.ellipsis,
         style: theme.textTheme.labelMedium?.copyWith(
           fontWeight: FontWeight.bold,
           letterSpacing: 0.5,

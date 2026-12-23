@@ -29,6 +29,8 @@ class RainOutlook {
     this.horizon,
     this.intensity,
     this.next,
+    this.hasDropsBefore = false,
+    this.hasDropsAfter = false,
   });
 
   static const RainOutlook unknown = RainOutlook._(
@@ -56,6 +58,12 @@ class RainOutlook {
   /// The start (UTC) and heaviest rain of the shower after [end], if any.
   final ({DateTime start, RainIntensity intensity})? next;
 
+  /// Whether a few drops already fall before the rain at [start].
+  final bool hasDropsBefore;
+
+  /// Whether it stays a little wet after [end], until [next] or the [horizon].
+  final bool hasDropsAfter;
+
   factory RainOutlook.from(MinutelyForecast forecast, DateTime nowUtc) {
     final step = forecast.step;
     final ahead = [
@@ -70,14 +78,11 @@ class RainOutlook {
 
     bool isWet(int i) =>
         forecast.precipitation[i] >= RainIntensity.light.minMmPerHour;
+    bool hasDrops(int i) =>
+        forecast.precipitation[i] >= RainIntensity.dropsMinMmPerHour;
     final first = ahead.where(isWet).firstOrNull;
     if (first == null) {
-      final drops = ahead
-          .where(
-            (i) =>
-                forecast.precipitation[i] >= RainIntensity.dropsMinMmPerHour,
-          )
-          .firstOrNull;
+      final drops = ahead.where(hasDrops).firstOrNull;
       return RainOutlook._(
         kind: drops == null ? RainOutlookKind.dry : RainOutlookKind.drops,
         start: drops == null ? null : forecast.times[drops],
@@ -121,15 +126,17 @@ class RainOutlook {
               start: forecast.times[nextWet],
               intensity: RainIntensity.of(nextPeak),
             ),
+      hasDropsBefore: first != ahead.first && hasDrops(ahead.first),
+      hasDropsAfter: ahead
+          .where((i) => i > lastWet && (nextWet == null || i < nextWet))
+          .any(hasDrops),
     );
   }
 }
 
-/// Below this chance (%) the app calls rain unlikely.
-const littleRainChance = 20;
-
-/// The first hour in the next 24 with a real chance of rain, for when the
-/// next hours are dry.
+/// The first hour in the 24 after [afterUtc] with a real chance of rain, for
+/// when it is dry until then. An hour that already started counts from
+/// [afterUtc].
 ({DateTime time, int chance})? nextLikelyRain(
   HourlyForecast hourly, {
   required DateTime afterUtc,
@@ -138,11 +145,11 @@ const littleRainChance = 20;
   final until = afterUtc.add(const Duration(hours: 24));
   for (var i = 0; i < hourly.times.length; i++) {
     final time = hourly.times[i];
-    if (time.isBefore(afterUtc)) continue;
+    if (!time.add(const Duration(hours: 1)).isAfter(afterUtc)) continue;
     if (time.isAfter(until)) break;
     final chance = hourly.rainChanceAt(i);
     if (chance != null && chance >= minChance) {
-      return (time: time, chance: chance);
+      return (time: time.isBefore(afterUtc) ? afterUtc : time, chance: chance);
     }
   }
   return null;

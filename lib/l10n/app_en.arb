@@ -835,5 +835,75 @@
         "type": "String"
       }
     }
+  },
+  "iceNowTitle": "Freezing rain now",
+  "@iceNowTitle": {
+    "description": "Notification title: freezing rain starts now"
+  },
+  "iceSoonTitle": "Freezing rain in {minutes} min",
+  "@iceSoonTitle": {
+    "description": "Notification title: freezing rain in some minutes",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "iceNowBody": "Roads can turn slippery. Expected to last about {duration} min.",
+  "@iceNowBody": {
+    "description": "Notification text for iceNowTitle",
+    "placeholders": {
+      "duration": {
+        "type": "int"
+      }
+    }
+  },
+  "iceSoonBody": "Freezing rain starts in {minutes} min and can make roads slippery. Expected to last about {duration} min.",
+  "@iceSoonBody": {
+    "description": "Notification text for iceSoonTitle",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "duration": {
+        "type": "int"
+      }
+    }
+  },
+  "iceAlertTitle": "Ice Warning",
+  "@iceAlertTitle": {
+    "description": "Title of the warning for freezing rain"
+  },
+  "iceAlertMessage": "Freezing rain can make roads and paths slippery in the next 2 hours.",
+  "@iceAlertMessage": {
+    "description": "Text of the warning for freezing rain"
+  },
+  "dropsBefore": "A few drops already",
+  "@dropsBefore": {
+    "description": "Under the headline \"Light rain from 11:35\", when a little already falls. Another fact follows after a dot."
+  },
+  "untilThenDrops": "Until about {time}, then a few drops",
+  "@untilThenDrops": {
+    "description": "Under the headline: when the rain ends, after which it stays a little wet",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dropsThen": "A few drops {from}–{until}, then {precipitation}",
+  "@dropsThen": {
+    "description": "Under the headline: a break with a few drops, and the next rain, such as \"heavy rain\"",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "until": {
+        "type": "String"
+      },
+      "precipitation": {
+        "type": "String"
+      }
+    }
   }
 }

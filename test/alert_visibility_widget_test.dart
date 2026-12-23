@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/l10n/l10n.dart';
-import 'package:flutter_weather/models/weather_models.dart';
 import 'package:flutter_weather/widgets/severe_alert_card.dart';
 import 'package:material_ui/material_ui.dart';
 

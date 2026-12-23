@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_weather/data/repositories/settings_repository.dart';
-import 'package:flutter_weather/models/radar_frame.dart';
-import 'package:flutter_weather/models/radar_layer_config.dart';
-import 'package:flutter_weather/models/weather_models.dart';
+import 'package:flutter_weather/domain/models/radar_frame.dart';
+import 'package:flutter_weather/domain/models/radar_layer_config.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
+import 'package:flutter_weather/domain/repositories/weather_repository.dart';
 import 'package:flutter_weather/providers/location_provider.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
-import 'package:flutter_weather/providers/weather_provider.dart';
 import 'package:flutter_weather/services/rain_alerts_platform.dart';
 import 'package:flutter_weather/utils/result.dart';
 
@@ -78,7 +78,7 @@ WeatherData fakeWeather({
 }
 
 /// Answers each request with [respond], which tests replace.
-class FakeWeatherProvider implements WeatherProvider {
+class FakeWeatherProvider implements WeatherRepository {
   Future<Result<WeatherData>> Function(double lat, double lon) respond =
       (lat, lon) async => Result.ok(fakeWeather(lat: lat, lon: lon));
   int requests = 0;

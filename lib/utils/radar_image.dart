@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 import 'knmi_api_client.dart';
+import 'radar_palette.dart';
 
 /// Which radar image is on the map.
 enum RadarImageState {
@@ -74,6 +75,7 @@ class RadarImage extends ImageProvider<RadarImage> {
     required this.uri,
     required this.issuedAt,
     required this.apiClient,
+    required this.palette,
     required this.onResult,
     this.headers,
     this.attempt = 0,
@@ -88,6 +90,8 @@ class RadarImage extends ImageProvider<RadarImage> {
 
   /// Another number loads the image again after it was missing.
   final int attempt;
+  /// The colours to show the rain in.
+  final RadarPalette palette;
   final ValueChanged<RadarImageResult> onResult;
 
   @override
@@ -113,7 +117,7 @@ class RadarImage extends ImageProvider<RadarImage> {
     if (cache.get(uri, issuedAt) case final image?) {
       try {
         final codec = await decode(
-          await ui.ImmutableBuffer.fromUint8List(image.bytes),
+          await ui.ImmutableBuffer.fromUint8List(palette.apply(image.bytes)),
         );
         _report(
           image.issuedAt == issuedAt
@@ -153,8 +157,9 @@ class RadarImage extends ImageProvider<RadarImage> {
       other is RadarImage &&
       other.uri == uri &&
       other.issuedAt == issuedAt &&
+      other.palette == palette &&
       other.attempt == attempt;
 
   @override
-  int get hashCode => Object.hash(uri, issuedAt, attempt);
+  int get hashCode => Object.hash(uri, issuedAt, palette, attempt);
 }

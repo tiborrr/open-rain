@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import '../models/weather_models.dart';
+import '../domain/models/weather_models.dart';
 
 /// Pure helpers for parsing KNMI WMS `GetFeatureInfo` responses.
 abstract final class KnmiGfi {

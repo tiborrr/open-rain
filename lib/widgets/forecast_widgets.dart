@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
-import '../models/weather_models.dart';
 import '../theme.dart';
 import '../utils/clock_format.dart';
 import '../utils/weather_units.dart';

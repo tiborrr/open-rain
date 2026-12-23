@@ -1,8 +1,8 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/l10n/l10n.dart';
-import 'package:flutter_weather/models/weather_models.dart';
 import 'package:flutter_weather/services/rain_forecast_analyzer.dart';
 
 void main() {
@@ -76,18 +76,19 @@ void main() {
       expect(forecast, isNull);
     });
 
-    test('a notification calls snow snow', () {
+    test('a notification names snow and ice', () {
       final l10n = lookupAppLocalizations(const Locale('en'));
       final rain = forecastFrom([0.0, 0.0, 1.0]);
-      for (final (snowfall, title) in [
-        (const <double>[], 'Rain in 30 min'),
-        (const [0.0, 0.0, 0.7], 'Snow in 30 min'),
+      for (final (type, title) in [
+        (PrecipitationType.rain, 'Rain in 30 min'),
+        (PrecipitationType.snow, 'Snow in 30 min'),
+        (PrecipitationType.ice, 'Freezing rain in 30 min'),
       ]) {
         final forecast = RainForecastAnalyzer.analyze(
           minutely: MinutelyForecast(
             times: rain.times,
             precipitation: rain.precipitation,
-            snowfall: snowfall,
+            types: List.filled(3, type),
           ),
           nowUtc: now,
         );

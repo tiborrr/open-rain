@@ -2,15 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../constants/knmi_radar_constants.dart';
 import '../controllers/radar_controller.dart';
 import '../controllers/rain_alerts_controller.dart';
+import '../domain/models/radar_frame.dart';
+import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
-import '../models/radar_frame.dart';
-import '../models/weather_models.dart';
 import '../providers/radar_provider.dart';
 import '../utils/clock_format.dart';
 import '../view_models/home_view_model.dart';
@@ -227,6 +228,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     HomeViewModel vm,
     WeatherData weather,
   ) {
+    final now = DateTime.now().toUtc();
     final refreshing = vm.loadDashboard.running || vm.isUserRefreshPending;
 
     return RefreshIndicator(
@@ -248,7 +250,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               notice,
               const SizedBox(height: 12),
             ],
-            RainOutlookCard(weather: weather, units: vm.units),
+            RainOutlookCard(
+              weather: weather,
+              units: vm.units,
+              isRadarLoading:
+                  vm.isRadarLoading &&
+                  KnmiRadarConstants.covers(
+                    weather.current.lat,
+                    weather.current.lon,
+                  ),
+            ),
             const SizedBox(height: 12),
             RadarMap(
               lat: weather.current.lat,
@@ -276,21 +287,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               current: weather.current,
               heading: _conditionsHeading(context, weather),
               units: vm.units,
-              weatherCode: weather.codeNow(DateTime.now().toUtc()),
+              weatherCode: weather.codeNow(now),
               radarMmPerHour: weather.minutely.isRadar
-                  ? weather.minutely.intensityAt(DateTime.now().toUtc())
+                  ? weather.minutely.intensityAt(now)
                   : null,
             ),
             const SizedBox(height: 24),
             HourlyForecastList(
-              forecast: weather.hourly,
+              forecast: weather.hourlyFrom(now),
               utcOffset: weather.utcOffset,
               localNow: weather.localNow,
               units: vm.units,
             ),
             const SizedBox(height: 24),
             DailyForecastList(
-              forecast: weather.daily,
+              forecast: weather.dailyFrom(now),
               utcOffset: weather.utcOffset,
               units: vm.units,
             ),
@@ -311,70 +322,77 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     required bool refreshing,
   }) {
     final theme = Theme.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Semantics(
-              button: true,
-              hint: context.l10n.changeLocation,
-              child: InkWell(
-                onTap: _showSearchOverlay,
-                borderRadius: BorderRadius.circular(12),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        vm.useGps && !vm.usingFallbackLocation
-                            ? Icons.near_me
-                            : Icons.location_city,
-                        size: 22,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          _locationTitle(context, vm),
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      const Icon(Icons.expand_more, size: 28),
-                    ],
+    // Next to the buttons a name in large text would not fit.
+    final isLargeText = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final title = Align(
+      alignment: Alignment.centerLeft,
+      child: Semantics(
+        button: true,
+        hint: context.l10n.changeLocation,
+        child: InkWell(
+          onTap: _showSearchOverlay,
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  vm.useGps && !vm.usingFallbackLocation
+                      ? Icons.near_me
+                      : Icons.location_city,
+                  size: 22,
+                  color: theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    _locationTitle(context, vm),
+                    maxLines: isLargeText ? 3 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-              ),
+                const Icon(Icons.expand_more, size: 28),
+              ],
             ),
           ),
         ),
-        IconButton(
-          tooltip: context.l10n.refresh,
-          onPressed: refreshing ? null : vm.refresh,
-          icon: refreshing
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.refresh),
-        ),
-        IconButton(
-          tooltip: context.l10n.search,
-          icon: const Icon(Icons.search),
-          onPressed: _showSearchOverlay,
-        ),
-        IconButton(
-          tooltip: context.l10n.settings,
-          icon: const Icon(Icons.settings_outlined),
-          onPressed: _showSettings,
-        ),
-      ],
+      ),
     );
+    final buttons = [
+      IconButton(
+        tooltip: context.l10n.refresh,
+        onPressed: refreshing ? null : vm.refresh,
+        icon: refreshing
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.refresh),
+      ),
+      IconButton(
+        tooltip: context.l10n.search,
+        icon: const Icon(Icons.search),
+        onPressed: _showSearchOverlay,
+      ),
+      IconButton(
+        tooltip: context.l10n.settings,
+        icon: const Icon(Icons.settings_outlined),
+        onPressed: _showSettings,
+      ),
+    ];
+    return isLargeText
+        ? Column(
+            children: [
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: buttons),
+              title,
+            ],
+          )
+        : Row(children: [Expanded(child: title), ...buttons]);
   }
 
   /// What the user should know before reading the weather, most urgent first.
@@ -422,10 +440,26 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       actions: [
         TextButton(onPressed: alerts.turnOff, child: Text(l10n.notNow)),
         TextButton(
-          onPressed: alerts.turnOn,
+          onPressed: () => _turnOnAlerts(alerts),
           child: Text(l10n.rainAlertsTurnOn),
         ),
       ],
+    );
+  }
+
+  Future<void> _turnOnAlerts(RainAlertsController alerts) async {
+    await alerts.turnOn();
+    if (!mounted || alerts.status != RainAlertsStatus.blocked) return;
+    // The offer is gone now, so say why there will be no alerts.
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(context.l10n.rainAlertsBlocked),
+        action: SnackBarAction(
+          label: context.l10n.openSystemSettings,
+          onPressed: Geolocator.openAppSettings,
+        ),
+      ),
     );
   }
 

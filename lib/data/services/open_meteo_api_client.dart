@@ -32,7 +32,7 @@ class OpenMeteoApiClient {
       'current':
           'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,'
           'weather_code,wind_speed_10m,wind_gusts_10m,is_day',
-      'minutely_15': 'precipitation,snowfall',
+      'minutely_15': 'precipitation,snowfall,weather_code',
       'timezone': 'auto',
       'past_minutely_15': '0',
       'forecast_minutely_15': forecastSteps.toString(),
@@ -54,7 +54,8 @@ class OpenMeteoApiClient {
         'latitude': _coordinate(lat),
         'longitude': _coordinate(lon),
         'hourly':
-            'temperature_2m,precipitation_probability,weather_code,is_day',
+            'temperature_2m,precipitation,precipitation_probability,'
+            'weather_code,is_day',
         'timezone': 'auto',
         'forecast_days': '14',
       }),

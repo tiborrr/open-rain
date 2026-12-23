@@ -5,9 +5,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../constants/knmi_radar_constants.dart';
-import '../models/radar_frame.dart';
-import '../models/radar_layer_config.dart';
-import '../models/weather_models.dart';
+import '../domain/models/radar_frame.dart';
+import '../domain/models/radar_layer_config.dart';
+import '../domain/models/weather_models.dart';
 import '../providers/radar_provider.dart';
 import '../utils/cache_store.dart';
 import '../utils/knmi_api_client.dart';
@@ -26,7 +26,7 @@ import 'knmi_gfi.dart';
 ///
 /// What lives here: dataset URL composition and the fallback frame timeline. Returns [Result] from every async path so
 /// callers cannot drop exceptions silently.
-class KNMIService implements RadarProvider {
+class KNMIService extends RadarProvider {
   KNMIService({
     String? wmsApiKey,
     KnmiApiClient? apiClient,
@@ -54,13 +54,14 @@ class KNMIService implements RadarProvider {
   /// Update the active API key at runtime.
   ///
   /// `null` or empty value switches back to the anonymous endpoint.
-  void setWmsApiKey(String? key) {
+  @override
+  void setApiKey(String? key) {
     _wmsApiKey = _sanitizeKey(key);
     _client.resetFallback();
   }
 
-  /// False when KNMI refuses [key]. True when it works, and also when KNMI
-  /// cannot be reached to tell.
+  /// Also true when KNMI cannot be reached to tell.
+  @override
   Future<bool> acceptsKey(String key) => _client.acceptsKey(
         Uri.parse('$_authenticatedHost$_capabilitiesQuery'),
         key.trim(),
@@ -228,32 +229,24 @@ class KNMIService implements RadarProvider {
     // Outside the radar's reach "no rain" would mean "not measured".
     if (!KnmiRadarConstants.covers(lat, lon)) return const Result.ok(null);
 
-    // One entry per place: with the frame times in the key, every new set of
-    // frames would leave an old entry behind.
-    final cacheKey = 'knmi_precip_'
-        '${lat.toStringAsFixed(4)}_${lon.toStringAsFixed(4)}'
-        // Only the coming hour, for the alerts: too short for the chart.
-        '${frames.length > _hourFrames ? '' : '_hour'}';
-
     try {
       final cached = await _cache.getOrFetchDated(
-        key: cacheKey,
+        key: _seriesKey(
+          lat,
+          lon,
+          // Only the coming hour, for the alerts: too short for the chart.
+          isHour: frames.length <= _hourFrames,
+        ),
         expiresAt: CacheExpiration.alignedNext(
           KnmiRadarConstants.cacheExpirationIntervalMinutes,
           KnmiRadarConstants.cacheExpirationDelayMinutes,
         ),
         fetch: () => _fetchGfiSeriesRaw(lat: lat, lon: lon, frames: frames),
       );
-      final series = KnmiGfi.parseSeries(cached.data);
-      if (series == null) return const Result.ok(null);
-      return Result.ok(
-        MinutelyForecast(
-          times: series.times,
-          precipitation: series.precipitation,
-          isRadar: true,
-          fetchedAt: cached.savedAt.toUtc(),
-        ),
-      );
+      // After a failed request this is the last series, which gets outdated.
+      final isOld =
+          DateTime.now().difference(cached.savedAt) > RadarFreshness.maxAge;
+      return Result.ok(isOld ? null : _parseSeries(cached));
     } on Exception catch (e) {
       return Result.err(e);
     } catch (e) {
@@ -261,8 +254,38 @@ class KNMIService implements RadarProvider {
     }
   }
 
+  @override
+  Future<MinutelyForecast?> lastPrecipitationSeries({
+    required double lat,
+    required double lon,
+  }) async {
+    final cached = await _cache.readStaleDated(
+      _seriesKey(lat, lon, isHour: false),
+    );
+    return cached == null ? null : _parseSeries(cached);
+  }
+
+  /// One entry per place: with the frame times in the key, every new set of
+  /// frames would leave an old entry behind.
+  static String _seriesKey(double lat, double lon, {required bool isHour}) =>
+      'knmi_precip_${lat.toStringAsFixed(4)}_${lon.toStringAsFixed(4)}'
+      '${isHour ? '_hour' : ''}';
+
+  static MinutelyForecast? _parseSeries(CachedValue cached) {
+    final series = KnmiGfi.parseSeries(cached.data);
+    return series == null
+        ? null
+        : MinutelyForecast(
+            times: series.times,
+            precipitation: series.precipitation,
+            isRadar: true,
+            fetchedAt: cached.savedAt.toUtc(),
+          );
+  }
+
   /// Both halves of the series, or the one that came through: that is still
-  /// the whole time span, in steps of 10 minutes.
+  /// the whole time span, in steps of 10 minutes. Throws when both failed, so
+  /// the cache keeps the last series.
   Future<dynamic> _fetchGfiSeriesRaw({
     required double lat,
     required double lon,
@@ -285,7 +308,8 @@ class KNMIService implements RadarProvider {
         ),
     ]);
     final series = [for (final a in answers.whereType<List<dynamic>>()) ...a];
-    return series.isEmpty ? null : series;
+    if (series.isEmpty) throw Exception('KNMI gave no rain series');
+    return series;
   }
 
   Future<dynamic> _fetchGfi(Uri uri) async {

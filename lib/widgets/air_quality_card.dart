@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
-import '../models/weather_models.dart';
 import '../theme.dart';
 import 'section_header.dart';
 

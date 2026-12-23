@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
-import '../models/radar_frame.dart';
+
+import '../domain/models/radar_frame.dart';
 import '../utils/radar_image.dart';
 
 /// Cohesive controller for radar animation playhead, playback timer, and frame synchronization.

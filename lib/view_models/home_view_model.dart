@@ -4,12 +4,11 @@ import 'package:flutter/foundation.dart';
 
 import '../constants/knmi_radar_constants.dart';
 import '../data/repositories/settings_repository.dart';
-import '../models/precipitation_nowcast.dart';
-import '../models/radar_frame.dart';
-import '../models/weather_models.dart';
+import '../domain/models/precipitation_nowcast.dart';
+import '../domain/models/radar_frame.dart';
+import '../domain/models/weather_models.dart';
 import '../providers/location_provider.dart';
 import '../providers/radar_provider.dart';
-import '../services/knmi_service.dart';
 import '../services/precipitation_nowcast_service.dart';
 import '../utils/command.dart';
 import '../utils/result.dart';
@@ -127,6 +126,9 @@ class HomeViewModel extends ChangeNotifier {
   WeatherData? _weatherData;
   List<RadarFrame> _radarFrames = const [];
   String? _currentLocationName;
+
+  /// Whether [weatherData] is for where the device is, or was.
+  bool _showsDevice = false;
   bool _usingFallbackLocation = false;
   bool _isResolvingLocation = false;
   bool _isRadarLoading = false;
@@ -371,14 +373,12 @@ class HomeViewModel extends ChangeNotifier {
   Future<Result<void>> _updateKnmiApiKey(String? key) async {
     try {
       final radar = _radarProvider;
-      if (key != null && radar is KNMIService && !await radar.acceptsKey(key)) {
+      if (key != null && !(await radar?.acceptsKey(key) ?? true)) {
         return const Result.err(KnmiKeyRejected());
       }
       await _settingsRepository.saveKnmiApiKey(key);
       _knmiApiKey = (key == null || key.trim().isEmpty) ? null : key.trim();
-      if (radar is KNMIService) {
-        radar.setWmsApiKey(_knmiApiKey);
-      }
+      radar?.setApiKey(_knmiApiKey);
       notifyListeners();
       await refresh();
       return const Result.ok(null);
@@ -445,11 +445,22 @@ class HomeViewModel extends ChangeNotifier {
         _weatherData!.current.lat != lat ||
         _weatherData!.current.lon != lon;
 
-    _currentLocationName = resolved.name;
-    _usingFallbackLocation = resolved.isFallback;
-    if (isDifferent) {
-      _weatherData = null;
-      _radarFrames = const [];
+    final isDevice = _useGps && !resolved.isFallback;
+    void showPlace() {
+      _currentLocationName = resolved.name;
+      _usingFallbackLocation = resolved.isFallback;
+      _showsDevice = isDevice;
+    }
+
+    // On the move the page stays, with its own place name, until the weather
+    // of the new place is there. Otherwise it would go blank every kilometre.
+    final isMove = isDifferent && _weatherData != null && isDevice && _showsDevice;
+    if (!isMove) {
+      showPlace();
+      if (isDifferent) {
+        _weatherData = null;
+        _radarFrames = const [];
+      }
     }
     notifyListeners();
 
@@ -482,6 +493,7 @@ class HomeViewModel extends ChangeNotifier {
         )
         .listen(
           (nowcast) {
+            showPlace();
             if (nowcast.frames.isNotEmpty) {
               _radarFrames = nowcast.frames;
             }

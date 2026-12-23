@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../data/services/open_meteo_api_client.dart';
-import '../models/weather_models.dart';
-import '../providers/weather_provider.dart';
+import '../domain/models/weather_models.dart';
+import '../domain/repositories/weather_repository.dart';
 import '../utils/cache_store.dart';
 import '../utils/result.dart';
 import 'weather_alert_analyzer.dart';
@@ -15,7 +15,7 @@ import 'weather_alert_analyzer.dart';
 ///
 /// All endpoints share one [CacheStore]: the previous implementation
 /// inlined identical SharedPreferences logic three times.
-class OpenMeteoService implements WeatherProvider {
+class OpenMeteoService implements WeatherRepository {
   OpenMeteoService({
     CacheStore? cacheStore,
     http.Client? httpClient,
@@ -147,18 +147,20 @@ class OpenMeteoService implements WeatherProvider {
       minutelyJson['minutely_15'] as Map<String, dynamic>,
       offsetSeconds,
     );
+    final hourlyForecast = HourlyForecast.fromJson(
+      hourlyJson['hourly'] as Map<String, dynamic>,
+      offsetSeconds,
+    );
     final alert = WeatherAlertAnalyzer.analyze(
       current: current,
       minutely: minutelyForecast,
+      hourly: hourlyForecast,
       nowUtc: DateTime.now().toUtc(),
     );
 
     return WeatherData(
       current: current,
-      hourly: HourlyForecast.fromJson(
-        hourlyJson['hourly'] as Map<String, dynamic>,
-        offsetSeconds,
-      ),
+      hourly: hourlyForecast,
       minutely: minutelyForecast,
       daily: DailyForecast.fromJson(
         dailyJson['daily'] as Map<String, dynamic>,

@@ -1,9 +1,9 @@
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/models/rain_outlook.dart';
+import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
-import '../models/rain_outlook.dart';
-import '../models/weather_models.dart';
 import '../theme.dart';
 import '../utils/clock_format.dart';
 import '../utils/rain_intensity_scale.dart';
@@ -16,14 +16,17 @@ const _likelyChance = 50;
 String _precipitationName(
   AppLocalizations l10n,
   RainIntensity? intensity, {
-  required bool isSnow,
-}) => switch ((intensity, isSnow)) {
-  (RainIntensity.heavy, false) => l10n.weatherHeavyRain,
-  (RainIntensity.moderate, false) => l10n.weatherModerateRain,
-  (_, false) => l10n.weatherLightRain,
-  (RainIntensity.heavy, true) => l10n.weatherHeavySnow,
-  (RainIntensity.moderate, true) => l10n.weatherModerateSnow,
-  (_, true) => l10n.weatherLightSnow,
+  required PrecipitationType type,
+}) => switch ((type, intensity)) {
+  (PrecipitationType.rain, RainIntensity.heavy) => l10n.weatherHeavyRain,
+  (PrecipitationType.rain, RainIntensity.moderate) => l10n.weatherModerateRain,
+  (PrecipitationType.rain, _) => l10n.weatherLightRain,
+  (PrecipitationType.snow, RainIntensity.heavy) => l10n.weatherHeavySnow,
+  (PrecipitationType.snow, RainIntensity.moderate) => l10n.weatherModerateSnow,
+  (PrecipitationType.snow, _) => l10n.weatherLightSnow,
+  (PrecipitationType.ice, RainIntensity.light || null) =>
+    l10n.weatherLightFreezingRain,
+  (PrecipitationType.ice, _) => l10n.weatherHeavyFreezingRain,
 };
 
 /// The outlook in words, such as "Light rain from 11:05".
@@ -31,13 +34,13 @@ String rainOutlookTitle(
   AppLocalizations l10n,
   RainOutlook outlook, {
   required String Function(DateTime utc) formatTime,
-  bool isSnow = false,
+  PrecipitationType type = PrecipitationType.rain,
   bool isUncertain = false,
 }) {
   final precipitation = _precipitationName(
     l10n,
     outlook.intensity,
-    isSnow: isSnow,
+    type: type,
   );
   return switch (outlook) {
     RainOutlook(kind: RainOutlookKind.unknown) => l10n.rainOutlookUnknown,
@@ -61,7 +64,7 @@ String _lowerFirst(String text) =>
     text.isEmpty ? text : text[0].toLowerCase() + text.substring(1);
 
 /// [rainOutlookTitle] for [weather], with what the hourly forecast knows:
-/// whether it is snow, and how likely it is.
+/// whether it is snow or ice, and how likely it is.
 String weatherOutlookTitle(
   BuildContext context,
   WeatherData weather, {
@@ -78,7 +81,7 @@ String weatherOutlookTitle(
     formatTime: (utc) => ClockFormat.of(
       context,
     ).at(utc, utcOffset: weather.utcOffset, nowUtc: now),
-    isSnow: weather.isSnowAt(isLater ? outlook.start! : now),
+    type: weather.typeAt(isLater ? outlook.start! : now),
     // The radar sees the rain coming, whatever the model's chance.
     isUncertain:
         !weather.minutely.isRadar && chance != null && chance < _likelyChance,
@@ -92,10 +95,14 @@ class RainOutlookCard extends StatelessWidget {
     required this.weather,
     this.units = WeatherUnits.metric,
     this.nowUtc,
+    this.isRadarLoading = false,
   });
 
   final WeatherData weather;
   final WeatherUnits units;
+
+  /// True while the radar's answer, which can differ, is still to come.
+  final bool isRadarLoading;
 
   /// The current time; only tests set it.
   final DateTime? nowUtc;
@@ -122,7 +129,7 @@ class RainOutlookCard extends StatelessWidget {
           : l10n.nextRainChance(formatTime(next.time), next.chance);
     }
 
-    final detail = switch (outlook) {
+    final after = switch (outlook) {
       RainOutlook(kind: RainOutlookKind.unknown) =>
         l10n.rainOutlookUnknownDetail,
       RainOutlook(kind: RainOutlookKind.dry) => nextRain(
@@ -131,20 +138,29 @@ class RainOutlookCard extends StatelessWidget {
       RainOutlook(kind: RainOutlookKind.drops, :final horizon) => nextRain(
         otherwise: l10n.dropsDetail(formatTime(horizon!)),
       ),
-      RainOutlook(:final end?, :final next?) => l10n.dryThen(
+      RainOutlook(:final end?, :final next?) => (outlook.hasDropsAfter
+          ? l10n.dropsThen
+          : l10n.dryThen)(
         formatTime(end),
         formatTime(next.start),
         _lowerFirst(
           _precipitationName(
             l10n,
             next.intensity,
-            isSnow: weather.isSnowAt(next.start),
+            type: weather.typeAt(next.start),
           ),
         ),
       ),
-      RainOutlook(:final end?) => l10n.dryFrom(formatTime(end)),
+      RainOutlook(:final end?) =>
+        outlook.hasDropsAfter
+            ? l10n.untilThenDrops(formatTime(end))
+            : l10n.dryFrom(formatTime(end)),
       RainOutlook(:final horizon) => l10n.rainLastsUntil(formatTime(horizon!)),
     };
+
+    final detail = outlook.hasDropsBefore
+        ? '${l10n.dropsBefore} · $after'
+        : after;
 
     // Old weather says nothing about the temperature now.
     final isCurrent =
@@ -200,12 +216,16 @@ class RainOutlookCard extends StatelessWidget {
                       case final updated?) ...[
                     const SizedBox(height: 4),
                     Text(
-                      l10n.updatedFrom(
-                        formatTime(updated),
-                        weather.minutely.isRadar
-                            ? l10n.sourceRadar
-                            : 'Open-Meteo',
-                      ),
+                      [
+                        l10n.updatedFrom(
+                          formatTime(updated),
+                          weather.minutely.isRadar
+                              ? l10n.sourceRadar
+                              : 'Open-Meteo',
+                        ),
+                        if (isRadarLoading && !weather.minutely.isRadar)
+                          l10n.loadingRadar,
+                      ].join(' · '),
                       style: text.bodySmall?.copyWith(
                         color: isWet ? foreground : colors.onSurfaceVariant,
                       ),

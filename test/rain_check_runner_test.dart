@@ -1,11 +1,11 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/domain/models/radar_frame.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
+import 'package:flutter_weather/domain/repositories/weather_repository.dart';
 import 'package:flutter_weather/l10n/l10n.dart';
-import 'package:flutter_weather/models/radar_frame.dart';
-import 'package:flutter_weather/models/weather_models.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
-import 'package:flutter_weather/providers/weather_provider.dart';
 import 'package:flutter_weather/services/rain_check_runner.dart';
 import 'package:flutter_weather/services/rain_forecast_analyzer.dart';
 import 'package:flutter_weather/utils/result.dart';
@@ -14,7 +14,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import 'support/fakes.dart';
 
-class _FakeWeatherProvider implements WeatherProvider {
+class _FakeWeatherProvider implements WeatherRepository {
   _FakeWeatherProvider({this.minutelyResult});
 
   Result<MinutelyForecast>? minutelyResult;
@@ -72,7 +72,7 @@ class _FakeRadar extends FakeRadarProvider {
 }
 
 Future<RainForecast?> _check({
-  required WeatherProvider weatherProvider,
+  required WeatherRepository weatherProvider,
   RadarProvider? radarProvider,
   DateTime? nowUtcOverride,
 }) => RainCheckRunner.check(
@@ -186,7 +186,7 @@ void main() {
 
   group('with KNMI radar', () {
     final now = DateTime.utc(2024, 6, 1, 12);
-    _FakeWeatherProvider model(List<double> rain, {List<double> snow = const []}) =>
+    _FakeWeatherProvider model(List<double> rain, {List<int> codes = const []}) =>
         _FakeWeatherProvider(
           minutelyResult: Result.ok(
             MinutelyForecast(
@@ -195,7 +195,7 @@ void main() {
                   now.add(Duration(minutes: i * 15)),
               ],
               precipitation: rain,
-              snowfall: snow,
+              types: [for (final c in codes) PrecipitationType.ofCode(c)],
             ),
           ),
         );
@@ -228,12 +228,12 @@ void main() {
       final snow = await _check(
         weatherProvider: model(
           [0, 1, 1, 1, 1, 1, 0, 0],
-          snow: [0, 1, 1, 1, 1, 1, 0, 0],
+          codes: [3, 73, 73, 73, 73, 73, 3, 3],
         ),
         radarProvider: _FakeRadar(radarRain(3, 13)),
         nowUtcOverride: now,
       );
-      expect(snow?.isSnow, isTrue);
+      expect(snow?.type, PrecipitationType.snow);
       expect(snow?.duration, const Duration(minutes: 75));
     });
 

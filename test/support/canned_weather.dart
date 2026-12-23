@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io' show zlib;
 import 'dart:math' as math;
-import 'dart:ui' as ui;
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart' show BuildContext, Widget, debugPrint;
 import 'package:flutter_weather/main.dart';
+import 'package:flutter_weather/utils/png_palette.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -214,6 +216,16 @@ enum CannedWeather {
     return http.Response('No canned answer for $url', 404);
   }
 
+  /// The image of when it rains over Utrecht.
+  Future<Uint8List> radarImage() async => Uint8List.fromList(
+    await _tile({
+      'bbox': '400000,6600000,700000,7000000',
+      'width': '300',
+      'height': '400',
+      'time': _wmsTime(DateTime.now().toUtc().add(const Duration(minutes: 50))),
+    }),
+  );
+
   static String _wmsTime(DateTime t) => '${t.toIso8601String().substring(0, 19)}Z';
 
   /// A shower that crosses the Netherlands from the west and is over Utrecht
@@ -225,28 +237,46 @@ enum CannedWeather {
         .toList();
     final width = int.parse(query['width']!);
     final height = int.parse(query['height']!);
-    final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder)
-      ..scale(width / (east - west), -height / (north - south))
-      ..translate(-west, -north);
+    // An image with a palette, like KNMI's, in KNMI's own colours: nothing and
+    // from 0.1, 0.3, 1 and 3 mm/h.
+    const colors = [0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFF8080];
+    const radii = [42000, 34000, 24000, 11000];
+    final pixels = Uint8List(height * (width + 1));
     if (this != dry) {
       final minutes = DateTime.parse(
         query['time']!,
       ).difference(DateTime.now().toUtc()).inMinutes;
       // Web Mercator metres. Utrecht is at (570000, 6816000).
-      final center = ui.Offset(570000 + (minutes - 50) * 1200, 6816000);
-      for (final (radius, color) in const [
-        // KNMI's own colours, from 0.1, 0.3, 1 and 3 mm/h.
-        (42000.0, ui.Color(0xFFFFFFFF)),
-        (34000.0, ui.Color(0xFFAAAAAA)),
-        (24000.0, ui.Color(0xFF555555)),
-        (11000.0, ui.Color(0xFFFF8080)),
-      ]) {
-        canvas.drawCircle(center, radius, ui.Paint()..color = color);
+      final centerX = 570000 + (minutes - 50) * 1200;
+      for (var row = 0; row < height; row++) {
+        final dy = north - (row + 0.5) * (north - south) / height - 6816000;
+        if (dy.abs() > radii.first) continue;
+        for (var column = 0; column < width; column++) {
+          final dx = west + (column + 0.5) * (east - west) / width - centerX;
+          final distance = math.sqrt(dx * dx + dy * dy);
+          pixels[row * (width + 1) + 1 + column] = radii
+              .where((r) => distance < r)
+              .length;
+        }
       }
     }
-    final image = await recorder.endRecording().toImage(width, height);
-    final png = await image.toByteData(format: ui.ImageByteFormat.png);
-    return png!.buffer.asUint8List();
+    return [
+      ...const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+      ..._chunk('IHDR', [..._int32(width), ..._int32(height), 8, 3, 0, 0, 0]),
+      ..._chunk('PLTE', [
+        for (final c in colors) ...[c >> 16, c >> 8 & 0xFF, c & 0xFF],
+      ]),
+      ..._chunk('tRNS', [0, 255, 255, 255, 255]),
+      ..._chunk('IDAT', zlib.encode(pixels)),
+      ..._chunk('IEND', []),
+    ];
+  }
+
+  static List<int> _int32(int value) =>
+      Uint8List(4)..buffer.asByteData().setUint32(0, value);
+
+  static List<int> _chunk(String type, List<int> content) {
+    final body = Uint8List.fromList([...type.codeUnits, ...content]);
+    return [..._int32(content.length), ...body, ..._int32(pngChecksum(body))];
   }
 }

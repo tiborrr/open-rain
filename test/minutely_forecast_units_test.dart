@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_weather/models/weather_models.dart';
+import 'package:flutter_weather/domain/models/radar_frame.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/services/knmi_gfi.dart';
 import 'package:flutter_weather/services/knmi_service.dart';
 import 'package:flutter_weather/utils/cache_store.dart';
@@ -9,8 +10,12 @@ import 'package:flutter_weather/utils/knmi_api_client.dart';
 import 'package:flutter_weather/utils/result.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  _savedSeriesTests();
+
   test('Open-Meteo minutely_15 sums become mm/h', () {
     // Open-Meteo's minutely_15 precipitation is the mm that fell in the
     // preceding 15 minutes: 0.625 mm in 15 min is 2.5 mm/h (Moderate).
@@ -108,6 +113,46 @@ void main() {
     );
     expect(series!.step, const Duration(minutes: 10));
     expect(series.precipitation.take(3), [0, 10, 20]);
+  });
+}
+
+void _savedSeriesTests() {
+  test('the last series stays in use when KNMI fails', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final now = DateTime.now().toUtc();
+    Future<MinutelyForecast?> last() => KNMIService().lastPrecipitationSeries(
+      lat: 52,
+      lon: 5,
+    );
+    expect(await last(), isNull);
+    await CacheStore().write('knmi_precip_52.0000_5.0000', [
+      {
+        'data': {
+          'nowcast': {now.toIso8601String(): '1.5'},
+        },
+      },
+    ], now.subtract(const Duration(minutes: 1)));
+    expect((await last())?.precipitation, [1.5]);
+
+    final offline = KNMIService(
+      apiClient: KnmiApiClient(
+        httpClient: MockClient((_) async => http.Response('', 500)),
+      ),
+    );
+    final result = await offline.fetchPrecipitationSeries(
+      lat: 52,
+      lon: 5,
+      frames: [
+        for (var i = 0; i < 25; i++)
+          RadarFrame(
+            frameId: '$i',
+            time: now.add(Duration(minutes: 5 * i)),
+            issuedAt: now,
+          ),
+      ],
+    );
+    expect((result as Ok<MinutelyForecast?>).value?.precipitation, [1.5]);
   });
 }
 

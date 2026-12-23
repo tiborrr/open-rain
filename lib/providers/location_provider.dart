@@ -1,7 +1,7 @@
-import '../models/location_models.dart';
+import '../domain/models/location_models.dart';
 import '../utils/result.dart';
 
-export '../models/location_models.dart';
+export '../domain/models/location_models.dart';
 
 /// Source of device location, reverse geocoding, and city search.
 ///

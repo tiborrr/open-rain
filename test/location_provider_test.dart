@@ -42,7 +42,7 @@ class _MovingLocationService extends LocationService {
 
   final double lat;
   final double lon;
-  final String city;
+  final String? city;
   int geocoded = 0;
 
   @override
@@ -198,6 +198,22 @@ void main() {
       final resolved = await second.getCurrentLocation();
       expect(second.geocoded, 0);
       expect(resolved, home);
+    });
+
+    test('a place without a name is remembered, until it has one', () async {
+      // As in a browser, where nothing names places.
+      final home = await _MovingLocationService(
+        52.2550,
+        6.1639,
+        null,
+      ).getCurrentLocation();
+      expect(home.name, isNull);
+      await pumpEventQueue();
+
+      final second = _MovingLocationService(52.2580, 6.1660, 'Deventer');
+      final resolved = await second.getCurrentLocation();
+      expect((resolved.lat, resolved.lon), (home.lat, home.lon));
+      expect(resolved.name, 'Deventer');
     });
 
     test('a start more than 1 km away geocodes a new place', () async {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/providers/location_provider.dart';
 import 'package:flutter_weather/services/precipitation_nowcast_service.dart';
 import 'package:flutter_weather/utils/result.dart';
@@ -166,5 +167,37 @@ void main() {
     await pumpEventQueue();
     expect(vm.currentLocationName, 'Groningen');
     expect(vm.weatherData!.current.lat, groningen.lat);
+  });
+
+  test('on the move the page stays until the new weather is there', () async {
+    final vm = create();
+    await vm.loadDashboard.execute(null);
+    final gate = Completer<void>();
+    weather.respond = (lat, lon) async {
+      await gate.future;
+      return Result.ok(fakeWeather(lat: lat, lon: lon));
+    };
+    location.moves.add(
+      ResolvedLocation(lat: groningen.lat, lon: groningen.lon, name: 'Groningen'),
+    );
+    await pumpEventQueue();
+    // Name and weather belong together.
+    expect(vm.loadDashboard.running, isTrue);
+    expect(vm.currentLocationName, 'Utrecht');
+    expect(vm.weatherData!.current.lat, utrecht.lat);
+    gate.complete();
+    await pumpEventQueue();
+    expect(vm.currentLocationName, 'Groningen');
+    expect(vm.weatherData!.current.lat, groningen.lat);
+  });
+
+  test('another city the user picks does clear the page', () async {
+    final vm = create();
+    await vm.loadDashboard.execute(null);
+    weather.respond = (_, _) => Completer<Result<WeatherData>>().future;
+    unawaited(vm.selectPlace(groningen));
+    await pumpEventQueue();
+    expect(vm.weatherData, isNull);
+    expect(vm.currentLocationName, 'Groningen');
   });
 }

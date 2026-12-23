@@ -159,5 +159,14 @@
   "radarFrom": "Prévision radar de {time}",
   "radarImageMissing": "Pas d'image radar pour cette heure",
   "dryThen": "Sec {from}–{until}, puis {precipitation}",
-  "highAndLow": "Maximum {high}, minimum {low}"
+  "highAndLow": "Maximum {high}, minimum {low}",
+  "iceNowTitle": "Pluie verglaçante maintenant",
+  "iceSoonTitle": "Pluie verglaçante dans {minutes} min",
+  "iceNowBody": "Les routes peuvent devenir glissantes. Durée prévue : environ {duration} min.",
+  "iceSoonBody": "La pluie verglaçante commence dans {minutes} min et peut rendre les routes glissantes. Durée prévue : environ {duration} min.",
+  "iceAlertTitle": "Alerte verglas",
+  "iceAlertMessage": "La pluie verglaçante peut rendre les routes et les chemins glissants dans les 2 prochaines heures.",
+  "dropsBefore": "Déjà quelques gouttes",
+  "untilThenDrops": "Jusque vers {time}, puis quelques gouttes",
+  "dropsThen": "Quelques gouttes {from}–{until}, puis {precipitation}"
 }

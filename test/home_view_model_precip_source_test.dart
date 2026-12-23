@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_weather/models/radar_frame.dart';
-import 'package:flutter_weather/models/radar_layer_config.dart';
-import 'package:flutter_weather/models/weather_models.dart';
+import 'package:flutter_weather/domain/models/radar_frame.dart';
+import 'package:flutter_weather/domain/models/radar_layer_config.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
+import 'package:flutter_weather/domain/repositories/weather_repository.dart';
 import 'package:flutter_weather/providers/location_provider.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
-import 'package:flutter_weather/providers/weather_provider.dart';
 import 'package:flutter_weather/services/precipitation_nowcast_service.dart';
 import 'package:flutter_weather/utils/result.dart';
 import 'package:flutter_weather/view_models/home_view_model.dart';
@@ -30,7 +30,7 @@ class _FixedLocationProvider implements LocationProvider {
       const Result.ok([]);
 }
 
-class _OpenMeteoWithMinutely implements WeatherProvider {
+class _OpenMeteoWithMinutely implements WeatherRepository {
   @override
   Stream<Result<WeatherData>> fetchWeather({
     required double lat,
@@ -93,7 +93,7 @@ class _OpenMeteoWithMinutely implements WeatherProvider {
   }
 }
 
-class _KnmiStyleRadar implements RadarProvider {
+class _KnmiStyleRadar extends RadarProvider {
   @override
   Future<Result<List<RadarFrame>>> fetchRadarFrames({
     bool forceRefresh = false,

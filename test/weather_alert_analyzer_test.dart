@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_weather/models/weather_models.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/services/weather_alert_analyzer.dart';
+
+import 'support/fakes.dart';
 
 CurrentWeather _current({double temp = 20, double gust = 5}) => CurrentWeather(
       temperature: temp,
@@ -83,5 +85,23 @@ void main() {
       );
       expect(alert?.kind, WeatherAlertKind.heavyRain);
     });
+  });
+
+  test('warns for freezing rain in the next 2 hours only', () {
+    final now = DateTime.utc(2026, 1, 5, 8, 30);
+    WeatherAlert? alertWithIceAt(int hour) => WeatherAlertAnalyzer.analyze(
+      current: fakeWeather().current,
+      minutely: MinutelyForecast(times: const [], precipitation: const []),
+      hourly: HourlyForecast(
+        times: [for (var h = 0; h < 24; h++) DateTime.utc(2026, 1, 5, h)],
+        temperatures: List.filled(24, -1),
+        weatherCodes: [for (var h = 0; h < 24; h++) h == hour ? 66 : 3],
+      ),
+      nowUtc: now,
+    );
+    expect(alertWithIceAt(7), isNull);
+    expect(alertWithIceAt(8)?.kind, WeatherAlertKind.ice);
+    expect(alertWithIceAt(10)?.kind, WeatherAlertKind.ice);
+    expect(alertWithIceAt(11), isNull);
   });
 }

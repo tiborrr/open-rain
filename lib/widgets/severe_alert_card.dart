@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
-import '../models/weather_models.dart';
 
 class SevereAlertCard extends StatelessWidget {
   final WeatherAlert alert;
@@ -13,6 +13,13 @@ class SevereAlertCard extends StatelessWidget {
     final l10n = context.l10n;
     final (icon, containerColor, onContainerColor, title, message) =
         switch (alert.kind) {
+      WeatherAlertKind.ice => (
+        Icons.ac_unit,
+        Theme.of(context).colorScheme.errorContainer,
+        Theme.of(context).colorScheme.onErrorContainer,
+        l10n.iceAlertTitle,
+        l10n.iceAlertMessage,
+      ),
       WeatherAlertKind.heavyRain => (
         Icons.warning_amber_rounded,
         Theme.of(context).colorScheme.errorContainer,

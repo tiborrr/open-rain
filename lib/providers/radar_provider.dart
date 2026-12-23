@@ -1,11 +1,11 @@
-import '../models/radar_frame.dart';
-import '../models/radar_layer_config.dart';
-import '../models/weather_models.dart';
+import '../domain/models/radar_frame.dart';
+import '../domain/models/radar_layer_config.dart';
+import '../domain/models/weather_models.dart';
 import '../utils/result.dart';
 
 /// Shared freshness policy for radar frame caches.
 ///
-/// Upstream nowcasts (KNMI, RainViewer) publish roughly every 5–10 minutes
+/// Upstream nowcasts publish roughly every 5–10 minutes
 /// and reject `TIME=` values older than ~30 minutes, so any cached frame
 /// list whose newest frame is older than [maxAge] can no longer produce
 /// valid tiles and must be refetched. Also used as the user-facing contract
@@ -47,13 +47,26 @@ abstract class RadarProvider {
 
   /// Optional: pull a precipitation time series for [lat]/[lon] aligned to
   /// the available [frames]. Returns `Ok(null)` when the provider does not
-  /// support it (e.g. RainViewer).
+  /// support it.
   Future<Result<MinutelyForecast?>> fetchPrecipitationSeries({
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
   }) =>
       Future.value(const Result.ok(null));
+
+  /// The last series for [lat]/[lon] from an earlier start, however old, or
+  /// `null`. Does not use the network.
+  Future<MinutelyForecast?> lastPrecipitationSeries({
+    required double lat,
+    required double lon,
+  }) async => null;
+
+  /// False when the provider refuses the user's own [key].
+  Future<bool> acceptsKey(String key) async => true;
+
+  /// Uses the user's own [key] from now on, or none.
+  void setApiKey(String? key) {}
 
   /// Called on a manual refresh, so images that are missing load at once.
   void invalidateCaches() {}

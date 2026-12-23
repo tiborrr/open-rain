@@ -22,6 +22,8 @@ const _sameAsEnglish = <String, Set<String>>{
 /// Text in code that is the same in every language: names, units and
 /// symbols. Add a literal here only when it must not be translated.
 const _untranslatedText = <String>{
+  // A part of a PNG file.
+  'PLTE',
   'Open Rain',
   'OpenFreeMap',
   '© OpenMapTiles',

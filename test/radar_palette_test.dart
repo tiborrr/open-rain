@@ -1,6 +1,11 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/utils/radar_palette.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/canned_weather.dart';
 
 void main() {
   test('every rain intensity stands out from the map and the others', () {
@@ -26,5 +31,37 @@ void main() {
         }
       }
     }
+  });
+
+  test('heavier rain never looks like lighter rain', () {
+    double brightness(Color c) => c.computeLuminance();
+    for (final (palette, sign) in [
+      (RadarPalette.light, -1),
+      (RadarPalette.dark, 1),
+    ]) {
+      final colors = [for (final (_, c) in palette.legend) brightness(c)];
+      // The heaviest rain stands out most: darkest on the light map,
+      // brightest on the dark one.
+      expect(
+        colors.last * sign,
+        colors.map((b) => b * sign).reduce(math.max),
+      );
+    }
+  });
+
+  test('an image gets the colours of the legend', () async {
+    final png = await CannedWeather.rain.radarImage();
+    final codec = await ui.instantiateImageCodec(
+      RadarPalette.light.apply(png),
+    );
+    final pixels = await (await codec.getNextFrame()).image.toByteData();
+    final colors = {
+      for (var i = 0; i < pixels!.lengthInBytes; i += 4)
+        if (pixels.getUint8(i + 3) > 0) pixels.getUint32(i) >> 8,
+    };
+    expect(colors, {
+      for (final (_, c) in RadarPalette.light.legend.take(4))
+        c.toARGB32() & 0xFFFFFF,
+    });
   });
 }

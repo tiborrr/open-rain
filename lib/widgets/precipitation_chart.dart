@@ -4,9 +4,9 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../controllers/radar_controller.dart';
+import '../domain/models/rain_outlook.dart';
+import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
-import '../models/rain_outlook.dart';
-import '../models/weather_models.dart';
 import '../theme.dart';
 import '../utils/clock_format.dart';
 import '../utils/rain_intensity_scale.dart';
@@ -386,7 +386,13 @@ class _RainPlot extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final labelStyle = Theme.of(
       context,
-    ).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant);
+    ).textTheme.labelSmall?.copyWith(
+      color: colors.onSurfaceVariant,
+      // The chart does not scale these itself.
+      fontSize: MediaQuery.textScalerOf(
+        context,
+      ).clamp(maxScaleFactor: 1.6).scale(11),
+    );
     return ExtraLinesData(
       horizontalLines: [
         for (final level in RainIntensity.values)

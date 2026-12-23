@@ -3,28 +3,28 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../constants/knmi_radar_constants.dart';
-import '../models/precipitation_nowcast.dart';
-import '../models/radar_frame.dart';
-import '../models/weather_models.dart';
+import '../domain/models/precipitation_nowcast.dart';
+import '../domain/models/radar_frame.dart';
+import '../domain/models/weather_models.dart';
+import '../domain/repositories/weather_repository.dart';
 import '../providers/radar_provider.dart';
-import '../providers/weather_provider.dart';
 import '../utils/result.dart';
 import 'weather_alert_analyzer.dart';
 
 /// Service coordinating short-term precipitation nowcasts.
 ///
-/// Coordinates [RadarProvider] and [WeatherProvider] to fuse radar imagery
+/// Coordinates [RadarProvider] and [WeatherRepository] to fuse radar imagery
 /// frames with high-resolution point precipitation series and weather
 /// conditions.
 class PrecipitationNowcastService {
   PrecipitationNowcastService({
     required RadarProvider radarProvider,
-    required WeatherProvider weatherProvider,
+    required WeatherRepository weatherProvider,
   })  : _radarProvider = radarProvider,
         _weatherProvider = weatherProvider;
 
   final RadarProvider _radarProvider;
-  final WeatherProvider _weatherProvider;
+  final WeatherRepository _weatherProvider;
 
   /// KNMI measures every 5 minutes, so an older nowcast is worse than
   /// Open-Meteo's forecast.
@@ -37,9 +37,29 @@ class PrecipitationNowcastService {
   /// every reload would show Open-Meteo's answer first and then change it.
   MinutelyForecast? _recentRadarSeries(double lat, double lon) {
     final last = _lastRadar;
-    if (last == null || last.lat != lat || last.lon != lon) return null;
-    final age = DateTime.now().difference(last.series.fetchedAt!);
-    return age > _maxRadarAge ? null : last.series;
+    return last == null || last.lat != lat || last.lon != lon
+        ? null
+        : _ifRecent(last.series);
+  }
+
+  /// The same after a new start of the app.
+  Future<MinutelyForecast?> _savedRadarSeries(double lat, double lon) async {
+    try {
+      return _ifRecent(
+        await _radarProvider.lastPrecipitationSeries(lat: lat, lon: lon),
+      );
+    } catch (e) {
+      debugPrint('PrecipitationNowcastService: no saved radar series: $e');
+      return null;
+    }
+  }
+
+  static MinutelyForecast? _ifRecent(MinutelyForecast? series) {
+    final fetchedAt = series?.fetchedAt;
+    return fetchedAt == null ||
+            DateTime.now().difference(fetchedAt) > _maxRadarAge
+        ? null
+        : series;
   }
 
   /// Fetch radar frames directly from the underlying provider.
@@ -118,6 +138,7 @@ class PrecipitationNowcastService {
             alert: () => WeatherAlertAnalyzer.analyze(
               current: weather!.current,
               minutely: minutely,
+              hourly: weather!.hourly,
               nowUtc: DateTime.now().toUtc(),
             ),
           ),
@@ -129,6 +150,7 @@ class PrecipitationNowcastService {
 
     // Throws if the first result is an error.
     Future<void> loadWeather() async {
+      radarSeries ??= await _savedRadarSeries(lat, lon);
       await for (final result in _weatherProvider.fetchWeather(
         lat: lat,
         lon: lon,
@@ -157,9 +179,9 @@ class PrecipitationNowcastService {
         );
         if (done()) return;
         frames = allFrames;
-        if (center != null) {
+        if (_ifRecent(center) != null) {
           radarSeries = center;
-          _lastRadar = (lat: lat, lon: lon, series: center);
+          _lastRadar = (lat: lat, lon: lon, series: center!);
         }
       } finally {
         radarLoading = false;
