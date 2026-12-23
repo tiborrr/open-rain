@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Runs the real app with live data on a simulator, emulator or phone
-# (integration_test/app_test.dart). Screenshots: build/screenshots/.
+# (integration_test/app_test.dart). Screenshots: build/screenshots/, with those
+# of the run before in build/screenshots.previous/. Full log: build/smoke.log.
 #
 #   tool/smoke.sh ios [simulator name or id]
 #   tool/smoke.sh android [emulator name]
 #   tool/smoke.sh phone     Android phone over USB or wireless adb, real location
 #   SMOKE_LOCATION=53.2,6.5 tool/smoke.sh ios    (for example where it rains)
+#   SMOKE_WEATHER=rain tool/smoke.sh ios         canned weather, no live services
+#                         (rain, dry, radarQuota: test/support/canned_weather.dart)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -13,11 +16,30 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 IFS=, read -r lat lon <<<"${SMOKE_LOCATION:-52.0907,5.1214}"
 
 test=integration_test/app_test.dart
+log="$PWD/build/smoke.log"
+mkdir -p build
+: >"$log"
+
+quietly() { # command: to the log, and to the terminal only if it fails
+  "$@" >>"$log" 2>&1 || { tail -60 "$log" >&2; echo "Failed. Full log: $log" >&2; exit 1; }
+}
+
+build() { # flutter build arguments
+  echo "Building"
+  quietly tool/flutter build "$@" --debug --target="$test" \
+    --dart-define=SMOKE_WEATHER="${SMOKE_WEATHER:-}"
+  echo "Built. The test no longer reads the source, so you can edit it again."
+}
 
 drive() { # device, built app
-  rm -rf build/screenshots
-  tool/flutter drive --driver=test_driver/integration_test.dart \
+  rm -rf build/screenshots.previous
+  [ ! -d build/screenshots ] || mv build/screenshots build/screenshots.previous
+  echo "Testing"
+  quietly tool/flutter drive --driver=test_driver/integration_test.dart \
     --target="$test" --use-application-binary="$2" -d "$1"
+  # KNMI's trouble does not fail the test, but explains a missing radar.
+  grep -oE 'KNMI [^:]*: [0-9]{3} |KNMI radar tiles that failed: [1-9][0-9]*' "$log" | sort | uniq -c || true
+  echo "Passed. Full log: $log"
   echo "Screenshots:"; ls "$PWD"/build/screenshots/*.png
 }
 
@@ -40,7 +62,7 @@ print(phones[0]["udid"] if phones else "")')
     [ -n "$id" ] || { echo "No iPhone simulator found. Add one in Xcode." >&2; exit 1; }
     xcrun simctl bootstatus "$id" -b >/dev/null
     xcrun simctl location "$id" set "$lat,$lon"
-    tool/flutter build ios --simulator --debug --target="$test"
+    build ios --simulator
     app=build/ios/iphonesimulator/Runner.app
     # A permission only sticks once the app is installed.
     xcrun simctl install "$id" "$app"
@@ -56,9 +78,14 @@ print(phones[0]["udid"] if phones else "")')
       # Read-only: the test leaves nothing behind on the emulator.
       "$sdk/emulator/emulator" -avd "$avd" -read-only -no-snapshot -no-window \
         -no-audio -no-boot-anim >/dev/null 2>&1 &
-      trap '"$adb" -s "$id" emu kill >/dev/null 2>&1 || true' EXIT
-      "$adb" wait-for-device
-      id=$("$adb" devices | awk '/^emulator-/ {print $1; exit}')
+      trap '[ -n "$id" ] && "$adb" -s "$id" emu kill >/dev/null 2>&1 || true' EXIT
+      # Not `adb wait-for-device`: a connected phone also ends that, and the
+      # fake location below would then go to the phone.
+      for _ in {1..90}; do
+        id=$("$adb" devices | awk '/^emulator-/ {print $1; exit}')
+        [ -n "$id" ] && break; sleep 1
+      done
+      [ -n "$id" ] || { echo "The Android emulator did not start." >&2; exit 1; }
       until [ "$("$adb" -s "$id" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
     fi
     # `emu geo fix` feeds only GPS, which approximate location does not use.
@@ -68,7 +95,7 @@ print(phones[0]["udid"] if phones else "")')
       "$adb" -s "$id" shell cmd location providers set-test-provider-enabled "$p" true
       "$adb" -s "$id" shell cmd location providers set-test-provider-location "$p" --location "$lat,$lon" --accuracy 100
     done
-    tool/flutter build apk --debug --target="$test"
+    build apk
     app=build/app/outputs/flutter-apk/app-debug.apk
     "$adb" -s "$id" install -r -g "$app" >/dev/null # -g allows location
     drive "$id" "$app"
@@ -82,10 +109,10 @@ print(phones[0]["udid"] if phones else "")')
     [ -n "$id" ] || { echo "No phone found. Turn on Wireless debugging, on the same Wi-Fi. If it stays away: adb kill-server, then try again." >&2; exit 1; }
     # A separate app, so the Google Play version and its settings stay untouched.
     export ORG_GRADLE_PROJECT_testApp=true
-    tool/flutter build apk --debug --target="$test"
+    build apk
     app=build/app/outputs/flutter-apk/app-debug.apk
     "$adb" -s "$id" install -r -g "$app" >/dev/null
     drive "$id" "$app"
     ;;
-  *) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  *) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

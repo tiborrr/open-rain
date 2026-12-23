@@ -39,6 +39,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  maplibre_platform_interface: ^0.4.1
   shared_preferences_platform_interface: ^2.4.2
 
 flutter:
