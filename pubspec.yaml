@@ -1,7 +1,7 @@
 name: flutter_weather
 description: "Open Rain — a Flutter weather app with live KNMI radar, minute-by-minute precipitation nowcasting, and air quality data."
 publish_to: 'none'
-version: 1.13.0+14
+version: 1.14.0+15
 
 environment:
   sdk: ^3.11.3
@@ -19,6 +19,7 @@ dependencies:
   flutter_map_maplibre: ^0.1.0
   geocoding: ^5.1.0
   geolocator: ^14.2.0
+  home_widget: ^0.11.0
   http: ^1.7.0
   intl: ^0.20.2
   latlong2: ^0.10.1

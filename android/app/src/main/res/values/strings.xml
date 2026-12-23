@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the home screen widget that Android shows itself. The forecast
+     comes from the app, see lib/services/rain_widget_content.dart. -->
+<resources>
+    <string name="widget_name">Rain</string>
+    <string name="widget_description">When it will rain, at a glance</string>
+    <string name="widget_empty">Open Open Rain once to see when it will rain</string>
+    <string name="widget_refresh">Refresh</string>
+    <string name="widget_updating">Updating…</string>
+    <string name="widget_preview_title">Light rain from 15:10</string>
+    <string name="widget_preview_detail">Dry from about 15:55</string>
+</resources>

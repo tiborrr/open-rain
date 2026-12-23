@@ -1,0 +1,97 @@
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
+import 'package:flutter_weather/l10n/l10n.dart';
+import 'package:flutter_weather/services/rain_widget_content.dart';
+import 'package:flutter_weather/utils/clock_format.dart';
+import 'package:flutter_weather/utils/rain_outlook_text.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+import 'support/fakes.dart';
+
+void main() {
+  setUpAll(initializeDateFormatting);
+
+  final start = DateTime.utc(2026, 12, 23, 14);
+  DateTime at(int minutes) => start.add(Duration(minutes: minutes));
+  final l10n = lookupAppLocalizations(const Locale('en'));
+  final clock = ClockFormat.forDevice('en', alwaysUse24Hour: true);
+
+  /// Radar weather in 5-minute steps from 14:00 UTC, 15:00 at the place.
+  WeatherData weather(List<double> mmPerHour) => fakeWeather().copyWith(
+    utcOffset: const Duration(hours: 1),
+    minutely: MinutelyForecast(
+      times: [for (var i = 0; i < mmPerHour.length; i++) at(i * 5)],
+      precipitation: mmPerHour,
+      isRadar: true,
+      issuedAt: start,
+    ),
+  );
+
+  Map<String, Object?> content(WeatherData weather, {DateTime? now}) =>
+      rainWidgetContent(
+        l10n: l10n,
+        clock: clock,
+        weather: weather,
+        placeName: 'Utrecht',
+        nowUtc: now ?? start,
+      );
+
+  List<Map<String, Object?>> list(Map<String, Object?> content, String key) =>
+      (content[key]! as List).cast<Map<String, Object?>>();
+
+  test('the text changes by itself when the rain starts and stops', () {
+    final widget = content(weather([0, 0, 1, 1, 0, 0, 0, 0]));
+    expect(
+      [for (final t in list(widget, 'texts')) (t['kind'], t['title'])],
+      [
+        ('rainLater', 'Light rain from 15:10'),
+        ('rainNow', 'Light rain now'),
+        ('dry', 'Dry until at least 15:40'),
+        ('unknown', l10n.rainOutlookUnknown),
+      ],
+    );
+    expect(rainWidgetChanges(widget), [start, at(10), at(20), at(40)]);
+    expect(widget['place'], 'Utrecht');
+    expect(widget['updated'], contains('15:00'));
+  });
+
+  test('says what the app says at every moment', () {
+    final rain = weather([0, 0.2, 0.2, 0.2, 1, 3, 12, 0, 0, 0, 0, 1, 1, 0]);
+    final texts = list(content(rain), 'texts');
+    for (var minute = 0; minute < 70; minute++) {
+      final now = at(minute);
+      final shown = texts.lastWhere(
+        (t) => (t['from']! as int) <= now.millisecondsSinceEpoch,
+      );
+      final app = RainOutlookText.of(l10n, clock, rain, nowUtc: now);
+      expect(
+        (shown['title'], shown['detail']),
+        (app.title, app.detail),
+        reason: '$minute minutes later',
+      );
+    }
+  });
+
+  test('an old forecast is never dry', () {
+    final texts = list(content(weather([0, 0]), now: at(60)), 'texts');
+    expect(texts.single['kind'], 'unknown');
+  });
+
+  test('the bars start now, and too little to notice has none', () {
+    final widget = content(weather([5, 0, 0.05, 0.2, 3, 0]), now: at(6));
+    final heights = [
+      for (final b in list(widget, 'bars')) (b['height']! as num).toDouble(),
+    ];
+    expect(heights, hasLength(5));
+    expect(heights.take(2), everyElement(0));
+    expect(heights[2], inExclusiveRange(0, heights[3]));
+    expect(heights[3], lessThanOrEqualTo(1));
+  });
+
+  test('hours are on the clock of the place', () {
+    final hours = list(content(weather(List.filled(13, 1))), 'hours');
+    expect([for (final h in hours) h['label']], ['15:00', '15:30', '16:00']);
+  });
+}

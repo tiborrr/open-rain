@@ -21,9 +21,12 @@ enum RainAlertsStatus {
 /// The system's permission question only comes after the user turns alerts on,
 /// so it never appears before the app has shown what it does.
 class RainAlertsController extends ChangeNotifier {
-  RainAlertsController(this._platform);
+  RainAlertsController(this._platform, {this.onMoved});
 
   final RainAlertsPlatform _platform;
+
+  /// Called after the user moved the alerts to the place on the dashboard.
+  final Future<void> Function()? onMoved;
 
   RainAlertsStatus _status = RainAlertsStatus.unavailable;
   RainAlertsStatus get status => _status;
@@ -83,6 +86,7 @@ class RainAlertsController extends ChangeNotifier {
     if (_shown case (:final place, :final isDevice)) {
       await _moveTo(place, isDevice: isDevice);
       _notify();
+      await onMoved?.call();
     }
   });
 

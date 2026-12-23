@@ -1,0 +1,101 @@
+import '../domain/models/weather_models.dart';
+import '../l10n/l10n.dart';
+import '../utils/clock_format.dart';
+import '../utils/rain_intensity_scale.dart';
+import '../utils/rain_outlook_text.dart';
+
+/// What the home screen widget shows, now and until the forecast ends.
+///
+/// The system updates a widget only now and then, so this holds a text for
+/// every moment it changes: "Light rain from 15:10" becomes "Light rain now" by
+/// itself. The native side (`RainWidgetProvider.kt`) only picks the text for the
+/// current time and draws it; it has no rules of its own.
+Map<String, Object?> rainWidgetContent({
+  required AppLocalizations l10n,
+  required ClockFormat clock,
+  required WeatherData weather,
+  required String? placeName,
+  required DateTime nowUtc,
+}) {
+  final minutely = weather.minutely;
+  final step = minutely.step;
+  String formatTime(DateTime utc) =>
+      clock.at(utc, utcOffset: weather.utcOffset, nowUtc: nowUtc);
+
+  final moments = [
+    nowUtc,
+    for (final time in minutely.times)
+      if (time.isAfter(nowUtc)) time,
+    // From here on the forecast says nothing.
+    if (minutely.times.lastOrNull?.add(step) case final end?
+        when end.isAfter(nowUtc))
+      end,
+  ];
+  final texts = <Map<String, Object?>>[];
+  for (final moment in moments) {
+    final text = RainOutlookText.of(l10n, clock, weather, nowUtc: moment);
+    final last = texts.lastOrNull;
+    final kind = text.outlook.kind.name;
+    if (last?['title'] == text.title &&
+        last?['detail'] == text.detail &&
+        last?['kind'] == kind) {
+      continue;
+    }
+    texts.add({
+      'from': moment.millisecondsSinceEpoch,
+      'kind': kind,
+      'title': text.title,
+      'detail': text.detail,
+    });
+  }
+
+  final ahead = [
+    for (final (i, time) in minutely.times.indexed)
+      if (time.add(step).isAfter(nowUtc)) i,
+  ];
+  final peak = ahead.fold<double>(
+    0,
+    (peak, i) =>
+        minutely.precipitation[i] > peak ? minutely.precipitation[i] : peak,
+  );
+  final top = RainIntensityScale.maxChartY(peak);
+  final updated = minutely.issuedAt ?? weather.updatedAt;
+  return {
+    'place': placeName ?? l10n.currentLocation,
+    'updated': updated == null
+        ? ''
+        : l10n.updatedFrom(
+            formatTime(updated),
+            minutely.isRadar ? l10n.sourceRadar : 'Open-Meteo',
+          ),
+    'texts': texts,
+    'stepMs': step.inMilliseconds,
+    // How high each bar of the chart is, from 0 to 1. What is less than a few
+    // drops is dry, as in the texts.
+    'bars': [
+      for (final i in ahead)
+        {
+          'at': minutely.times[i].millisecondsSinceEpoch,
+          'height':
+              minutely.precipitation[i] < RainIntensity.dropsMinMmPerHour
+              ? 0
+              : (RainIntensityScale.toChartY(minutely.precipitation[i]) / top)
+                    .clamp(0.0, 1.0),
+        },
+    ],
+    'hours': [
+      for (final i in ahead)
+        if (minutely.times[i].add(weather.utcOffset).minute % 30 == 0)
+          {
+            'at': minutely.times[i].millisecondsSinceEpoch,
+            'label': clock.time(minutely.times[i].toUtc().add(weather.utcOffset)),
+          },
+    ],
+  };
+}
+
+/// When the widget shows another text than before.
+List<DateTime> rainWidgetChanges(Map<String, Object?> content) => [
+  for (final text in (content['texts']! as List).cast<Map<String, Object?>>())
+    DateTime.fromMillisecondsSinceEpoch(text['from']! as int, isUtc: true),
+];

@@ -324,4 +324,37 @@ void main() {
       );
     });
   });
+
+  test('a radar series the caller has is not asked for again', () async {
+    await RainCheckRunner.saveLocation(52.09, 5.12);
+    final now = DateTime.utc(2026, 12, 23, 12);
+    final forecast = await RainCheckRunner.check(
+      weatherProvider: _FakeWeatherProvider(),
+      radarProvider: _FakeRadar(List.filled(14, 0)),
+      radar: MinutelyForecast(
+        times: [
+          for (var i = 0; i < 12; i++) now.add(Duration(minutes: i * 5)),
+        ],
+        precipitation: [0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0],
+        isRadar: true,
+      ),
+      nowUtcOverride: now,
+    );
+    expect(forecast?.startUtc, now.add(const Duration(minutes: 10)));
+  });
+
+  test('no alerts for someone who was only offered them', () async {
+    // The check can still run then, for the home screen widget.
+    expect(await RainCheckRunner.wantsAlerts(), isTrue, reason: 'before 1.13');
+    await RainCheckRunner.setAlertsOffered();
+    expect(await RainCheckRunner.wantsAlerts(), isFalse);
+
+    await RainCheckRunner.saveLocation(52.09, 5.12);
+    final weather = _FakeWeatherProvider();
+    expect(await _check(weatherProvider: weather), isNull);
+    expect(weather.lastLat, isNull);
+
+    await RainCheckRunner.setAlertsEnabled(true);
+    expect(await RainCheckRunner.wantsAlerts(), isTrue);
+  });
 }

@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="app_background">#FFF7F9FB</color>
+    <!-- The home screen widget: the colors of lib/theme.dart. -->
+    <color name="widget_dry">#FFFFFFFF</color>
+    <color name="widget_wet">#FFDAE6FD</color>
+    <color name="widget_text">#FF1E282D</color>
+    <color name="widget_text_soft">#FF4C585E</color>
+    <color name="widget_accent">#FF1F5FBF</color>
 </resources>

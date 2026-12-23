@@ -63,11 +63,13 @@ class HomeViewModel extends ChangeNotifier {
     SettingsRepository? settingsRepository,
     RadarProvider? radarProvider,
     PlaceListener? onLocationResolved,
+    Future<void> Function(WeatherData weather)? onWeather,
   })  : _nowcastService = nowcastService,
         _locationProvider = locationProvider,
         _settingsRepository = settingsRepository ?? SharedPreferencesSettingsRepository(),
         _radarProvider = radarProvider,
-        _onLocationResolved = onLocationResolved {
+        _onLocationResolved = onLocationResolved,
+        _onWeather = onWeather {
     // Both use the newest call: picking a city must not be ignored because
     // the previous one still loads.
     loadDashboard = Command1<void, LocationSelection?>(
@@ -93,6 +95,9 @@ class HomeViewModel extends ChangeNotifier {
   /// concrete (lat, lon). The rain alerts use it to follow the device.
   /// Not called for the fallback city: nobody asked for alerts there.
   final PlaceListener? _onLocationResolved;
+
+  /// Called with the weather on the dashboard, once the radar has answered too.
+  final Future<void> Function(WeatherData weather)? _onWeather;
 
   static const int _maxRecentPlaces = 5;
   late final Future<void> _settingsLoaded;
@@ -251,7 +256,7 @@ class HomeViewModel extends ChangeNotifier {
     try {
       await write();
     } catch (e) {
-      debugPrint('HomeViewModel: could not save the place: $e');
+      debugPrint('HomeViewModel: could not save: $e');
     }
   }
 
@@ -512,6 +517,9 @@ class HomeViewModel extends ChangeNotifier {
             _isRadarLoading = nowcast.isRadarLoading;
             if (!nowcast.isRadarLoading) {
               _isUserRefreshPending = false;
+              unawaited(
+                _save(() async => _onWeather?.call(nowcast.weather)),
+              );
             }
             notifyListeners();
 
