@@ -9,8 +9,11 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Runs the real app against the live services. Start it with `tool/smoke.sh`,
-/// which picks the device and allows location access.
+import '../test/support/canned_weather.dart';
+
+/// Runs the real app against the live services, or on [CannedWeather] if
+/// `SMOKE_WEATHER` names one. Start it with `tool/smoke.sh`, which picks the
+/// device and allows location access.
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -26,6 +29,10 @@ void main() {
   Future<void> screenshot(WidgetTester tester, String name) async {
     // Give the map and radar tiles time to arrive.
     for (var i = 0; i < 40; i++) {
+      // Playback is faster than the radar requests may go, so it would show
+      // moments that have no images yet. Hold it at now.
+      final pause = find.byIcon(Icons.pause);
+      if (pause.evaluate().isNotEmpty) await tester.tap(pause);
       await tester.pump(const Duration(milliseconds: 250));
     }
     await binding.takeScreenshot(name);
@@ -46,11 +53,18 @@ void main() {
     addTearDown(() => debugPrint('KNMI radar tiles that failed: $lostTiles'));
 
     // main() would wait for an answer to the notification prompt.
+    const weather = String.fromEnvironment('SMOKE_WEATHER');
+    final rainNotifications = RainNotificationService();
     await tester.pumpWidget(
-      MyApp(
-        rainNotifications: RainNotificationService(),
-        persistedKnmiApiKey: null,
-      ),
+      weather.isEmpty
+          ? MyApp(
+              rainNotifications: rainNotifications,
+              persistedKnmiApiKey: null,
+            )
+          : CannedApp(
+              CannedWeather.values.byName(weather),
+              rainNotifications: rainNotifications,
+            ),
     );
 
     await waitFor(tester, find.byType(RadarMap));

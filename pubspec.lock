@@ -541,7 +541,7 @@ packages:
     source: hosted
     version: "0.202611.0"
   maplibre_platform_interface:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: maplibre_platform_interface
       sha256: faedea645ca9f16ea675cf702f7e65c8a80e68e605415b7c13387e632a9b7c04
