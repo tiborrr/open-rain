@@ -15,6 +15,12 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # Utrecht by default: not Amsterdam, which is the app's fallback.
 IFS=, read -r lat lon <<<"${SMOKE_LOCATION:-52.0907,5.1214}"
 
+# Before the build: a typing error would only show after minutes.
+case "${SMOKE_WEATHER:-}" in
+  ''|rain|dry|radarQuota) ;;
+  *) echo "Unknown SMOKE_WEATHER: $SMOKE_WEATHER. Use rain, dry or radarQuota." >&2; exit 2 ;;
+esac
+
 test=integration_test/app_test.dart
 log="$PWD/build/smoke.log"
 mkdir -p build
@@ -75,17 +81,25 @@ print(phones[0]["udid"] if phones else "")')
     if [ -z "$id" ]; then
       avd="${2:-$("$sdk/emulator/emulator" -list-avds | head -1)}"
       [ -n "$avd" ] || { echo "No Android emulator found. Add one in Android Studio." >&2; exit 1; }
-      # Read-only: the test leaves nothing behind on the emulator.
-      "$sdk/emulator/emulator" -avd "$avd" -read-only -no-snapshot -no-window \
-        -no-audio -no-boot-anim >/dev/null 2>&1 &
-      trap '[ -n "$id" ] && "$adb" -s "$id" emu kill >/dev/null 2>&1 || true' EXIT
-      # Not `adb wait-for-device`: a connected phone also ends that, and the
-      # fake location below would then go to the phone.
-      for _ in {1..90}; do
-        id=$("$adb" devices | awk '/^emulator-/ {print $1; exit}')
-        [ -n "$id" ] && break; sleep 1
+      # Our own port, so we never take or stop the emulator of another session.
+      port=5556
+      while "$adb" devices | grep -q "^emulator-$port" || nc -z localhost "$port" 2>/dev/null; do
+        port=$((port + 2))
+        [ "$port" -le 5680 ] || { echo "No free port for an emulator." >&2; exit 1; }
       done
-      [ -n "$id" ] || { echo "The Android emulator did not start." >&2; exit 1; }
+      # Read-only: the test leaves nothing behind on the emulator.
+      "$sdk/emulator/emulator" -avd "$avd" -port "$port" -read-only -no-snapshot -no-window \
+        -no-audio -no-boot-anim >/dev/null 2>&1 &
+      id="emulator-$port"
+      trap '"$adb" -s "$id" emu kill >/dev/null 2>&1 || true' EXIT
+      # Not `adb wait-for-device` without an id: a connected phone also ends
+      # that, and the fake location below would then go to the phone.
+      started=
+      for _ in {1..90}; do
+        "$adb" devices | grep -q "^$id" && { started=1; break; }
+        sleep 1
+      done
+      [ -n "$started" ] || { echo "The Android emulator did not start." >&2; exit 1; }
       until [ "$("$adb" -s "$id" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
     fi
     # `emu geo fix` feeds only GPS, which approximate location does not use.
