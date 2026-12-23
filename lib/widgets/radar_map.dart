@@ -659,7 +659,7 @@ class _RadarLegend extends StatelessWidget {
                       textScaler: scaler,
                     ),
                     Padding(
-                      padding: const EdgeInsets.only(right: 6),
+                      padding: const EdgeInsets.only(right: 3),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
@@ -670,7 +670,7 @@ class _RadarLegend extends StatelessWidget {
                             4 => l10n.rainHeavy,
                             _ => '',
                           },
-                          style: style,
+                          style: style?.copyWith(letterSpacing: 0),
                           textScaler: scaler,
                         ),
                       ),
