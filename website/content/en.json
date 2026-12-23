@@ -1,0 +1,79 @@
+{
+  "name": "English",
+  "locale": "en_GB",
+  "title": "Open Rain: Dutch rain radar app that says when it rains",
+  "description": "Read in one sentence when it will rain. Live KNMI rain radar for the Netherlands, rain alerts and an Android widget. Free, no ads, no account.",
+  "nav": [["#features", "What it does"], ["#privacy", "Privacy"], ["#questions", "Questions"]],
+  "skip": "Skip to content",
+  "play": "Get it on Google Play",
+  "web": "Open in your browser",
+  "h1": "Know when it’s going to rain",
+  "lead": "Open Rain is a rain radar app for the Netherlands that simply writes down the answer: “Moderate rain from 15:35, dry from about 16:35.” The live KNMI radar is right below it, for when you want to see for yourself.",
+  "facts": "Free. No ads, no account.",
+  "heroAlt": "Open Rain on an Android phone: “Moderate rain from 15:35”, with the rain radar over Utrecht and a precipitation chart",
+  "chartNow": "now",
+  "chartNote": "Example: rain over Utrecht, the way the app draws it",
+  "featuresTitle": "From a shower on the map to a nudge on your phone",
+  "features": [
+    {
+      "shot": "map",
+      "alt": "The enlarged rain radar in Open Rain, with a band of rain over Rotterdam and Amsterdam",
+      "title": "See the shower coming",
+      "text": "The map shows the rain radar of KNMI, the Dutch weather institute, from half an hour ago to two hours ahead. Drag along the chart and the rain moves with you, so you can tell whether it is heading for you or just passing by."
+    },
+    {
+      "shot": "alert",
+      "alt": "A rain alert from Open Rain: “Utrecht: Moderate rain from 15:35. Expected to last about 55 min.”",
+      "title": "A rain alert before you get wet",
+      "text": "You get a notification shortly before it rains, usually 15 to 30 minutes ahead. For where you are or a city you choose, and silent at night if you like. Your phone decides when an app may check in the background, so an alert can sometimes be late."
+    },
+    {
+      "shot": "widget",
+      "alt": "The Open Rain widget: “Moderate rain from 15:35” with a bar chart of the rain",
+      "title": "The answer on your home screen",
+      "text": "Add the widget and you don’t even have to open the app. Its text changes by itself when the rain starts or stops."
+    },
+    {
+      "shot": "forecast",
+      "alt": "Forecast in Open Rain: temperature, wind and rain for the next 24 hours and 14 days",
+      "title": "And the rest of the week",
+      "text": "Temperature, wind and gusts right now, hourly weather for the next 24 hours and a 14-day outlook, with the chance of rain and how much. Air quality is there too."
+    }
+  ],
+  "scaleTitle": "How hard is it raining? Read it from the colour",
+  "scaleText": "The radar measures rain in millimetres per hour. The app gives those numbers a name: light, moderate or heavy.",
+  "scale": [["0.1", "A few drops"], ["0.3", "Drizzle"], ["1", "Light rain, take a coat"], ["3", "Moderate rain, you get wet"], ["10", "Heavy rain, find shelter"], ["30", "Cloudburst"]],
+  "scaleLink": ["/en/how-to-read-rain-radar/", "How to read a rain radar"],
+  "privacyTitle": "Your location is yours",
+  "privacy": [
+    ["No ads, no tracking", "There is no ad network and no analytics in the app. There is nothing to pay off either."],
+    ["Location to about 1 km", "The app only asks for your approximate location and rounds it before fetching the weather. Rather not? Pick a city yourself."],
+    ["Open source", "The code is on GitHub under the MIT licence. You can check what the app does, or help build it."]
+  ],
+  "privacyLink": "Read the privacy policy",
+  "sourceLink": "View the source code",
+  "platformsTitle": "Where you can use it",
+  "platforms": [
+    ["Android", "Android 7 and later. With rain alerts and the widget.", "play", "Google Play"],
+    ["iPhone, iPad and any browser", "The web version works right away, nothing to install. Open Rain is not in the App Store yet.", "web", "Open the web version"],
+    ["macOS and Linux", "Separate versions for your computer.", "releases", "Downloads on GitHub"]
+  ],
+  "faqTitle": "Frequently asked questions",
+  "faq": [
+    ["Is Open Rain really free?", "Yes. There is no paid version, no subscription and no advertising."],
+    ["Is there a Dutch rain radar app in English?", "Yes, this one. Open Rain is fully available in English, Dutch, German and French, and follows the language of your phone."],
+    ["How reliable is the rain forecast?", "For the next two hours Open Rain uses KNMI’s radar nowcast. It is strongest in the first half hour. Showers can form or fade on the way, so the further ahead, the less certain. Where the radar has no answer, the app uses the forecast from Open-Meteo."],
+    ["Does it work outside the Netherlands?", "The radar covers the Netherlands and surroundings, including Belgium. The weather forecast works for any place in the world."],
+    ["Why is the radar sometimes unavailable?", "All users share KNMI’s free access. When its limit is reached the app says so, and the rest of the weather keeps working. With your own free KNMI key, entered in the settings, you get your own limit."],
+    ["Is this an alternative to Buienalarm or Buienradar?", "For the question “am I about to get wet?”, yes. Open Rain is independent and not connected to those apps. <a href=\"/en/buienalarm-alternative/\">See what you do and don’t get</a>."]
+  ],
+  "endTitle": "Stay one shower ahead",
+  "footer": {
+    "guides": "Read",
+    "app": "App",
+    "sources": "Sources: radar by <a href=\"https://dataplatform.knmi.nl/\">KNMI</a>, weather by <a href=\"https://open-meteo.com/\">Open-Meteo</a> (CC BY 4.0), map by <a href=\"https://openfreemap.org/\">OpenFreeMap</a> © <a href=\"https://www.openmaptiles.org/\">OpenMapTiles</a>, data from <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>.",
+    "trademark": "Google Play and the Google Play logo are trademarks of Google LLC. The screenshots show example weather.",
+    "privacy": "Privacy policy",
+    "language": "Language"
+  }
+}

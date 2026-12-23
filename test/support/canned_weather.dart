@@ -53,10 +53,9 @@ enum CannedWeather {
   /// mm/h at [time].
   double _rainAt(DateTime time) {
     if (this == dry) return 0;
-    final minutes = time.difference(DateTime.now().toUtc()).inMinutes - 20;
-    return minutes < 0 || minutes > 60
-        ? 0
-        : 4 * math.sin(math.pi * minutes / 60);
+    return _RainBand.overUtrecht(
+      time.difference(DateTime.now().toUtc()).inMinutes.toDouble(),
+    );
   }
 
   /// Any search finds one place of that name, where Groningen is.
@@ -228,7 +227,7 @@ enum CannedWeather {
 
   static String _wmsTime(DateTime t) => '${t.toIso8601String().substring(0, 19)}Z';
 
-  /// A shower that crosses the Netherlands from the west and is over Utrecht
+  /// A rain band that crosses the Netherlands from the west and is over Utrecht
   /// when the rain series says so.
   Future<List<int>> _tile(Map<String, String> query) async {
     final [west, south, east, north] = query['bbox']!
@@ -238,25 +237,21 @@ enum CannedWeather {
     final width = int.parse(query['width']!);
     final height = int.parse(query['height']!);
     // An image with a palette, like KNMI's, in KNMI's own colours: nothing and
-    // from 0.1, 0.3, 1 and 3 mm/h.
-    const colors = [0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFF8080];
-    const radii = [42000, 34000, 24000, 11000];
+    // from 0.1, 0.3, 1, 3 and 10 mm/h.
+    const colors = [0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFF8080, 0xFF0000];
     final pixels = Uint8List(height * (width + 1));
     if (this != dry) {
       final minutes = DateTime.parse(
         query['time']!,
       ).difference(DateTime.now().toUtc()).inMinutes;
-      // Web Mercator metres. Utrecht is at (570000, 6816000).
-      final centerX = 570000 + (minutes - 50) * 1200;
       for (var row = 0; row < height; row++) {
-        final dy = north - (row + 0.5) * (north - south) / height - 6816000;
-        if (dy.abs() > radii.first) continue;
+        final y = north - (row + 0.5) * (north - south) / height;
         for (var column = 0; column < width; column++) {
-          final dx = west + (column + 0.5) * (east - west) / width - centerX;
-          final distance = math.sqrt(dx * dx + dy * dy);
-          pixels[row * (width + 1) + 1 + column] = radii
-              .where((r) => distance < r)
-              .length;
+          final x = west + (column + 0.5) * (east - west) / width;
+          pixels[row * (width + 1) + 1 + column] = _RainBand.levelAt(
+            x - minutes * _RainBand.metresPerMinute,
+            y,
+          );
         }
       }
     }
@@ -266,7 +261,7 @@ enum CannedWeather {
       ..._chunk('PLTE', [
         for (final c in colors) ...[c >> 16, c >> 8 & 0xFF, c & 0xFF],
       ]),
-      ..._chunk('tRNS', [0, 255, 255, 255, 255]),
+      ..._chunk('tRNS', [0, 255, 255, 255, 255, 255]),
       ..._chunk('IDAT', zlib.encode(pixels)),
       ..._chunk('IEND', []),
     ];
@@ -278,5 +273,69 @@ enum CannedWeather {
   static List<int> _chunk(String type, List<int> content) {
     final body = Uint8List.fromList([...type.codeUnits, ...content]);
     return [..._int32(content.length), ...body, ..._int32(pngChecksum(body))];
+  }
+}
+
+/// The rain on the canned radar at this moment, with the ragged edges and heavy
+/// cores of a real rain band. Other moments show the same rain, moved.
+abstract final class _RainBand {
+  static const metresPerMinute = 1200.0;
+
+  // Web Mercator metres.
+  static const _utrechtX = 570000.0;
+  static const _utrechtY = 6816000.0;
+
+  /// The radar measures squares of 1 km.
+  static const _cell = 1600.0;
+
+  static final _levels = <(int, int), int>{};
+
+  /// mm/h over Utrecht, [minutes] from now.
+  static double overUtrecht(double minutes) => minutes < 20 || minutes > 80
+      ? 0
+      : 4 * math.sin(math.pi * (minutes - 20) / 60);
+
+  /// Which of KNMI's intensities it is at a point now. 0 is dry.
+  static int levelAt(double x, double y) {
+    final cell = ((x / _cell).floor(), (y / _cell).floor());
+    return _levels[cell] ??= const [0.1, 0.3, 1.0, 3.0, 10.0]
+        .where((from) => _rain(cell.$1 * _cell, cell.$2 * _cell) >= from)
+        .length;
+  }
+
+  static double _rain(double x, double y) {
+    final north = y - _utrechtY;
+    // On Utrecht's own latitude the rain is exactly what the series says.
+    final free = 1 - math.exp(-math.pow(north / 14000, 2));
+    // The band leans over, and its edges wander.
+    final edge = 45 * (_noise(x / 70000, y / 70000) - 0.5) * free;
+    final minutes = (_utrechtX - x - north * 0.35) / metresPerMinute + edge;
+    final cores = math.pow(2 * _noise(x / 22000 + 40, y / 22000), 2.6);
+    final band = overUtrecht(minutes) * (1 + (cores - 1) * free);
+    // Loose showers around the band.
+    final shower = 9 * (_noise(x / 42000 + 90, y / 42000 + 7) - 0.66) * free;
+    return math.max(band, shower);
+  }
+
+  /// Smooth noise from 0 to 1, in three octaves.
+  static double _noise(double x, double y) =>
+      (4 * _octave(x, y) + 2 * _octave(2 * x, 2 * y) + _octave(4 * x, 4 * y)) /
+      7;
+
+  static double _octave(double x, double y) {
+    final column = x.floor();
+    final row = y.floor();
+    double smooth(double t) => t * t * (3 - 2 * t);
+    final right = smooth(x - column);
+    final up = smooth(y - row);
+    double at(int i, int j) {
+      final n = math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+      return n - n.floor();
+    }
+
+    return (at(column, row) * (1 - right) + at(column + 1, row) * right) *
+            (1 - up) +
+        (at(column, row + 1) * (1 - right) + at(column + 1, row + 1) * right) *
+            up;
   }
 }

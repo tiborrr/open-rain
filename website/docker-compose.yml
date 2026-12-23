@@ -1,0 +1,15 @@
+services:
+  open-rain-web:
+    image: nginx:1.31.11-alpine-patched-20261217b  # SECURITY-WORKAROUND(nginx-busybox-cve-2026-124747): same image as baby-web and global-gateway; see ~/deployments/SECURITY-WORKAROUNDS.md
+    container_name: open-rain-web
+    restart: unless-stopped
+    mem_limit: 64m
+    volumes:
+      - ./public:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - gateway-net
+
+networks:
+  gateway-net:
+    external: true

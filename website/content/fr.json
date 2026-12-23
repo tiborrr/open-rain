@@ -1,0 +1,76 @@
+{
+  "name": "Français",
+  "locale": "fr_FR",
+  "title": "Open Rain : radar de pluie pour les Pays-Bas",
+  "description": "Lisez en une phrase quand il va pleuvoir. Radar de pluie KNMI en direct pour les Pays-Bas et la Belgique, alertes et widget. Gratuit et sans publicité.",
+  "nav": [["#fonctions", "Ce qu’elle fait"], ["#privacy", "Vie privée"], ["#questions", "Questions"]],
+  "skip": "Aller au contenu",
+  "play": "Télécharger sur Google Play",
+  "web": "Ouvrir dans le navigateur",
+  "h1": "Sachez quand il va pleuvoir",
+  "lead": "Open Rain est une application de radar de pluie qui écrit simplement la réponse : « Pluie modérée à partir de 15:35, sec vers 16:35. » Juste en dessous, le radar en direct du KNMI, l’institut météo néerlandais, couvre les Pays-Bas et leurs environs, Belgique comprise.",
+  "facts": "Gratuit. Sans publicité, sans compte.",
+  "heroAlt": "Open Rain sur un téléphone Android : l’heure de la pluie, le radar au-dessus d’Utrecht et un graphique des précipitations",
+  "chartNow": "maintenant",
+  "chartNote": "Exemple : la pluie sur Utrecht, telle que l’application la dessine",
+  "featuresTitle": "De l’averse sur la carte à l’alerte sur votre téléphone",
+  "features": [
+    {
+      "shot": "map",
+      "alt": "Le radar de pluie agrandi dans Open Rain, avec une zone de pluie sur Rotterdam et Amsterdam",
+      "title": "Voyez l’averse arriver",
+      "text": "La carte montre le radar de pluie du KNMI, d’il y a une demi-heure à deux heures plus tard. Faites glisser le doigt sur le graphique et la pluie se déplace avec vous : vous voyez si elle vient vers vous ou passe à côté."
+    },
+    {
+      "shot": "alert",
+      "alt": "Une alerte pluie d’Open Rain pour Utrecht, avec l’heure et la durée prévue",
+      "title": "Une alerte avant d’être mouillé",
+      "text": "Vous recevez une notification peu avant la pluie, en général 15 à 30 minutes à l’avance. Pour l’endroit où vous êtes ou une ville de votre choix, et en silence la nuit si vous préférez. C’est le téléphone qui décide quand une application peut vérifier en arrière-plan : une alerte peut donc arriver en retard."
+    },
+    {
+      "shot": "widget",
+      "alt": "Le widget Open Rain, avec l’heure de la pluie et un graphique en barres",
+      "title": "La réponse sur l’écran d’accueil",
+      "text": "Ajoutez le widget et vous n’avez même plus besoin d’ouvrir l’application. Son texte change tout seul quand la pluie commence ou s’arrête."
+    },
+    {
+      "shot": "forecast",
+      "alt": "Prévisions dans Open Rain : température, vent et pluie pour 24 heures et 14 jours",
+      "title": "Et le reste de la semaine",
+      "text": "Température, vent et rafales du moment, météo heure par heure pour les prochaines 24 heures et tendance à 14 jours, avec le risque et la quantité de pluie. La qualité de l’air aussi."
+    }
+  ],
+  "scaleTitle": "Quelle intensité ? Lisez-la à la couleur",
+  "scaleText": "Le radar mesure la pluie en millimètres par heure. L’application donne un nom à ces chiffres : faible, modérée ou forte.",
+  "scale": [["0,1", "Quelques gouttes"], ["0,3", "Bruine"], ["1", "Pluie faible, prenez une veste"], ["3", "Pluie modérée, vous serez mouillé"], ["10", "Pluie forte, abritez-vous"], ["30", "Pluie torrentielle"]],
+  "privacyTitle": "Votre position vous appartient",
+  "privacy": [
+    ["Ni publicité ni pistage", "L’application ne contient ni régie publicitaire ni outil d’analyse. Il n’y a rien à payer pour s’en débarrasser."],
+    ["Position à 1 km près", "L’application ne demande que votre position approximative et l’arrondit avant de chercher la météo. Vous préférez éviter ? Choisissez une ville."],
+    ["Open source", "Le code est sur GitHub sous licence MIT. Vous pouvez vérifier ce que fait l’application, ou y contribuer."]
+  ],
+  "privacyLink": "Lire la politique de confidentialité (en anglais)",
+  "sourceLink": "Voir le code source",
+  "platformsTitle": "Où l’utiliser",
+  "platforms": [
+    ["Android", "Android 7 ou plus récent. Avec alertes et widget.", "play", "Google Play"],
+    ["iPhone, iPad et tout navigateur", "La version web fonctionne tout de suite, sans installation. Open Rain n’est pas encore sur l’App Store.", "web", "Ouvrir la version web"],
+    ["macOS et Linux", "Des versions pour votre ordinateur.", "releases", "Téléchargements sur GitHub"]
+  ],
+  "faqTitle": "Questions fréquentes",
+  "faq": [
+    ["Open Rain est-elle vraiment gratuite ?", "Oui. Il n’y a ni version payante, ni abonnement, ni publicité."],
+    ["Le radar fonctionne-t-il en Belgique et en France ?", "Le radar couvre les Pays-Bas et leurs environs, dont la Belgique. Les prévisions météo fonctionnent partout dans le monde."],
+    ["Les prévisions de pluie sont-elles fiables ?", "Pour les deux prochaines heures, Open Rain utilise la prévision radar du KNMI, la plus solide pendant la première demi-heure. Une averse peut se former ou se dissiper en route : plus on regarde loin, moins c’est certain. Là où le radar n’a pas de réponse, l’application utilise les prévisions d’Open-Meteo."],
+    ["Pourquoi le radar est-il parfois indisponible ?", "Tous les utilisateurs partagent l’accès gratuit du KNMI. Quand la limite est atteinte, l’application le signale et le reste de la météo continue de fonctionner. Avec votre propre clé KNMI gratuite, vous avez votre propre limite."]
+  ],
+  "endTitle": "Gardez une averse d’avance",
+  "footer": {
+    "guides": "Lire",
+    "app": "Application",
+    "sources": "Sources : radar du <a href=\"https://dataplatform.knmi.nl/\">KNMI</a>, météo d’<a href=\"https://open-meteo.com/\">Open-Meteo</a> (CC BY 4.0), carte d’<a href=\"https://openfreemap.org/\">OpenFreeMap</a> © <a href=\"https://www.openmaptiles.org/\">OpenMapTiles</a>, données d’<a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>.",
+    "trademark": "Google Play et le logo Google Play sont des marques de Google LLC. Les captures d’écran montrent une météo d’exemple.",
+    "privacy": "Confidentialité",
+    "language": "Langue"
+  }
+}

@@ -1,5 +1,7 @@
 # Open Rain — Flutter Weather App
 
+**[Website](https://open-rain.casteleijn.com/en/)** · **[Google Play](https://play.google.com/store/apps/details?id=com.casteleijn.openrain)** · **[Web version](https://tiborrr.github.io/open-rain/)**
+
 **Version:** see `pubspec.yaml`.
 
 > [!NOTE]
@@ -56,6 +58,18 @@ python3 tool/generate_icons.py   # needs rsvg-convert and ImageMagick 7
 ```
 
 The source SVGs for reuse elsewhere are in `branding/`.
+
+## Website and store listing
+
+The website <https://open-rain.casteleijn.com> is in `website/`: texts per language in `content/`, articles in `pages/`, one Python script that builds plain HTML. The Google Play texts are in `fastlane/metadata/android/`.
+
+```bash
+tool/store_screenshots.sh     # screenshots of the app on canned rain, in all four languages
+python3 website/graphics.py   # makes the website's images, and the Play images in build/store/
+website/deploy.sh             # builds the website and puts it live
+```
+
+Play Console has no automatic upload for the texts and images: enter them there by hand.
 
 ## Releasing
 

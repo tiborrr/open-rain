@@ -21,6 +21,12 @@ Before marking any task complete or notifying the user:
 - **macOS and iOS are built on the user's MacBook, never on GitHub runners** (hosted or self-hosted). Do not add `macos-*` runners or a self-hosted runner to any workflow: the repo is public and macOS runners are often unavailable. For macOS/iOS changes, build and test locally (`tool/flutter build macos`, `tool/smoke.sh ios`).
 - Merging a new `version:` to `main` publishes to Google Play production. After the release workflow has created the GitHub release, run `tool/release_macos.sh` on the MacBook to build the macOS app and attach `open-rain-<version>-macos.zip` to it (`--dry-run` builds without uploading).
 
+## Website and Google Play Listing
+- The website is `website/` (see README). `website/deploy.sh` puts it live at once; there is no staging. Change `UPDATED` in `build.py` when you change the texts.
+- When a feature changes, also check the website's texts (4 languages) and `fastlane/metadata/android/`. After changing the latter, enter it in Play Console.
+- Google Play forbids naming other apps in the listing, so no "Buienalarm" or "Buienradar" in `fastlane/`. The website may name them.
+- The privacy policy (`docs/privacy-policy/index.md`) promises: no cookies, analytics, visitor logs or third-party files on the website. Keep it true.
+
 ## Tool Execution Protocol
 - **Chunk Replacement**: Always inspect tool responses from `multi_replace_file_content`. If any chunk reports `target content not found in file`, re-read the target file with `view_file` and resolve line mismatches before proceeding.
 - **Task Boundaries**: Avoid calling `task_boundary` on single-step or trivial 1–2 line fixes.

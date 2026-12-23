@@ -1,0 +1,36 @@
+Is it about to rain? Open Rain simply writes down the answer: “Moderate rain from 15:35, dry from about 16:35.” Right below it is the live rain radar of KNMI, the Dutch weather institute, so you can see where the showers are.
+
+RAIN RADAR FOR THE NETHERLANDS
+• Radar map of the Netherlands and surroundings, from half an hour back to two hours ahead
+• Drag along the rain chart and the showers move across the map
+• Colours by intensity, from a few drops to a cloudburst, in millimetres per hour
+
+A RAIN ALERT BEFORE YOU GET WET
+• A notification shortly before it rains, usually 15 to 30 minutes ahead
+• For where you are, or for a place you choose
+• Quiet at night, if you like
+
+HOME SCREEN WIDGET
+• See when the rain starts or stops without opening the app
+• With a chart of the rain for the next two hours
+
+HOURLY AND DAILY WEATHER FORECAST
+• Hour by hour for the next 24 hours
+• 14-day forecast with the chance and amount of rain
+• Temperature, feels-like temperature, wind, gusts and humidity
+• Air quality for your place
+
+CALM AND PRIVATE
+• No ads, no account, no tracking
+• The app asks only for your approximate location and rounds it to about 1 km
+• Rather not share your location? Pick a place yourself
+• Open source: anyone can read the code
+
+GOOD TO KNOW
+The radar covers the Netherlands and parts of Belgium, Germany and northern France. Outside that area the app shows the Open-Meteo forecast. The radar uses KNMI’s free access, which has a limit that all users share. When it is reached, the app says so and continues with Open-Meteo. With your own free KNMI key you avoid that. Your phone decides when an app may check in the background, so an alert can sometimes come later.
+
+The app is available in English, Dutch, German and French, with a light and a dark theme.
+
+Open Rain is an independent app and not an app by KNMI. Data: KNMI Data Platform and Open-Meteo. Map: OpenFreeMap, OpenMapTiles and OpenStreetMap.
+
+Website: https://open-rain.casteleijn.com/en/

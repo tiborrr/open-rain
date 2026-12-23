@@ -1,0 +1,36 @@
+Va-t-il bientôt pleuvoir ? Open Rain écrit simplement la réponse : « Pluie modérée à partir de 15:35, sec vers 16:35. » Juste en dessous, le radar de pluie en direct du KNMI, l’institut météo néerlandais, montre où sont les averses.
+
+RADAR DE PLUIE DES PAYS-BAS
+• Carte radar des Pays-Bas et de leurs environs, d’une demi-heure en arrière à deux heures en avant
+• Glissez sur le graphique des précipitations et les averses se déplacent sur la carte
+• Couleurs selon l’intensité, de quelques gouttes au déluge, en millimètres par heure
+
+UNE ALERTE PLUIE AVANT D’ÊTRE MOUILLÉ
+• Une notification peu avant la pluie, le plus souvent 15 à 30 minutes à l’avance
+• Pour l’endroit où vous êtes ou un lieu de votre choix
+• Silencieuse la nuit, si vous le souhaitez
+
+WIDGET POUR L’ÉCRAN D’ACCUEIL
+• Voyez quand la pluie commence ou s’arrête sans ouvrir l’application
+• Avec un graphique pour les deux prochaines heures
+
+PRÉVISIONS MÉTÉO PAR HEURE ET PAR JOUR
+• Heure par heure pour les prochaines 24 heures
+• Prévisions à 14 jours avec probabilité et quantité de pluie
+• Température, température ressentie, vent, rafales et humidité
+• Qualité de l’air chez vous
+
+SIMPLE ET PRIVÉ
+• Sans publicité, sans compte, sans pistage
+• L’application demande seulement votre position approximative et l’arrondit à environ 1 km
+• Vous préférez ne pas partager votre position ? Choisissez un lieu
+• Open source : tout le monde peut lire le code
+
+BON À SAVOIR
+Le radar couvre les Pays-Bas et une partie de la Belgique, de l’Allemagne et du nord de la France. Ailleurs, l’application affiche les prévisions d’Open-Meteo. Le radar utilise l’accès gratuit du KNMI, dont la limite est partagée par tous les utilisateurs. Quand elle est atteinte, l’application le dit et continue avec Open-Meteo. Avec votre propre clé KNMI gratuite, vous évitez cela. Votre téléphone décide quand une application peut vérifier en arrière-plan : une alerte peut donc parfois arriver plus tard.
+
+L’application existe en français, néerlandais, anglais et allemand, avec un thème clair et un thème sombre.
+
+Open Rain est une application indépendante et n’est pas une application du KNMI. Données : KNMI Data Platform et Open-Meteo. Carte : OpenFreeMap, OpenMapTiles et OpenStreetMap.
+
+Site web : https://open-rain.casteleijn.com/fr/

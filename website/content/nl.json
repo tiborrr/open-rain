@@ -1,0 +1,78 @@
+{
+  "name": "Nederlands",
+  "locale": "nl_NL",
+  "title": "Open Rain: regenradar-app die zegt wanneer het regent",
+  "description": "Lees in één zin wanneer het gaat regenen. Live KNMI-radar, regenmeldingen en een widget voor Android. Gratis, zonder reclame of account.",
+  "nav": [["#functies", "Wat hij doet"], ["#privacy", "Privacy"], ["#vragen", "Vragen"]],
+  "skip": "Naar de inhoud",
+  "play": "Download op Google Play",
+  "web": "Open in je browser",
+  "h1": "Weet wanneer het gaat regenen",
+  "lead": "Open Rain is een regenradar-app die het antwoord gewoon opschrijft: ‘Matige regen vanaf 15:35, droog vanaf ongeveer 16:35.’ De live radar van het KNMI staat eronder, voor als je het zelf wilt zien.",
+  "facts": "Gratis. Geen reclame, geen account.",
+  "heroAlt": "Open Rain op een Android-telefoon: ‘Matige regen vanaf 15:35’, met de regenradar boven Utrecht en een grafiek van de neerslag",
+  "chartNow": "nu",
+  "chartNote": "Voorbeeld: regen boven Utrecht, zoals de app die tekent",
+  "featuresTitle": "Van bui op de kaart tot seintje op je telefoon",
+  "features": [
+    {
+      "shot": "map",
+      "alt": "De regenradar van Open Rain, vergroot, met een regengebied boven Rotterdam en Amsterdam",
+      "title": "Zie de bui aankomen",
+      "text": "De kaart toont de regenradar van het KNMI, van een halfuur terug tot twee uur vooruit. Sleep over de grafiek en de buien schuiven mee. Zo zie je of de bui recht op je afkomt of net langs je heen trekt."
+    },
+    {
+      "shot": "alert",
+      "alt": "Regenmelding van Open Rain: ‘Utrecht: Matige regen vanaf 15:35. Duurt naar verwachting ongeveer 55 min.’",
+      "title": "Een regenmelding voordat je nat wordt",
+      "text": "Je krijgt een melding kort voordat het gaat regenen, meestal 15 tot 30 minuten van tevoren. Voor de plek waar je bent of een plaats die je kiest, en ’s nachts stil als je dat wilt. Je telefoon bepaalt wanneer een app op de achtergrond mag kijken, dus soms komt een melding later."
+    },
+    {
+      "shot": "widget",
+      "alt": "De widget van Open Rain: ‘Matige regen vanaf 15:35’ met een staafgrafiek van de neerslag",
+      "title": "Het antwoord op je startscherm",
+      "text": "Zet de widget neer en je hoeft de app niet eens te openen. De tekst verandert vanzelf als de regen begint of stopt."
+    },
+    {
+      "shot": "forecast",
+      "alt": "Verwachting in Open Rain: temperatuur, wind en neerslag voor de komende 24 uur en 14 dagen",
+      "title": "En de rest van de week",
+      "text": "Temperatuur, wind en windstoten van nu, het weer per uur voor de komende 24 uur en een verwachting voor 14 dagen, met de kans op regen en de hoeveelheid. Ook de luchtkwaliteit staat erbij."
+    }
+  ],
+  "scaleTitle": "Hoe hard regent het? Lees het af aan de kleur",
+  "scaleText": "De radar geeft regen aan in millimeter per uur. In de app hebben die getallen een naam: licht, matig of zwaar.",
+  "scale": [["0,1", "Een paar druppels"], ["0,3", "Motregen"], ["1", "Lichte regen, jas aan"], ["3", "Matige regen, je wordt nat"], ["10", "Zware regen, even schuilen"], ["30", "Wolkbreuk"]],
+  "scaleLink": ["/regenradar-uitleg/", "Zo lees je een regenradar"],
+  "privacyTitle": "Je locatie is van jou",
+  "privacy": [
+    ["Geen reclame, geen tracking", "Er zit geen advertentienetwerk en geen analytics in de app. Er valt ook niets af te kopen."],
+    ["Locatie op ongeveer 1 km", "De app vraagt alleen je locatie bij benadering, en rondt die af voordat hij het weer ophaalt. Liever niet? Kies zelf een plaats."],
+    ["Open source", "De code staat op GitHub onder de MIT-licentie. Je kunt nakijken wat de app doet, of meebouwen."]
+  ],
+  "privacyLink": "Lees het privacybeleid",
+  "sourceLink": "Bekijk de broncode",
+  "platformsTitle": "Waar je hem gebruikt",
+  "platforms": [
+    ["Android", "Vanaf Android 7. Met regenmeldingen en widget.", "play", "Google Play"],
+    ["iPhone, iPad en elke browser", "De webversie werkt direct, zonder installatie. In de App Store staat Open Rain nog niet.", "web", "Open de webversie"],
+    ["macOS en Linux", "Losse versies voor op je computer.", "releases", "Downloads op GitHub"]
+  ],
+  "faqTitle": "Veelgestelde vragen",
+  "faq": [
+    ["Is Open Rain echt gratis?", "Ja. Er is geen betaalde versie, geen abonnement en geen reclame."],
+    ["Hoe betrouwbaar is de regenverwachting?", "Voor de komende twee uur gebruikt Open Rain de radarverwachting van het KNMI. Die is het sterkst in het eerste halfuur. Buien kunnen onderweg ontstaan of oplossen, dus hoe verder vooruit, hoe onzekerder. Buiten bereik van de radar gebruikt de app de verwachting van Open-Meteo."],
+    ["Werkt de app ook in België en de rest van Europa?", "De radar dekt Nederland en omgeving, waaronder België. De weersverwachting werkt voor elke plaats ter wereld."],
+    ["Waarom is de radar soms niet beschikbaar?", "Alle gebruikers delen de gratis toegang van het KNMI. Is de limiet bereikt, dan meldt de app dat en blijft de rest van het weer werken. Met een eigen gratis KNMI-sleutel, in te vullen bij de instellingen, heb je je eigen limiet."],
+    ["Is dit een alternatief voor Buienalarm of Buienradar?", "Voor de vraag ‘word ik zo nat?’ wel. Open Rain is onafhankelijk en heeft geen band met die apps. <a href=\"/buienalarm-alternatief/\">Lees wat je wel en niet krijgt</a>."]
+  ],
+  "endTitle": "Blijf een bui voor",
+  "footer": {
+    "guides": "Lezen",
+    "app": "App",
+    "sources": "Bronnen: radar van het <a href=\"https://dataplatform.knmi.nl/\">KNMI</a>, weer van <a href=\"https://open-meteo.com/\">Open-Meteo</a> (CC BY 4.0), kaart van <a href=\"https://openfreemap.org/\">OpenFreeMap</a> © <a href=\"https://www.openmaptiles.org/\">OpenMapTiles</a>, data van <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>.",
+    "trademark": "Google Play en het Google Play-logo zijn handelsmerken van Google LLC. De schermafbeeldingen tonen voorbeeldweer.",
+    "privacy": "Privacybeleid",
+    "language": "Taal"
+  }
+}

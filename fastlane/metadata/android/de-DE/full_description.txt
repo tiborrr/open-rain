@@ -1,0 +1,36 @@
+Regnet es gleich? Open Rain schreibt die Antwort einfach hin: „Mäßiger Regen ab 15:35, trocken ab etwa 16:35.“ Darunter siehst du das Live-Regenradar des niederländischen Wetterdienstes KNMI. Praktisch für alle, die in den Niederlanden wohnen, arbeiten oder Urlaub machen.
+
+REGENRADAR FÜR DIE NIEDERLANDE
+• Radarkarte der Niederlande und Umgebung, von einer halben Stunde zurück bis zwei Stunden voraus
+• Zieh über das Niederschlagsdiagramm und die Schauer bewegen sich auf der Karte mit
+• Farben nach Stärke, von ein paar Tropfen bis zum Wolkenbruch, in Millimetern pro Stunde
+
+REGENWARNUNG, BEVOR DU NASS WIRST
+• Eine Benachrichtigung kurz vor dem Regen, meist 15 bis 30 Minuten vorher
+• Für deinen Standort oder einen festen Ort
+• Nachts still, wenn du möchtest
+
+WIDGET FÜR DEN STARTBILDSCHIRM
+• Sieh ohne die App zu öffnen, wann der Regen beginnt oder aufhört
+• Mit einem Diagramm für die nächsten zwei Stunden
+
+WETTERVORHERSAGE FÜR STUNDEN UND TAGE
+• Stündlich für die nächsten 24 Stunden
+• 14-Tage-Vorhersage mit Regenwahrscheinlichkeit und Regenmenge
+• Temperatur, gefühlte Temperatur, Wind, Böen und Luftfeuchtigkeit
+• Luftqualität an deinem Ort
+
+RUHIG UND PRIVAT
+• Keine Werbung, kein Konto, kein Tracking
+• Die App fragt nur nach deinem ungefähren Standort und rundet ihn auf etwa 1 km
+• Du möchtest keinen Standort teilen? Wähle selbst einen Ort
+• Open Source: Alle können den Code ansehen
+
+GUT ZU WISSEN
+Das Radar deckt die Niederlande und Teile von Belgien, Deutschland und Nordfrankreich ab. Außerhalb davon zeigt die App die Vorhersage von Open-Meteo. Das Radar nutzt den kostenlosen Zugang des KNMI, dessen Limit sich alle Nutzer teilen. Ist es erreicht, sagt die App das und rechnet mit Open-Meteo weiter. Mit einem eigenen kostenlosen KNMI-Schlüssel vermeidest du das. Dein Handy entscheidet, wann eine App im Hintergrund nachsehen darf, daher kommt eine Warnung manchmal später.
+
+Die App gibt es auf Deutsch, Niederländisch, Englisch und Französisch, mit hellem und dunklem Design.
+
+Open Rain ist eine unabhängige App und keine App des KNMI. Daten: KNMI Data Platform und Open-Meteo. Karte: OpenFreeMap, OpenMapTiles und OpenStreetMap.
+
+Website: https://open-rain.casteleijn.com/de/
