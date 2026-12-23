@@ -12,7 +12,7 @@ Vragen over privacy: Tibor Casteleijn, `tiborcasteleijn [at] gmail [dot] com`.
 ### In het kort
 
 - De app heeft geen account, geen advertenties, geen analytics en geen tracking cookies.
-- Wij hebben geen eigen server en ontvangen geen gegevens van je.
+- De app stuurt ons geen gegevens: hij haalt het weer rechtstreeks op bij de diensten hieronder.
 - Je locatie gaat alleen naar de diensten hieronder, om het weer op die plek te tonen.
 
 ### Gegevens op je apparaat
@@ -35,6 +35,10 @@ Deze diensten ontvangen je IP-adres en technische gegevens over het verzoek, zoa
 
 Voor deze diensten geldt hun eigen privacybeleid.
 
+### De website open-rain.casteleijn.com
+
+De website plaatst geen cookies, gebruikt geen analytics en laadt niets van andere sites. Wij houden geen bezoekerslogboek bij. Cloudflare levert de pagina's en verwerkt daarvoor je IP-adres, ook om misbruik tegen te gaan. Klik je door naar Google Play, dan geeft de link aan Google door op welke pagina je klikte.
+
 ### Je rechten
 
 Je hebt recht op inzage, correctie en verwijdering van je persoonsgegevens. Omdat wij geen gegevens van app-gebruikers ontvangen, kunnen wij die niet inzien of verwijderen; dat doe je op je apparaat. Mail je ons, dan gebruiken wij je bericht alleen om je te antwoorden. Je kunt een klacht indienen bij de [Autoriteit Persoonsgegevens](https://autoriteitpersoonsgegevens.nl/).
@@ -49,7 +53,7 @@ Questions about privacy: Tibor Casteleijn, `tiborcasteleijn [at] gmail [dot] com
 ### In short
 
 - The app has no account, no advertising, no analytics and no tracking cookies.
-- We have no server of our own and receive no data about you.
+- The app sends us no data: it gets the weather straight from the services below.
 - Your location goes only to the services below, to show the weather there.
 
 ### Data on your device
@@ -71,6 +75,10 @@ These services receive your IP address and technical details of the request, lik
 | GitHub Pages and jsDelivr | Web version only: loading the app and map software | No extra data |
 
 Their own privacy policies apply to these services.
+
+### The website open-rain.casteleijn.com
+
+The website sets no cookies, uses no analytics and loads nothing from other sites. We keep no visitor logs. Cloudflare delivers the pages and processes your IP address to do so, also to stop abuse. If you follow a link to Google Play, the link tells Google which page you clicked it on.
 
 ### Your rights
 

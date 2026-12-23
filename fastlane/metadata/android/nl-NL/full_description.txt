@@ -1,0 +1,36 @@
+Gaat het zo regenen? Open Rain schrijft het antwoord gewoon op: ‘Matige regen vanaf 15:35, droog vanaf ongeveer 16:35.’ Eronder staat de live regenradar van het KNMI, zodat je zelf ziet waar de buien zijn.
+
+REGENRADAR VAN HET KNMI
+• Radarkaart van Nederland en de omgeving, van een halfuur terug tot twee uur vooruit
+• Sleep over de neerslaggrafiek en de buien schuiven mee over de kaart
+• Kleuren per intensiteit: van een paar druppels tot een wolkbreuk, in millimeter per uur
+
+REGENMELDING VOORDAT JE NAT WORDT
+• Een melding kort voordat het gaat regenen, meestal 15 tot 30 minuten van tevoren
+• Voor de plek waar je bent, of voor een vaste plaats
+• ’s Nachts stil, als je dat wilt
+
+WIDGET OP JE STARTSCHERM
+• Zie zonder de app te openen wanneer de regen begint of stopt
+• Met een grafiek van de neerslag voor de komende twee uur
+
+WEERBERICHT VOOR UREN EN DAGEN
+• Het weer per uur voor de komende 24 uur
+• Weersverwachting voor 14 dagen, met kans op regen en hoeveelheid neerslag
+• Temperatuur, gevoelstemperatuur, wind, windstoten en luchtvochtigheid
+• Luchtkwaliteit op jouw plek
+
+RUSTIG EN PRIVÉ
+• Geen reclame, geen account, geen tracking
+• De app vraagt alleen je locatie bij benadering en rondt die af op ongeveer 1 km
+• Liever geen locatie delen? Kies zelf een plaats
+• Open source: iedereen kan de code bekijken
+
+GOED OM TE WETEN
+De radar dekt Nederland en een deel van België, Duitsland en Noord-Frankrijk. Daarbuiten toont de app de verwachting van Open-Meteo. De regenradar gebruikt de gratis toegang van het KNMI, met een limiet die alle gebruikers delen. Is die bereikt, dan zegt de app dat en rekent hij verder met Open-Meteo. Met een eigen gratis KNMI-sleutel heb je daar geen last van. Je telefoon bepaalt wanneer een app op de achtergrond mag kijken, dus een melding kan soms later komen.
+
+De app is er in het Nederlands, Engels, Duits en Frans, met een licht en een donker thema.
+
+Open Rain is een onafhankelijke app en geen app van het KNMI. Gegevens: KNMI Data Platform en Open-Meteo. Kaart: OpenFreeMap, OpenMapTiles en OpenStreetMap.
+
+Website: https://open-rain.casteleijn.com

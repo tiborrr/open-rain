@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""Builds the website https://open-rain.casteleijn.com into build/website.
+
+    python3 website/build.py            # needs pandoc, for the privacy policy
+
+The texts are in content/<language>.json (home pages) and pages/<language>/
+(articles). The privacy policy comes from docs/privacy-policy/index.md, the
+same file the app's own policy page is made from.
+"""
+import hashlib
+import html
+import json
+import re
+import shutil
+import struct
+import subprocess
+from pathlib import Path
+
+SITE = "https://open-rain.casteleijn.com"
+PLAY = "https://play.google.com/store/apps/details?id=com.casteleijn.openrain"
+REPO = "https://github.com/tiborrr/open-rain"
+WEB = "https://tiborrr.github.io/open-rain/"
+RELEASES = REPO + "/releases/latest"
+UPDATED = "2026-12-23"  # for the sitemap: when the texts last changed
+
+ROOT = Path(__file__).resolve().parent
+OUT = ROOT.parent / "build" / "website"
+LANGS = ["nl", "en", "de", "fr"]
+HOME = {"nl": "/", "en": "/en/", "de": "/de/", "fr": "/fr/"}
+T = {l: json.loads((ROOT / f"content/{l}.json").read_text()) for l in LANGS}
+# French puts a space inside quotes and before : ; ? !, but never a line break.
+T["fr"] = json.loads(re.sub(r"(?<=«) | (?=[»:;?!])", "\u00a0", json.dumps(T["fr"], ensure_ascii=False)))
+INTENSITIES = ["#A0E1FA", "#55A8EE", "#1A5BC4", "#A32BB5", "#E0182D", "#5C0011"]
+
+esc = html.escape
+PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.2v17.6c0 .7.8 1.2 1.4.8l14.7-8.8c.6-.4.6-1.2 0-1.6L6.400 2.400C5.800 2 5 2.500 5 3.200Z"/></svg>'
+LOGO = '<svg viewBox="0 0 136 200" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="10" stroke-miterlimit="10" d="M68 10C55 30 6 92 6 132A62 62 0 0 0 130 132C130 92 81 30 68 10ZM24 130.5A18.5 18.5 0 0 1 61 130.5V153.500A18.5 18.5 0 0 1 24 153.5ZM77 177V113H97A16 16 0 0 1 97 145H77M97 145L115 172"/></svg>'
+
+
+def play_link(lang, source):
+    # Play Console shows this in Store analysis: which page brings installs.
+    return f"{PLAY}&hl={lang}&referrer=utm_source%3Dwebsite%26utm_medium%3D{source}%26utm_campaign%3D{lang}"
+
+
+def asset(path):
+    """The URL of a static file, new whenever its content is, so it can be
+    cached for good."""
+    digest = hashlib.sha256((ROOT / "static" / path).read_bytes()).hexdigest()[:8]
+    return f"/{path}?v={digest}"
+
+
+def webp_size(path):
+    data = (ROOT / "static" / path).read_bytes()
+    if data[12:16] == b"VP8 ":
+        w, h = struct.unpack("<HH", data[26:30])
+        return w & 0x3FFF, h & 0x3FFF
+    if data[12:16] == b"VP8L":
+        bits = struct.unpack("<I", data[21:25])[0]
+        return (bits & 0x3FFF) + 1, (bits >> 14 & 0x3FFF) + 1
+    return 1 + int.from_bytes(data[24:27], "little"), 1 + int.from_bytes(data[27:30], "little")
+
+
+def image(name, alt, sizes, eager=False):
+    small, big = f"img/{name}-480.webp", f"img/{name}.webp"
+    (w, h), (sw, _) = webp_size(big), webp_size(small)
+    load = 'fetchpriority="high"' if eager else 'loading="lazy" decoding="async"'
+    return (f'<img src="{asset(big)}" srcset="{asset(small)} {sw}w, {asset(big)} {w}w" '
+            f'sizes="{sizes}" width="{w}" height="{h}" alt="{esc(alt)}" {load}>')
+
+
+def ld(*items):
+    graph = {"@context": "https://schema.org", "@graph": list(items)}
+    return f'<script type="application/ld+json">{json.dumps(graph, ensure_ascii=False)}</script>'
+
+
+ORG = {"@type": "Organization", "@id": SITE + "/#org", "name": "T Ken C Holding BV",
+       "url": SITE + "/", "logo": SITE + "/icon-512.png", "sameAs": [REPO]}
+
+
+def app_ld(lang):
+    t = T[lang]
+    return {
+        "@type": "MobileApplication", "@id": SITE + "/#app", "name": "Open Rain",
+        "description": t["description"], "url": SITE + HOME[lang],
+        "applicationCategory": "WeatherApplication", "operatingSystem": "Android 7.0+",
+        "installUrl": PLAY, "downloadUrl": PLAY, "sameAs": [PLAY, REPO],
+        "image": SITE + "/icon-512.png",
+        "screenshot": [SITE + f"/img/{lang}-{s}.webp" for s in ("main", "map", "forecast")],
+        "featureList": [f["title"] for f in t["features"]],
+        "inLanguage": LANGS, "isAccessibleForFree": True,
+        "license": REPO + "/blob/main/LICENSE",
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+        "publisher": {"@id": SITE + "/#org"},
+    }
+
+
+def page(lang, path, title, description, body, alternates, structured, article=False):
+    """[alternates]: language -> path of the same page in that language."""
+    t = T[lang]
+    links = "".join(f'<link rel="alternate" hreflang="{l}" href="{SITE}{p}">' for l, p in alternates.items())
+    if len(alternates) > 1:
+        links += f'<link rel="alternate" hreflang="x-default" href="{SITE}{alternates.get("en", path)}">'
+    og_locales = "".join(f'<meta property="og:locale:alternate" content="{T[l]["locale"]}">'
+                         for l in alternates if l != lang)
+    home = HOME[lang]
+    nav = "".join(f'<a href="{"" if path == home else home}{h}">{esc(x)}</a>' for h, x in t["nav"])
+    langs = "".join(
+        f'<li><a href="{alternates.get(l, HOME[l])}" hreflang="{l}" lang="{l}"'
+        f'{" aria-current=true" if l == lang else ""}>{T[l]["name"]}</a></li>' for l in LANGS)
+    f = t["footer"]
+    guides = "".join(f'<li><a href="{a["path"]}">{esc(a["nav"])}</a></li>' for a in ARTICLES if a["lang"] == lang)
+    guides = f'<div><h2>{f["guides"]}</h2><ul>{guides}</ul></div>' if guides else ""
+    return f"""<!doctype html>
+<html lang="{lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{esc(title)}</title>
+<meta name="description" content="{esc(description)}">
+<link rel="canonical" href="{SITE}{path}">
+{links}
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:type" content="{"article" if article else "website"}">
+<meta property="og:site_name" content="Open Rain">
+<meta property="og:title" content="{esc(title)}">
+<meta property="og:description" content="{esc(description)}">
+<meta property="og:url" content="{SITE}{path}">
+<meta property="og:locale" content="{t["locale"]}">{og_locales}
+<meta property="og:image" content="{SITE}{asset(f"img/og-{lang}.png")}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{esc(t["h1"])} | Open Rain">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#E6EFFA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1720" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="{FONT}" as="font" type="font/woff2" crossorigin>
+<style>{CSS}</style>
+{structured}
+</head>
+<body>
+<a class="skip" href="#main">{esc(t["skip"])}</a>
+<header class="top wrap"><a class="brand" href="{home}">{LOGO}Open Rain</a><nav>{nav}</nav>
+<a class="button small" href="{esc(play_link(lang, "header"))}">{PLAY_ICON}Google Play</a></header>
+<main id="main">
+{body}
+</main>
+<footer><div class="wrap">
+<div class="cols">
+<div><h2>{f["app"]}</h2><ul><li><a href="{esc(play_link(lang, "footer"))}">Google Play</a></li><li><a href="{WEB}">Web</a></li><li><a href="{REPO}">GitHub</a></li><li><a href="{"/privacy/#english" if lang != "nl" else "/privacy/"}">{esc(f["privacy"])}</a></li></ul></div>
+{guides}
+<div><h2>{f["language"]}</h2><ul>{langs}</ul></div>
+</div>
+<p>{f["sources"]}</p>
+<p>{esc(f["trademark"])}</p>
+<p>© 2026 T Ken C Holding BV, Deventer</p>
+</div></footer>
+</body>
+</html>
+"""
+
+
+# The rain over Utrecht as the app's chart shows it, in the hero.
+def rain_curve():
+    import math
+    points = []
+    for i in range(0, 121):
+        rain = 4 * math.sin(math.pi * (i - 20) / 60) if 20 <= i <= 80 else 0
+        points.append((i * 10, 200 - 215 * math.log10(1 + rain)))
+    return "M0 200" + "".join(f"L{x:g} {y:.1f}" for x, y in points)
+
+
+def home_page(lang):
+    t = T[lang]
+    curve = rain_curve()
+    ticks = "".join(f'<span style="left:{p}%">{label}</span>' for p, label in
+                    ((0, t["chartNow"]), (16.67, "15:30"), (41.67, "16:00"), (66.67, "16:30"), (91.67, "17:00")))
+    features = "".join(
+        f'<article class="feature {f["shot"]}"><div><h3>{esc(f["title"])}</h3><p>{esc(f["text"])}</p></div>'
+        f'<figure>{image(lang + "-" + f["shot"], f["alt"], "(max-width: 760px) 86vw, 480px" if f["shot"] in ("alert", "widget") else "(max-width: 760px) 70vw, 320px")}</figure></article>'
+        for f in t["features"])
+    scale = "".join(f'<li style="--c:{c}"><b>{n}</b><span>{esc(x)}</span></li>'
+                    for c, (n, x) in zip(INTENSITIES, t["scale"]))
+    more = f'<a class="more" href="{t["scaleLink"][0]}">{esc(t["scaleLink"][1])}</a>' if "scaleLink" in t else ""
+    privacy = "".join(f"<div><h3>{esc(a)}</h3><p>{esc(b)}</p></div>" for a, b in t["privacy"])
+    target = {"play": play_link(lang, "platforms"), "web": WEB, "releases": RELEASES}
+    platforms = "".join(
+        f'<li><h3>{esc(a)}</h3><p>{esc(b)}</p><a class="more" href="{esc(target[k])}">{esc(x)}</a></li>'
+        for a, b, k, x in t["platforms"])
+    faq = "".join(f"<details><summary>{esc(q)}</summary><p>{a}</p></details>" for q, a in t["faq"])
+    features_id, _, faq_id = (h[1:] for h, _ in t["nav"])
+    cta = (f'<div class="actions"><a class="button" href="{{}}">{PLAY_ICON}{esc(t["play"])}</a>'
+           f'<a class="button quiet" href="{WEB}">{esc(t["web"])}</a></div>')
+    body = f"""<section class="hero"><div class="wrap">
+<div class="say"><h1>{esc(t["h1"])}</h1><p class="lead">{esc(t["lead"])}</p>
+{cta.format(esc(play_link(lang, "hero")))}<p class="facts">{esc(t["facts"])}</p></div>
+<div class="phone">{image(lang + "-main", t["heroAlt"], "(max-width: 760px) 74vw, 340px", eager=True)}</div>
+</div>
+<div class="rain" role="img" aria-label="{esc(t["chartNote"])}">
+<svg viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="{curve}L1200 200Z"/><path class="line" d="{curve}"/></svg>
+<div class="ticks" aria-hidden="true">{ticks}</div></div></section>
+<section id="{features_id}" class="wrap features"><h2>{esc(t["featuresTitle"])}</h2>{features}</section>
+<section class="intensity"><div class="wrap"><h2>{esc(t["scaleTitle"])}</h2><p>{esc(t["scaleText"])}</p>
+<ol class="levels">{scale}</ol><p class="unit">mm/h</p>{more}</div></section>
+<section id="privacy" class="private"><div class="wrap"><h2>{esc(t["privacyTitle"])}</h2><div class="three">{privacy}</div>
+<p><a class="more" href="/privacy/{"" if lang == "nl" else "#english"}">{esc(t["privacyLink"])}</a> <a class="more" href="{REPO}">{esc(t["sourceLink"])}</a></p></div></section>
+<section class="wrap platforms"><h2>{esc(t["platformsTitle"])}</h2><ul>{platforms}</ul></section>
+<section id="{faq_id}" class="wrap faq"><h2>{esc(t["faqTitle"])}</h2><div>{faq}</div></section>
+<section class="end"><div class="wrap"><h2>{esc(t["endTitle"])}</h2>{cta.format(esc(play_link(lang, "end")))}</div></section>"""
+    structured = ld(
+        ORG,
+        {"@type": "WebSite", "@id": SITE + "/#site", "name": "Open Rain", "url": SITE + "/",
+         "inLanguage": LANGS, "publisher": {"@id": SITE + "/#org"}},
+        app_ld(lang),
+        {"@type": "FAQPage", "inLanguage": lang, "mainEntity": [
+            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in t["faq"]]})
+    return page(lang, HOME[lang], t["title"], t["description"], body, HOME, structured)
+
+
+def read_article(file):
+    head, body = file.read_text().removeprefix("<!--\n").split("-->\n", 1)
+    meta = dict(line.split(": ", 1) for line in head.strip().splitlines())
+    lang = file.parent.name
+    return meta | {"lang": lang, "path": f"{'' if lang == 'nl' else '/' + lang}/{file.stem}/", "body": body}
+
+
+def article_page(a):
+    lang = a["lang"]
+    t = T[lang]
+    body = a["body"].replace("{web}", WEB).replace("{play}", esc(play_link(lang, "article")))
+    heading = html.unescape(re.sub("<[^>]+>", "", re.search("<h1>(.*?)</h1>", body)[1]))
+    body = f"""<article class="wrap prose">{body}</article>
+<section class="end"><div class="wrap"><h2>{esc(t["endTitle"])}</h2><div class="actions"><a class="button" href="{esc(play_link(lang, "article-end"))}">{PLAY_ICON}{esc(t["play"])}</a><a class="button quiet" href="{WEB}">{esc(t["web"])}</a></div></div></section>"""
+    alternates = {x["lang"]: x["path"] for x in ARTICLES if x["pair"] == a["pair"]}
+    structured = ld(
+        ORG,
+        {"@type": "Article", "headline": heading, "description": a["description"], "inLanguage": lang,
+         "datePublished": a["date"], "dateModified": a["date"], "mainEntityOfPage": SITE + a["path"],
+         "image": SITE + f"/img/og-{lang}.png", "author": {"@id": SITE + "/#org"}, "publisher": {"@id": SITE + "/#org"}},
+        {"@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Open Rain", "item": SITE + HOME[lang]},
+            {"@type": "ListItem", "position": 2, "name": a["nav"], "item": SITE + a["path"]}]})
+    return page(lang, a["path"], a["title"], a["description"], body,
+                dict(sorted(alternates.items(), key=lambda x: LANGS.index(x[0]))), structured, article=True)
+
+
+def privacy_page():
+    text = subprocess.run(["pandoc", str(ROOT.parent / "docs/privacy-policy/index.md"), "--from=gfm", "--to=html"],
+                          check=True, capture_output=True, text=True).stdout
+    text = text.replace("<table>", '<div class="table"><table>').replace("</table>", "</table></div>")
+    return page("nl", "/privacy/", "Privacybeleid / Privacy policy | Open Rain",
+                "Welke gegevens Open Rain gebruikt en waar ze naartoe gaan. What data Open Rain uses and where it goes.",
+                f'<article class="wrap prose">{text}</article>', {"nl": "/privacy/"}, ld(ORG))
+
+
+def not_found():
+    body = f"""<article class="wrap prose"><h1>Hier is het droog</h1>
+<p class="lead">Deze pagina bestaat niet. <span lang="en">This page does not exist.</span></p>
+<p><a class="button" href="/">Naar Open Rain</a> <a class="button quiet" href="/en/" lang="en">Open Rain in English</a></p></article>"""
+    return page("nl", "/404.html", "Pagina niet gevonden | Open Rain", "Deze pagina bestaat niet.", body, {"nl": "/"}, "") \
+        .replace("index, follow, max-image-preview:large", "noindex").replace(f'<link rel="canonical" href="{SITE}/404.html">\n', "")
+
+
+def write(path, text):
+    file = OUT / path.lstrip("/")
+    if path.endswith("/"):
+        file /= "index.html"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text)
+
+
+CSS = re.sub(r"\s*\n\s*", "", re.sub(r"/\*.*?\*/", "", (ROOT / "style.css").read_text(), flags=re.S))
+FONT = asset("fonts/bricolage-latin.woff2")
+CSS = CSS.replace("/fonts/bricolage-latin.woff2", FONT)
+ARTICLES = sorted((read_article(f) for f in ROOT.glob("pages/*/*.html")), key=lambda a: (a["lang"], a["pair"] != "guide"))
+
+
+def main():
+    shutil.rmtree(OUT, ignore_errors=True)
+    shutil.copytree(ROOT / "static", OUT, ignore=shutil.ignore_patterns(".DS_Store"))
+    web = ROOT.parent / "web"
+    for source, name in (("favicon.svg", "favicon.svg"), ("favicon.png", "favicon.png"), ("favicon.png", "favicon.ico"),
+                         ("icons/apple-touch-icon.png", "apple-touch-icon.png"), ("icons/Icon-512.png", "icon-512.png")):
+        shutil.copy(web / source, OUT / name)
+    urls = []  # (path, alternates)
+    for lang in LANGS:
+        write(HOME[lang], home_page(lang))
+        urls.append((HOME[lang], HOME))
+    for a in ARTICLES:
+        write(a["path"], article_page(a))
+        urls.append((a["path"], {x["lang"]: x["path"] for x in ARTICLES if x["pair"] == a["pair"]}))
+    write("/privacy/", privacy_page())
+    urls.append(("/privacy/", {}))
+    write("/404.html", not_found())
+    write("/robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
+    entries = "".join(
+        f"<url><loc>{SITE}{p}</loc><lastmod>{UPDATED}</lastmod>"
+        + "".join(f'<xhtml:link rel="alternate" hreflang="{l}" href="{SITE}{q}"/>' for l, q in alt.items())
+        + (f'<xhtml:link rel="alternate" hreflang="x-default" href="{SITE}{alt["en"]}"/>' if alt else "")
+        + "</url>\n" for p, alt in urls)
+    write("/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+          f'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n{entries}</urlset>\n')
+    print(f"{len(urls)} pages in {OUT}")
+
+
+if __name__ == "__main__":
+    main()

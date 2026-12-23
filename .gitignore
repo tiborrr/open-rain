@@ -57,3 +57,4 @@ android/key.properties
 
 # Generated from lib/l10n/*.arb by `flutter pub get`
 /lib/l10n/app_localizations*.dart
+website/__pycache__/

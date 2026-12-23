@@ -60,7 +60,7 @@ void main() {
         if (pixels.getUint8(i + 3) > 0) pixels.getUint32(i) >> 8,
     };
     expect(colors, {
-      for (final (_, c) in RadarPalette.light.legend.take(4))
+      for (final (_, c) in RadarPalette.light.legend.take(5))
         c.toARGB32() & 0xFFFFFF,
     });
   });

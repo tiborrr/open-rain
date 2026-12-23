@@ -1,0 +1,76 @@
+{
+  "name": "Deutsch",
+  "locale": "de_DE",
+  "title": "Open Rain: Regenradar-App für die Niederlande",
+  "description": "Lies in einem Satz, wann es regnet. Live-Regenradar des KNMI für die Niederlande und Umgebung, Regenwarnungen und Widget. Kostenlos und werbefrei.",
+  "nav": [["#funktionen", "Was sie kann"], ["#privacy", "Datenschutz"], ["#fragen", "Fragen"]],
+  "skip": "Zum Inhalt",
+  "play": "Bei Google Play laden",
+  "web": "Im Browser öffnen",
+  "h1": "Wissen, wann es regnet",
+  "lead": "Open Rain ist eine Regenradar-App, die die Antwort einfach hinschreibt: „Mäßiger Regen ab 15:35, trocken ab etwa 16:35.“ Darunter siehst du das Live-Radar des niederländischen Wetterdienstes KNMI. Praktisch für alle, die in den Niederlanden wohnen, arbeiten oder Urlaub machen.",
+  "facts": "Kostenlos. Keine Werbung, kein Konto.",
+  "heroAlt": "Open Rain auf einem Android-Handy: „Mäßiger Regen ab 15:35“, mit dem Regenradar über Utrecht und einem Niederschlagsdiagramm",
+  "chartNow": "jetzt",
+  "chartNote": "Beispiel: Regen über Utrecht, so wie ihn die App zeichnet",
+  "featuresTitle": "Vom Schauer auf der Karte zum Hinweis auf dem Handy",
+  "features": [
+    {
+      "shot": "map",
+      "alt": "Das vergrößerte Regenradar in Open Rain mit einem Regengebiet über Rotterdam und Amsterdam",
+      "title": "Sieh den Schauer kommen",
+      "text": "Die Karte zeigt das Regenradar des KNMI, von vor einer halben Stunde bis zwei Stunden voraus. Zieh über das Diagramm und der Regen wandert mit. So erkennst du, ob der Schauer dich trifft oder vorbeizieht."
+    },
+    {
+      "shot": "alert",
+      "alt": "Regenwarnung von Open Rain für Utrecht mit Uhrzeit und erwarteter Dauer",
+      "title": "Eine Regenwarnung, bevor du nass wirst",
+      "text": "Du bekommst eine Mitteilung kurz vor dem Regen, meist 15 bis 30 Minuten vorher. Für deinen Standort oder einen Ort deiner Wahl, und nachts auf Wunsch still. Dein Handy entscheidet, wann eine App im Hintergrund nachsehen darf. Manchmal kommt die Warnung deshalb später."
+    },
+    {
+      "shot": "widget",
+      "alt": "Das Widget von Open Rain mit Regenbeginn und einem Balkendiagramm",
+      "title": "Die Antwort auf dem Startbildschirm",
+      "text": "Mit dem Widget musst du die App nicht einmal öffnen. Der Text ändert sich von selbst, wenn der Regen beginnt oder aufhört."
+    },
+    {
+      "shot": "forecast",
+      "alt": "Vorhersage in Open Rain: Temperatur, Wind und Regen für 24 Stunden und 14 Tage",
+      "title": "Und der Rest der Woche",
+      "text": "Temperatur, Wind und Böen von jetzt, das Wetter pro Stunde für die nächsten 24 Stunden und ein Ausblick auf 14 Tage, mit Regenwahrscheinlichkeit und Menge. Auch die Luftqualität ist dabei."
+    }
+  ],
+  "scaleTitle": "Wie stark regnet es? Lies es an der Farbe ab",
+  "scaleText": "Das Radar misst Regen in Millimetern pro Stunde. Die App gibt diesen Zahlen einen Namen: leicht, mäßig oder stark.",
+  "scale": [["0,1", "Ein paar Tropfen"], ["0,3", "Nieselregen"], ["1", "Leichter Regen, Jacke an"], ["3", "Mäßiger Regen, du wirst nass"], ["10", "Starker Regen, stell dich unter"], ["30", "Wolkenbruch"]],
+  "privacyTitle": "Dein Standort gehört dir",
+  "privacy": [
+    ["Keine Werbung, kein Tracking", "In der App stecken weder Werbenetzwerk noch Analysedienste. Es gibt auch nichts freizukaufen."],
+    ["Standort auf etwa 1 km", "Die App fragt nur nach deinem ungefähren Standort und rundet ihn, bevor sie das Wetter abruft. Lieber nicht? Dann wähl selbst einen Ort."],
+    ["Open Source", "Der Code steht unter der MIT-Lizenz auf GitHub. Du kannst nachsehen, was die App tut, oder mitbauen."]
+  ],
+  "privacyLink": "Datenschutzerklärung lesen (Englisch)",
+  "sourceLink": "Quellcode ansehen",
+  "platformsTitle": "Wo du sie nutzen kannst",
+  "platforms": [
+    ["Android", "Ab Android 7. Mit Regenwarnungen und Widget.", "play", "Google Play"],
+    ["iPhone, iPad und jeder Browser", "Die Webversion läuft sofort, ohne Installation. Im App Store gibt es Open Rain noch nicht.", "web", "Webversion öffnen"],
+    ["macOS und Linux", "Eigene Versionen für deinen Computer.", "releases", "Downloads auf GitHub"]
+  ],
+  "faqTitle": "Häufige Fragen",
+  "faq": [
+    ["Ist Open Rain wirklich kostenlos?", "Ja. Es gibt keine Bezahlversion, kein Abo und keine Werbung."],
+    ["Funktioniert das Radar auch in Deutschland?", "Das Radar deckt die Niederlande und Umgebung ab, also auch das deutsche Grenzgebiet. Die Wettervorhersage funktioniert für jeden Ort der Welt."],
+    ["Wie zuverlässig ist die Regenvorhersage?", "Für die nächsten zwei Stunden nutzt Open Rain die Radarvorhersage des KNMI. Am stärksten ist sie in der ersten halben Stunde. Schauer können unterwegs entstehen oder sich auflösen, je weiter voraus, desto unsicherer. Wo das Radar keine Antwort hat, nutzt die App die Vorhersage von Open-Meteo."],
+    ["Warum ist das Radar manchmal nicht verfügbar?", "Alle Nutzer teilen sich den kostenlosen Zugang des KNMI. Ist das Limit erreicht, sagt die App das, und das übrige Wetter funktioniert weiter. Mit einem eigenen kostenlosen KNMI-Schlüssel hast du dein eigenes Limit."]
+  ],
+  "endTitle": "Sei dem Schauer voraus",
+  "footer": {
+    "guides": "Lesen",
+    "app": "App",
+    "sources": "Quellen: Radar vom <a href=\"https://dataplatform.knmi.nl/\">KNMI</a>, Wetter von <a href=\"https://open-meteo.com/\">Open-Meteo</a> (CC BY 4.0), Karte von <a href=\"https://openfreemap.org/\">OpenFreeMap</a> © <a href=\"https://www.openmaptiles.org/\">OpenMapTiles</a>, Daten von <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>.",
+    "trademark": "Google Play und das Google Play-Logo sind Marken von Google LLC. Die Screenshots zeigen Beispielwetter.",
+    "privacy": "Datenschutz",
+    "language": "Sprache"
+  }
+}
