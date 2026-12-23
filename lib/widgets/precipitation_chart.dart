@@ -21,8 +21,11 @@ abstract final class _PrecipitationChartLayout {
   static const Duration emptyStatePastExtent = Duration(hours: 1);
   static const Duration emptyStateFutureExtent = Duration(hours: 2);
 
-  /// Aim for roughly this many bottom-axis labels across the visible span.
-  static const int bottomAxisTargetSegmentCount = 5;
+  /// The width of a time on the bottom axis with some space around it, and the
+  /// height of the axis, before the text scale.
+  static const double timeLabelWidth = 48;
+  static const double timeLabelWidth12h = 68;
+  static const double bottomAxisHeight = 22;
 
   /// Labels sit on round times: the first of these that gives few enough.
   static const List<Duration> bottomAxisLabelIntervals = [
@@ -33,10 +36,10 @@ abstract final class _PrecipitationChartLayout {
   ];
 
   /// Fixed height for the plot itself so extra header lines never squeeze it.
-  static const double chartHeight = 150;
+  static const double chartHeight = 128;
 
   /// A flat line needs less.
-  static const double dryChartHeight = 100;
+  static const double dryChartHeight = 78;
 }
 
 class PrecipitationChart extends StatelessWidget {
@@ -104,9 +107,11 @@ class PrecipitationChart extends StatelessWidget {
               WeatherUtils.formatDecimal(l10n, peak, 1),
             ),
             child: SizedBox(
-              height: peak < RainIntensity.dropsMinMmPerHour
-                  ? _PrecipitationChartLayout.dryChartHeight
-                  : _PrecipitationChartLayout.chartHeight,
+              height:
+                  (peak < RainIntensity.dropsMinMmPerHour
+                      ? _PrecipitationChartLayout.dryChartHeight
+                      : _PrecipitationChartLayout.chartHeight) +
+                  _RainPlot.axisHeight(context),
               child: ListenableBuilder(
                 listenable: controller,
                 builder: (context, _) => _RainPlot(
@@ -171,7 +176,7 @@ class _ChartHeader extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 note,
-                maxLines: 2,
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colors.onSurfaceVariant,
@@ -235,6 +240,10 @@ class _RainPlot extends StatelessWidget {
   final Duration utcOffset;
   final double peak;
 
+  static double axisHeight(BuildContext context) => MediaQuery.textScalerOf(
+    context,
+  ).scale(_PrecipitationChartLayout.bottomAxisHeight);
+
   static double _x(DateTime utc) => utc.millisecondsSinceEpoch.toDouble();
 
   static DateTime _timeAt(double x) =>
@@ -246,7 +255,8 @@ class _RainPlot extends StatelessWidget {
     final shown = [
       ...forecast.times,
       nowUtc,
-      ?controller.currentFrame?.time,
+      ?controller.frames.firstOrNull?.time,
+      ?controller.frames.lastOrNull?.time,
       if (forecast.times.isEmpty) ...[
         nowUtc.subtract(_PrecipitationChartLayout.emptyStatePastExtent),
         nowUtc.add(_PrecipitationChartLayout.emptyStateFutureExtent),
@@ -255,47 +265,51 @@ class _RainPlot extends StatelessWidget {
     final minX = shown.reduce(math.min);
     final maxX = shown.reduce(math.max);
 
-    return LineChart(
-      LineChartData(
-        minX: minX,
-        maxX: maxX,
-        minY: 0,
-        maxY: RainIntensityScale.maxChartY(peak),
-        lineTouchData: _touch(context),
-        extraLinesData: _lines(context),
-        titlesData: _axis(context, maxX - minX),
-        gridData: const FlGridData(show: false),
-        borderData: FlBorderData(show: false),
-        lineBarsData: [
-          LineChartBarData(
-            spots: forecast.times.isEmpty
-                ? [FlSpot(minX, 0), FlSpot(maxX, 0)]
-                : [
-                    for (final (i, time) in forecast.times.indexed)
-                      FlSpot(
-                        _x(time),
-                        RainIntensityScale.toChartY(forecast.precipitation[i]),
-                      ),
+    return LayoutBuilder(
+      builder: (context, constraints) => LineChart(
+        LineChartData(
+          minX: minX,
+          maxX: maxX,
+          minY: 0,
+          maxY: RainIntensityScale.maxChartY(peak),
+          lineTouchData: _touch(context),
+          extraLinesData: _lines(context),
+          titlesData: _axis(context, maxX - minX, constraints.maxWidth),
+          gridData: const FlGridData(show: false),
+          borderData: FlBorderData(show: false),
+          lineBarsData: [
+            LineChartBarData(
+              spots: forecast.times.isEmpty
+                  ? [FlSpot(minX, 0), FlSpot(maxX, 0)]
+                  : [
+                      for (final (i, time) in forecast.times.indexed)
+                        FlSpot(
+                          _x(time),
+                          RainIntensityScale.toChartY(
+                            forecast.precipitation[i],
+                          ),
+                        ),
+                    ],
+              isCurved: true,
+              preventCurveOverShooting: true,
+              color: colors.primary,
+              barWidth: 3,
+              isStrokeCapRound: true,
+              dotData: const FlDotData(show: false),
+              belowBarData: BarAreaData(
+                show: true,
+                gradient: LinearGradient(
+                  colors: [
+                    colors.primary.withValues(alpha: 0.45),
+                    colors.primary.withValues(alpha: 0.15),
                   ],
-            isCurved: true,
-            preventCurveOverShooting: true,
-            color: colors.primary,
-            barWidth: 3,
-            isStrokeCapRound: true,
-            dotData: const FlDotData(show: false),
-            belowBarData: BarAreaData(
-              show: true,
-              gradient: LinearGradient(
-                colors: [
-                  colors.primary.withValues(alpha: 0.45),
-                  colors.primary.withValues(alpha: 0.15),
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -403,7 +417,9 @@ class _RainPlot extends StatelessWidget {
           dashArray: [3, 3],
           label: VerticalLineLabel(
             show: true,
+            // Not on the line of the radar, which is mostly close to now.
             alignment: Alignment.topRight,
+            padding: const EdgeInsets.only(left: 18, bottom: 6),
             style: labelStyle?.copyWith(fontWeight: FontWeight.bold),
             labelResolver: (_) => l10n.chartNow,
           ),
@@ -420,15 +436,18 @@ class _RainPlot extends StatelessWidget {
 
   /// Only clock times. The axis for the amounts is logarithmic: the Light,
   /// Moderate and Heavy lines say more than numbers would.
-  FlTitlesData _axis(BuildContext context, double spanMs) {
+  FlTitlesData _axis(BuildContext context, double spanMs, double width) {
     final theme = Theme.of(context);
     final clock = ClockFormat.of(context);
+    final labelWidth = MediaQuery.textScalerOf(context).scale(
+      clock.use24Hour
+          ? _PrecipitationChartLayout.timeLabelWidth
+          : _PrecipitationChartLayout.timeLabelWidth12h,
+    );
     final interval = _PrecipitationChartLayout.bottomAxisLabelIntervals
         .map((d) => d.inMilliseconds.toDouble())
         .firstWhere(
-          (ms) =>
-              spanMs / ms <=
-              _PrecipitationChartLayout.bottomAxisTargetSegmentCount,
+          (ms) => spanMs / ms * labelWidth <= width,
           orElse: () => math.max(spanMs, 1),
         );
     return FlTitlesData(
@@ -438,6 +457,7 @@ class _RainPlot extends StatelessWidget {
       bottomTitles: AxisTitles(
         sideTitles: SideTitles(
           showTitles: true,
+          reservedSize: axisHeight(context),
           interval: interval,
           getTitlesWidget: (value, meta) {
             // Too close to the edge to fit.

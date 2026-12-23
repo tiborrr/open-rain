@@ -200,7 +200,8 @@ void main() {
           ),
         );
     List<double> radarRain(int from, int to) => [
-      for (var i = 0; i < 12; i++) i >= from && i < to ? 2.0 : 0.0,
+      // Steps of 5 minutes, the first one before now.
+      for (var i = -1; i < 13; i++) i >= from && i < to ? 2.0 : 0.0,
     ];
 
     test('the radar decides, not the model', () async {
@@ -229,7 +230,7 @@ void main() {
           [0, 1, 1, 1, 1, 1, 0, 0],
           snow: [0, 1, 1, 1, 1, 1, 0, 0],
         ),
-        radarProvider: _FakeRadar(radarRain(3, 12)),
+        radarProvider: _FakeRadar(radarRain(3, 13)),
         nowUtcOverride: now,
       );
       expect(snow?.isSnow, isTrue);

@@ -100,6 +100,16 @@ void main() {
     await screenshot(tester, '1_local_weather');
     await scrollThrough(tester, '1_local_weather');
 
+    // The radar some time ahead. Without images there is nothing to play.
+    final play = find.byIcon(Icons.play_arrow);
+    if (play.evaluate().isNotEmpty) {
+      await tester.tap(play);
+      for (var i = 0; i < 24; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      await screenshot(tester, '1_radar_later');
+    }
+
     await tester.tap(find.byIcon(Icons.search));
     await waitFor(tester, find.byType(TextField));
     await tester.enterText(find.byType(TextField), 'Groningen');

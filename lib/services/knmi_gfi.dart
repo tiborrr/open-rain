@@ -24,29 +24,38 @@ abstract final class KnmiGfi {
     return null;
   }
 
-  /// Converts the merged `[{"data": {time: value}}]` GFI shape into a
-  /// [MinutelyForecast]. Returns `null` for malformed payloads.
+  /// Heavier rain than this does not exist: the answer is wrong.
+  static const double _maxMmPerHour = 400;
+
+  /// Converts `[{"data": {nowcast: {time: value}}}, ...]` into one
+  /// [MinutelyForecast]. Returns `null` when a value is unusable or there are
+  /// none.
   ///
   /// The `precipitation_nowcast` values are already mm/h: the dataset holds
   /// mm per 5 minutes, and KNMI's WMS multiplies them by 12 (it reports
   /// `"units": "mm/hr"`).
   static MinutelyForecast? parseSeries(dynamic data) {
-    if (data case [{'data': final Map<dynamic, dynamic> rawMap}, ...]) {
-      try {
-        final dataMap = Map<String, dynamic>.from(rawMap);
-        final sortedTimes = dataMap.keys.toList()..sort();
-        return MinutelyForecast(
-          times: [for (final t in sortedTimes) DateTime.parse(t)],
-          precipitation: [
-            for (final t in sortedTimes)
-              double.tryParse(dataMap[t].toString()) ?? 0.0,
-          ],
-        );
-      } catch (e) {
-        debugPrint('Error parsing KNMI WMS GFI: $e');
-        return null;
+    if (data is! List) return null;
+    final values = <String, double>{};
+    for (final part in data) {
+      if (part case {'data': final Map<dynamic, dynamic> nowcasts}) {
+        if (nowcasts.values.firstOrNull case final Map<dynamic, dynamic> part) {
+          for (final MapEntry(:key, :value) in part.entries) {
+            values['$key'] = double.tryParse('$value') ?? -1;
+          }
+        }
       }
     }
-    return null;
+    if (values.isEmpty) return null;
+    // `-0.0`, which KNMI sends, is fine.
+    if (!values.values.every((v) => v >= 0 && v < _maxMmPerHour)) {
+      debugPrint('KNMI WMS GFI: unusable values $values');
+      return null;
+    }
+    final times = values.keys.toList()..sort();
+    return MinutelyForecast(
+      times: [for (final t in times) DateTime.parse(t)],
+      precipitation: [for (final t in times) values[t]!],
+    );
   }
 }

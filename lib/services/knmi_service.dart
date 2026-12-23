@@ -2,6 +2,7 @@ import 'dart:math' show Point;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../constants/knmi_radar_constants.dart';
 import '../models/radar_frame.dart';
@@ -23,8 +24,7 @@ import 'knmi_gfi.dart';
 /// * `GetCapabilities` XML parsing: [KnmiCapabilities]
 /// * `GetFeatureInfo` JSON parsing: [KnmiGfi]
 ///
-/// What lives here: dataset URL composition, fallback frame timeline, and
-/// chunked GFI orchestration. Returns [Result] from every async path so
+/// What lives here: dataset URL composition and the fallback frame timeline. Returns [Result] from every async path so
 /// callers cannot drop exceptions silently.
 class KNMIService implements RadarProvider {
   KNMIService({
@@ -140,7 +140,7 @@ class KNMIService implements RadarProvider {
     return _frames([
       for (var i = 0; i < KnmiRadarConstants.fallbackFrameCount; i++)
         start.add(Duration(minutes: i * stepMinutes)),
-    ], issuedAt: alignedNow);
+    ], issuedAt: _newestNowcast(now));
   }
 
   /// The frames for [times]. What is over by [issuedAt] was measured and does
@@ -157,20 +157,29 @@ class KNMIService implements RadarProvider {
       ),
   ];
 
-  /// The coming hour, which KNMI answers in one request. For the rain alerts.
+  /// The coming hour from the newest nowcast. For the rain alerts.
   static List<RadarFrame> nextHour(DateTime nowUtc) {
-    const step = KnmiRadarConstants.defaultFrameIntervalMinutes;
-    final start = DateTime.utc(
-      nowUtc.year,
-      nowUtc.month,
-      nowUtc.day,
-      nowUtc.hour,
-      nowUtc.minute ~/ step * step,
-    );
+    final nowcast = _newestNowcast(nowUtc);
     return _frames([
-      for (var i = 0; i < KnmiRadarConstants.gfiTimestampsPerRequest; i++)
-        start.add(Duration(minutes: i * step)),
-    ], issuedAt: start);
+      for (var i = 0; i < _hourFrames; i++)
+        nowcast.add(KnmiRadarConstants.fallbackFrameStep * i),
+    ], issuedAt: nowcast);
+  }
+
+  static const int _hourFrames = 14;
+
+  /// The nowcast that must be out by now: KNMI makes one every 5 minutes and
+  /// needs a few minutes for it.
+  static DateTime _newestNowcast(DateTime nowUtc) {
+    const step = KnmiRadarConstants.defaultFrameIntervalMinutes;
+    final time = nowUtc.subtract(const Duration(minutes: step));
+    return DateTime.utc(
+      time.year,
+      time.month,
+      time.day,
+      time.hour,
+      time.minute ~/ step * step,
+    );
   }
 
   Future<List<DateTime>> _discoverAvailableTimes({
@@ -224,7 +233,7 @@ class KNMIService implements RadarProvider {
     final cacheKey = 'knmi_precip_'
         '${lat.toStringAsFixed(4)}_${lon.toStringAsFixed(4)}'
         // Only the coming hour, for the alerts: too short for the chart.
-        '${frames.length > KnmiRadarConstants.gfiTimestampsPerRequest ? '' : '_hour'}';
+        '${frames.length > _hourFrames ? '' : '_hour'}';
 
     try {
       final cached = await _cache.getOrFetchDated(
@@ -252,79 +261,90 @@ class KNMIService implements RadarProvider {
     }
   }
 
+  /// Both halves of the series, or the one that came through: that is still
+  /// the whole time span, in steps of 10 minutes.
   Future<dynamic> _fetchGfiSeriesRaw({
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
   }) async {
+    final nowcast = frames.last.issuedAt;
+    final times = [
+      for (final f in frames)
+        if (!f.time.isBefore(nowcast)) f.time,
+    ];
+    final answers = await Future.wait([
+      for (final first in [0, 1])
+        _fetchGfi(
+          _buildGfiUri(
+            lat: lat,
+            lon: lon,
+            nowcast: nowcast,
+            times: [for (var i = first; i < times.length; i += 2) times[i]],
+          ),
+        ),
+    ]);
+    final series = [for (final a in answers.whereType<List<dynamic>>()) ...a];
+    return series.isEmpty ? null : series;
+  }
+
+  Future<dynamic> _fetchGfi(Uri uri) async {
     final headers = <String, String>{
       'Accept': 'application/json',
       // ignore: use_null_aware_elements -- map-value null guard, not a key.
       if (_wmsApiKey != null) 'Authorization': _wmsApiKey!,
     };
-
-    // The chunks go out together (the client still spaces them by its rate
-    // limit) rather than one after the other: KNMI's anonymous server takes
-    // seconds per request.
-    const chunkSize = KnmiRadarConstants.gfiTimestampsPerRequest;
-    Future<KnmiResult> fetch(List<RadarFrame> chunk) async {
-      final uri = _buildGfiUri(lat: lat, lon: lon, chunk: chunk);
-      final result = await _client.get(uri, headers: headers);
-      return result is KnmiError
-          ? await _client.get(uri, headers: headers)
-          : result;
+    var result = await _client.get(uri, headers: headers);
+    if (result is KnmiError) result = await _client.get(uri, headers: headers);
+    switch (result) {
+      case KnmiSuccess(:final response):
+        return KnmiGfi.decodeBody(response);
+      case KnmiQuotaExceeded():
+        return null;
+      case KnmiError(:final statusCode, :final body):
+        debugPrint('KNMI WMS GFI Error: $statusCode $body');
+        return null;
     }
-
-    final results = await Future.wait([
-      for (var i = 0; i < frames.length; i += chunkSize)
-        fetch(frames.skip(i).take(chunkSize).toList()),
-    ]);
-
-    final mergedData = <String, dynamic>{};
-    // The first chunk holds the present. Up to a missing chunk the series is
-    // good; after it there would be a hole that looks dry.
-    chunks:
-    for (final result in results) {
-      switch (result) {
-        case KnmiSuccess(:final response):
-          if (KnmiGfi.decodeBody(response) case [{'data': final Map<dynamic, dynamic> data}, ...]) {
-            mergedData.addAll(Map<String, dynamic>.from(data));
-          }
-        case KnmiQuotaExceeded():
-          break chunks;
-        case KnmiError(:final statusCode, :final body):
-          debugPrint('KNMI WMS GFI Error: $statusCode $body');
-          break chunks;
-      }
-    }
-
-    if (mergedData.isEmpty) return null;
-    return [
-      {'data': mergedData},
-    ];
   }
 
+  /// Asks for the pixel of the map's image that holds the place, so the chart
+  /// and the map agree. A pixel is about 1 km, which is all KNMI gets to know.
+  ///
+  /// [times] must skip every other step of KNMI's. For steps in a row, as a
+  /// list or as a range (`from/to`), only the first value KNMI returns is
+  /// right; the others are 0, which reads as dry, or memory garbage (seen in
+  /// December 2026).
   Uri _buildGfiUri({
     required double lat,
     required double lon,
-    required List<RadarFrame> chunk,
+    required DateTime nowcast,
+    required List<DateTime> times,
   }) {
-    const delta = KnmiRadarConstants.gfiBoundingBoxHalfDeltaDegrees;
-    // About 1 km, like the radar's own grid: KNMI needs no exact position.
-    lat = (lat * 100).round() / 100;
-    lon = (lon * 100).round() / 100;
-    final start = chunk.first.time.toIso8601String().substring(0, 19);
-    final end = chunk.last.time.toIso8601String().substring(0, 19);
+    final (west, south, east, north) = KnmiRadarConstants.imageBounds;
+    final point = const SphericalMercator().project(LatLng(lat, lon));
+    final column =
+        (point.dx - west) / (east - west) * KnmiRadarConstants.imageWidth;
+    final row =
+        (north - point.dy) / (north - south) * KnmiRadarConstants.imageHeight;
     return Uri.parse(
-      '$_baseHost'
-      '?service=WMS&request=GetFeatureInfo'
-      '&layers=precipitation_nowcast&query_layers=precipitation_nowcast'
-      '&format=image%2Fpng&info_format=application%2Fjson'
-      '&crs=EPSG%3A4326&width=1&height=1&x=0&y=0'
-      '&bbox=${lon - delta},${lat - delta},${lon + delta},${lat + delta}'
-      '&DATASET=radar_forecast_2.0'
-      '&TIME=${start}Z/${end}Z',
+      '$_wmsQuery&REQUEST=GetFeatureInfo'
+      '&QUERY_LAYERS=precipitation_nowcast&INFO_FORMAT=application/json'
+      '&I=${column.floor().clamp(0, KnmiRadarConstants.imageWidth - 1)}'
+      '&J=${row.floor().clamp(0, KnmiRadarConstants.imageHeight - 1)}'
+      '&TIME=${times.map(_formatTime).join(',')}'
+      '&DIM_reference_time=${_formatTime(nowcast)}',
     );
+  }
+
+  /// The radar layer on the grid of the map's images.
+  String get _wmsQuery {
+    final (west, south, east, north) = KnmiRadarConstants.imageBounds;
+    return '$_baseHost?DATASET=radar_forecast_2.0'
+        '&SERVICE=WMS&VERSION=1.3.0&LAYERS=precipitation_nowcast'
+        '&CRS=EPSG:3857'
+        '&WIDTH=${KnmiRadarConstants.imageWidth}'
+        '&HEIGHT=${KnmiRadarConstants.imageHeight}'
+        '&BBOX=${west.round()},${south.round()},${east.round()},${north.round()}';
   }
 
   // ---------------------------------------------------------------------------
@@ -337,14 +357,8 @@ class KNMIService implements RadarProvider {
     const mercator = SphericalMercator();
     return RadarLayerConfig.image(
       Uri.parse(
-        '$_baseHost?DATASET=radar_forecast_2.0'
-        '&SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0'
-        '&LAYERS=precipitation_nowcast&STYLES='
-        '&FORMAT=image/png&TRANSPARENT=true&CRS=EPSG:3857'
-        '&WIDTH=${KnmiRadarConstants.imageWidth}'
-        '&HEIGHT=${KnmiRadarConstants.imageHeight}'
-        '&BBOX=${west.round()},${south.round()},${east.round()},${north.round()}'
-        '&TIME=${frame.frameId}',
+        '$_wmsQuery&REQUEST=GetMap&STYLES='
+        '&FORMAT=image/png&TRANSPARENT=true&TIME=${frame.frameId}',
       ),
       imageBounds: LatLngBounds(
         mercator.unproject(Point(west, south)),

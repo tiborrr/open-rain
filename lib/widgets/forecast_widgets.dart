@@ -299,17 +299,20 @@ class _DailyForecastListState extends State<DailyForecastList> {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: isLargeText
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  nameText,
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 12,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [icon, temperatures, rain],
-                  ),
-                ],
+            ? SizedBox(
+                width: double.infinity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    nameText,
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 12,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [icon, temperatures, rain],
+                    ),
+                  ],
+                ),
               )
             : Row(
                 children: [

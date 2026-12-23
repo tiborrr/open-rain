@@ -238,7 +238,10 @@ class PrecipitationNowcastService {
       ];
     }
     if (frames.isEmpty || minutely.times.isEmpty) return frames;
-    final start = minutely.times.first;
+    // Also the last measured image, just before the series starts.
+    final start = minutely.times.first.subtract(
+      const Duration(minutes: interval - 1),
+    );
     final end = minutely.times.last;
     return [
       for (final f in frames)

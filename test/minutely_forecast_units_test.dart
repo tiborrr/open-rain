@@ -1,6 +1,14 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/models/weather_models.dart';
 import 'package:flutter_weather/services/knmi_gfi.dart';
+import 'package:flutter_weather/services/knmi_service.dart';
+import 'package:flutter_weather/utils/cache_store.dart';
+import 'package:flutter_weather/utils/knmi_api_client.dart';
+import 'package:flutter_weather/utils/result.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 void main() {
   test('Open-Meteo minutely_15 sums become mm/h', () {
@@ -19,11 +27,96 @@ void main() {
 
   test('KNMI nowcast values stay mm/h', () {
     // KNMI's WMS already serves precipitation_nowcast in mm/h.
-    final forecast = KnmiGfi.parseSeries([
+    MinutelyForecast? parse(List<String> values) => KnmiGfi.parseSeries([
       {
-        'data': {'2026-04-20T12:00:00Z': '2.500000'},
+        'data': {
+          '2026-04-20T12:00:00Z': {
+            for (final (i, value) in values.indexed)
+              '2026-04-20T12:${i}5:00Z': value,
+          },
+        },
       },
     ]);
-    expect(forecast!.precipitation, [2.5]);
+    expect(parse(['2.500000', '-0.000000'])!.precipitation, [2.5, 0]);
+    // KNMI's server can send memory garbage: rather no radar than that.
+    expect(parse(['0.1', '8.9e230']), isNull);
+    expect(parse(['0.1', '-3']), isNull);
+    expect(parse(['0.1', 'nodata']), isNull);
+    expect(parse([]), isNull);
   });
+
+  // KNMI gives false zeros for steps in a row, so the app asks for every other
+  // step, twice.
+  Future<(List<Uri>, MinutelyForecast?)> fetchSeries({
+    bool Function(Uri)? fails,
+  }) async {
+    final asked = <Uri>[];
+    final service = KNMIService(
+      cacheStore: _NoCache(),
+      apiClient: KnmiApiClient(
+        httpClient: MockClient((request) async {
+          final query = request.url.queryParameters;
+          asked.add(request.url);
+          if (fails?.call(request.url) ?? false) return http.Response('', 500);
+          return http.Response(
+            json.encode([
+              {
+                'data': {
+                  query['DIM_reference_time']: {
+                    for (final t in query['TIME']!.split(','))
+                      t: '${DateTime.parse(t).minute}',
+                  },
+                },
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      ),
+    );
+    final result = await service.fetchPrecipitationSeries(
+      lat: 53.22,
+      lon: 6.57,
+      frames: KNMIService.nextHour(DateTime.utc(2026, 12, 23, 10, 8)),
+    );
+    return (asked, (result as Ok<MinutelyForecast?>).value);
+  }
+
+  test('asks KNMI for no two steps in a row', () async {
+    final (asked, series) = await fetchSeries();
+    expect(asked, hasLength(2));
+    for (final uri in asked) {
+      final query = uri.queryParameters;
+      final times = query['TIME']!.split(',').map(DateTime.parse).toList();
+      for (var i = 1; i < times.length; i++) {
+        expect(times[i].difference(times[i - 1]).inMinutes, 10);
+      }
+      expect(query['DIM_reference_time'], '2026-12-23T10:00:00Z');
+      // Groningen on the map's image of 1000 x 1072 pixels.
+      expect((query['I'], query['J']), ('605', '437'));
+    }
+    expect(series!.times.first, DateTime.utc(2026, 12, 23, 10));
+    expect(series.step, const Duration(minutes: 5));
+    expect(series.precipitation.take(4), [0, 5, 10, 15]);
+    expect(series.times, hasLength(14));
+  });
+
+  test('half of the KNMI answers still makes a series', () async {
+    final (_, series) = await fetchSeries(
+      fails: (uri) => uri.queryParameters['TIME']!.contains('T10:05'),
+    );
+    expect(series!.step, const Duration(minutes: 10));
+    expect(series.precipitation.take(3), [0, 10, 20]);
+  });
+}
+
+class _NoCache extends CacheStore {
+  @override
+  Future<CachedValue> getOrFetchDated({
+    required String key,
+    required DateTime expiresAt,
+    required Future<dynamic> Function() fetch,
+    bool forceRefresh = false,
+  }) async => CachedValue(await fetch(), savedAt: DateTime.now());
 }

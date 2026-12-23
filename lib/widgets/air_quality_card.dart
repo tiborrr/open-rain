@@ -127,7 +127,9 @@ class AirQualityCard extends StatelessWidget {
                       ),
                     ),
                     SizedBox(
-                      width: 76,
+                      // Inside the ring, also with large text.
+                      width: 66,
+                      height: 58,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Column(

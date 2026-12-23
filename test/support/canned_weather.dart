@@ -42,6 +42,7 @@ enum CannedWeather {
   http.Client _client() => MockClient((request) async {
     final url = request.url;
     if (this == offline) throw http.ClientException('offline', url);
+    if (url.host.startsWith('geocoding-api')) return _places(url);
     if (url.host.endsWith('open-meteo.com')) return _openMeteo(url);
     if (url.host.endsWith('dataplatform.knmi.nl')) return _knmi(url);
     return http.Response('No canned answer for $url', 404);
@@ -55,6 +56,22 @@ enum CannedWeather {
         ? 0
         : 4 * math.sin(math.pi * minutes / 60);
   }
+
+  /// Any search finds one place of that name, where Groningen is.
+  http.Response _places(Uri url) => http.Response(
+    json.encode({
+      'results': [
+        {
+          'name': url.queryParameters['name'],
+          'admin1': 'Groningen',
+          'country': 'Netherlands',
+          'latitude': 53.21917,
+          'longitude': 6.56667,
+        },
+      ],
+    }),
+    200,
+  );
 
   // Open-Meteo: answers with exactly the variables that were asked for.
 
@@ -177,13 +194,14 @@ enum CannedWeather {
           200,
         );
       case 'getfeatureinfo':
-        final [from, to] = query['time']!.split('/').map(DateTime.parse).toList();
         return http.Response(
           json.encode([
             {
               'data': {
-                for (var t = from; !t.isAfter(to); t = t.add(_step))
-                  _wmsTime(t): _rainAt(t).toStringAsFixed(2),
+                query['dim_reference_time']: {
+                  for (final time in query['time']!.split(','))
+                    time: _rainAt(DateTime.parse(time)).toStringAsFixed(6),
+                },
               },
             },
           ]),

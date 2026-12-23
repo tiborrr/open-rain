@@ -43,12 +43,6 @@ abstract final class KnmiRadarConstants {
   static const int cacheExpirationIntervalMinutes = defaultFrameIntervalMinutes;
   static const int cacheExpirationDelayMinutes = 1;
 
-  /// GFI allows a limited number of `TIME` values per request (12 steps at 5 min is one hour).
-  static const int gfiTimestampsPerRequest = 12;
-
-  /// Half-width of the WMS GetFeatureInfo bbox in degrees (point query around the pin).
-  static const double gfiBoundingBoxHalfDeltaDegrees = 0.01;
-
   /// Request timeout for KNMI API calls (capabilities, GFI queries).
   static const Duration requestTimeout = Duration(seconds: 15);
 

@@ -561,6 +561,7 @@ class _RadarLegend extends StatelessWidget {
       // Colours: the chart below says the same in words and numbers.
       child: ExcludeSemantics(
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             for (final (from, color) in RadarPalette.of(
