@@ -243,6 +243,10 @@ class _RadarMapState extends State<RadarMap> {
                   options: MapOptions(
                     initialCenter: center,
                     initialZoom: _initialZoom,
+                    backgroundColor: BasemapLayer.background(
+                      Theme.of(context).brightness,
+                    ),
+                    backgroundGridOptions: null,
                     interactionOptions: InteractionOptions(
                       flags: _interactions,
                     ),
@@ -253,8 +257,10 @@ class _RadarMapState extends State<RadarMap> {
                     },
                   ),
                   children: [
-                    const BasemapLayer(),
+                    if (!BasemapLayer.isTransparent) const BasemapLayer(),
                     ..._buildRadarLayers(context),
+                    // Over the rain, so that place names stay readable.
+                    if (BasemapLayer.isTransparent) const BasemapLayer(),
                     MarkerLayer(
                       markers: [
                         Marker(
@@ -420,7 +426,7 @@ class _RadarMapState extends State<RadarMap> {
             key: ValueKey(frame.frameId),
             opacity:
                 frame == shown && _stateOf(frame) != RadarImageState.missing
-                ? 0.7
+                ? (BasemapLayer.isTransparent ? 0.9 : 0.7)
                 : 0,
             child: _buildRadarLayer(frame, palette),
           ),

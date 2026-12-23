@@ -20,12 +20,12 @@ enum RadarPalette {
     Color(0xFF5C0011),
   ]),
 
-  /// Deep blue, blue, light blue, pink, red, yellow.
+  /// Deep blue, blue, light blue, purple, red, yellow.
   dark([
-    Color(0xFF1F55B5),
-    Color(0xFF3F8CF0),
-    Color(0xFF94CBFF),
-    Color(0xFFE08AF0),
+    Color(0xFF17459B),
+    Color(0xFF2A6CD8),
+    Color(0xFF5AA5FF),
+    Color(0xFFC862E0),
     Color(0xFFFF4B4B),
     Color(0xFFFFE34D),
   ]);

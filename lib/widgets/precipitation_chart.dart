@@ -273,7 +273,10 @@ class _RainPlot extends StatelessWidget {
           minY: 0,
           maxY: RainIntensityScale.maxChartY(peak),
           lineTouchData: _touch(context),
-          extraLinesData: _lines(context),
+          extraLinesData: _lines(
+            context,
+            constraints.maxWidth / math.max(maxX - minX, 1),
+          ),
           titlesData: _axis(context, maxX - minX, constraints.maxWidth),
           gridData: const FlGridData(show: false),
           borderData: FlBorderData(show: false),
@@ -431,10 +434,16 @@ class _RainPlot extends StatelessWidget {
     );
   }
 
-  ExtraLinesData _lines(BuildContext context) {
+  ExtraLinesData _lines(BuildContext context, double pixelsPerMs) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final labelStyle = _labelStyle(context);
+    // Where the radar's line is, seen from now: the label goes past it when it
+    // would run through.
+    final frame = controller.hasImages ? controller.currentFrame : null;
+    final radarGap = frame == null
+        ? double.infinity
+        : (_x(frame.time) - _x(nowUtc)) * pixelsPerMs;
     return ExtraLinesData(
       horizontalLines: [
         for (final level in RainIntensity.values)
@@ -454,9 +463,11 @@ class _RainPlot extends StatelessWidget {
           dashArray: [3, 3],
           label: VerticalLineLabel(
             show: true,
-            // Not on the line of the radar, which is mostly close to now.
             alignment: Alignment.topRight,
-            padding: const EdgeInsets.only(left: 18, bottom: 6),
+            padding: EdgeInsets.only(
+              left: radarGap > -3 && radarGap < 40 ? radarGap + 6 : 5,
+              bottom: 6,
+            ),
             style: labelStyle?.copyWith(fontWeight: FontWeight.bold),
             labelResolver: (_) => l10n.chartNow,
           ),

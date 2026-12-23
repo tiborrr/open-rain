@@ -49,6 +49,7 @@ abstract final class RainCheckRunner {
   static const String _kNameKey = 'rain_check_last_name';
   static const String _kFollowsDeviceKey = 'rain_alerts_follow_device';
   static const String _kAlertsEnabledKey = 'rain_alerts_enabled';
+  static const String _kQuietKey = 'rain_alerts_quiet_at_night';
   static const String _kAlertsOfferedKey = 'rain_alerts_offered';
   static const String _kLastShowerKey = 'rain_check_last_shower';
 
@@ -87,6 +88,19 @@ abstract final class RainCheckRunner {
   static Future<void> setAlertsEnabled(bool enabled) =>
       _prefs.setBool(_kAlertsEnabledKey, enabled);
 
+  /// Whether the user wants no alerts at night.
+  static Future<bool> isQuietAtNight() async =>
+      await _prefs.getBool(_kQuietKey) ?? false;
+
+  static Future<void> setQuietAtNight(bool isQuiet) =>
+      _prefs.setBool(_kQuietKey, isQuiet);
+
+  /// The user's night, on their own clock: 22:00 to 07:00.
+  static bool _isNight(DateTime time) {
+    final hour = time.toLocal().hour;
+    return hour >= 22 || hour < 7;
+  }
+
   /// Whether the user got to choose about alerts, also when they did not yet.
   static Future<bool> alertsOffered() async =>
       await _prefs.getBool(_kAlertsOfferedKey) ?? false;
@@ -109,7 +123,7 @@ abstract final class RainCheckRunner {
   /// Runs a full rain-check cycle.
   ///
   /// Returns the forecast to notify on, or `null` when either:
-  ///   * the user turned alerts off, or
+  ///   * the user turned alerts off, or wants none at night, or
   ///   * no location has been cached yet, or
   ///   * upstream weather provider returned an error, or
   ///   * the analyzer found no imminent rain, or
@@ -127,6 +141,7 @@ abstract final class RainCheckRunner {
     if (location == null) return null;
 
     final now = nowUtcOverride ?? DateTime.now().toUtc();
+    if (_isNight(now) && await isQuietAtNight()) return null;
     final provider = weatherProvider ?? OpenMeteoService();
 
     final (radar, result) = await (

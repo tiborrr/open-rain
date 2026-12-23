@@ -80,9 +80,9 @@ void main() {
       final l10n = lookupAppLocalizations(const Locale('en'));
       final rain = forecastFrom([0.0, 0.0, 1.0]);
       for (final (type, title) in [
-        (PrecipitationType.rain, 'Rain in 30 min'),
-        (PrecipitationType.snow, 'Snow in 30 min'),
-        (PrecipitationType.ice, 'Freezing rain in 30 min'),
+        (PrecipitationType.rain, 'Light rain in 30 min'),
+        (PrecipitationType.snow, 'Light snow in 30 min'),
+        (PrecipitationType.ice, 'Light freezing rain in 30 min'),
       ]) {
         final forecast = RainForecastAnalyzer.analyze(
           minutely: MinutelyForecast(

@@ -29,7 +29,7 @@ class RainOutlook {
     this.horizon,
     this.intensity,
     this.next,
-    this.hasDropsBefore = false,
+    this.dropsStart,
     this.hasDropsAfter = false,
   });
 
@@ -58,8 +58,8 @@ class RainOutlook {
   /// The start (UTC) and heaviest rain of the shower after [end], if any.
   final ({DateTime start, RainIntensity intensity})? next;
 
-  /// Whether a few drops already fall before the rain at [start].
-  final bool hasDropsBefore;
+  /// When a few drops start to fall (UTC), well before the rain at [start].
+  final DateTime? dropsStart;
 
   /// Whether it stays a little wet after [end], until [next] or the [horizon].
   final bool hasDropsAfter;
@@ -114,7 +114,22 @@ class RainOutlook {
         .where((i) => i > lastWet && (nextWet == null || i < nextWet))
         .toList();
     final start = forecast.times[first];
-    final end = forecast.times[lastWet].add(step);
+    // A short tail of drops belongs to the rain; a long one the user should
+    // know about.
+    final hasLongTail =
+        nextWet == null &&
+        step * after.where(hasDrops).length > _shortBreak;
+    final tail = nextWet == null && !hasLongTail
+        ? after.takeWhile(hasDrops).lastOrNull
+        : null;
+    final end = forecast.times[tail ?? lastWet].add(step);
+    // Drops right before the rain are its start.
+    final firstDrops = ahead.where((i) => i < first && hasDrops(i)).firstOrNull;
+    final dropsStart =
+        firstDrops != null &&
+            start.difference(forecast.times[firstDrops]) > _shortBreak
+        ? forecast.times[firstDrops]
+        : null;
     return RainOutlook._(
       kind: start.isAfter(nowUtc)
           ? RainOutlookKind.rainLater
@@ -129,10 +144,10 @@ class RainOutlook {
               start: forecast.times[nextWet],
               intensity: RainIntensity.of(nextPeak),
             ),
-      hasDropsBefore: first != ahead.first && hasDrops(ahead.first),
+      dropsStart: dropsStart,
       // A break counts as dry when most of it is.
       hasDropsAfter: nextWet == null
-          ? after.any(hasDrops)
+          ? hasLongTail
           : after.where(hasDrops).length * 2 >= after.length,
     );
   }

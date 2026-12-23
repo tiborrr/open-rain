@@ -59,8 +59,6 @@
   "attributionRadar": "Radar vom KNMI",
   "attributionOpenStreetMap": "Daten von OpenStreetMap",
   "privacyPolicy": "Datenschutzerklärung",
-  "rainNowTitle": "Jetzt Regen",
-  "rainSoonTitle": "Regen in {minutes} Min.",
   "rainNowBody": "Es beginnt zu regnen. Dauert voraussichtlich etwa {duration} Min.",
   "rainSoonBody": "In {minutes} Min. beginnt es zu regnen. Dauert voraussichtlich etwa {duration} Min.",
   "rainAlertsChannelName": "Regenwarnungen",
@@ -133,8 +131,6 @@
   "attributionGeocoding": "Ortsnamen von GeoNames",
   "radarMapLabel": "Karte mit Regenradar",
   "weatherAsOf": "WETTER UM {time}",
-  "snowNowTitle": "Schnee jetzt",
-  "snowSoonTitle": "Schnee in {minutes} Min.",
   "snowNowBody": "Es beginnt zu schneien. Dauer voraussichtlich etwa {duration} Min.",
   "snowSoonBody": "Schnee in {minutes} Min. Dauer voraussichtlich etwa {duration} Min.",
   "dropsNow": "Ein paar Tropfen möglich",
@@ -160,8 +156,6 @@
   "radarImageMissing": "Kein Radarbild für diese Zeit",
   "dryThen": "Trocken {from}–{until}, dann {precipitation}",
   "highAndLow": "Höchstens {high}, mindestens {low}",
-  "iceNowTitle": "Gefrierender Regen jetzt",
-  "iceSoonTitle": "Gefrierender Regen in {minutes} Min.",
   "iceNowBody": "Es kann glatt werden. Dauert voraussichtlich etwa {duration} Min.",
   "iceSoonBody": "In {minutes} Min. beginnt gefrierender Regen, es kann glatt werden. Dauert voraussichtlich etwa {duration} Min.",
   "iceAlertTitle": "Glatteiswarnung",
@@ -170,5 +164,10 @@
   "untilThenDrops": "Bis etwa {time}, danach ein paar Tropfen",
   "dropsThen": "Ein paar Tropfen {from}–{until}, danach {precipitation}",
   "stormAlertTitle": "Gewitterwarnung",
-  "stormAlertMessage": "In den nächsten 2 Stunden sind Gewitter möglich."
+  "stormAlertMessage": "In den nächsten 2 Stunden sind Gewitter möglich.",
+  "precipitationSoon": "{precipitation} in {minutes} Min.",
+  "dropsBeforeFrom": "Ein paar Tropfen ab {time}",
+  "rainAlertsQuiet": "Keine Meldungen zwischen 22:00 und 07:00",
+  "showKey": "Schlüssel anzeigen",
+  "hideKey": "Schlüssel verbergen"
 }

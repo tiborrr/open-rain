@@ -33,6 +33,16 @@ class RainAlertsController extends ChangeNotifier {
   RainCheckLocation? get place => _place;
   RainCheckLocation? _place;
 
+  /// No alerts at night.
+  bool get isQuietAtNight => _isQuietAtNight;
+  bool _isQuietAtNight = false;
+
+  Future<void> setQuietAtNight(bool isQuiet) => _guard(() async {
+    _isQuietAtNight = isQuiet;
+    _notify();
+    await RainCheckRunner.setQuietAtNight(isQuiet);
+  });
+
   /// The place on the dashboard.
   ({RainCheckLocation place, bool isDevice})? _shown;
 
@@ -84,6 +94,7 @@ class RainAlertsController extends ChangeNotifier {
   Future<void> load() => _guard(() async {
     if (!_platform.isSupported) return;
     _place ??= await RainCheckRunner.readLocation();
+    _isQuietAtNight = await RainCheckRunner.isQuietAtNight();
     final allowed = await _platform.hasPermission();
     var wanted = await RainCheckRunner.alertsEnabled();
     if (wanted == null && !await RainCheckRunner.alertsOffered()) {

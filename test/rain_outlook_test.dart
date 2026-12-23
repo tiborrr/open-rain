@@ -120,11 +120,16 @@ void main() {
 
   test('drops around the rain are not called dry', () {
     // As on 23 December 2026: drizzle, a light shower, drizzle again.
-    final outlook = RainOutlook.from(_series([0.1, 0.1, 1, 0.1, 0.2]), _start);
+    final outlook = RainOutlook.from(_series([0.1, 0.1, 0.1, 1, 0.1, 0.2, 0.1]), _start);
     expect(outlook.kind, RainOutlookKind.rainLater);
-    expect(outlook.end, _at(15));
-    expect(outlook.hasDropsBefore, isTrue);
+    expect(outlook.end, _at(20));
+    expect(outlook.dropsStart, _start);
     expect(outlook.hasDropsAfter, isTrue);
+
+    // One step of drops after the rain is part of it.
+    final tail = RainOutlook.from(_series([0, 1, 0.2, 0, 0]), _start);
+    expect(tail.end, _at(15));
+    expect(tail.hasDropsAfter, isFalse);
 
     // Mostly dry between two showers.
     expect(
@@ -141,7 +146,7 @@ void main() {
       _start,
     );
     expect(dry.next?.start, _at(30));
-    expect(dry.hasDropsBefore, isFalse);
+    expect(dry.dropsStart, isNull);
     expect(dry.hasDropsAfter, isFalse);
   });
 

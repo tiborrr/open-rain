@@ -59,8 +59,6 @@
   "attributionRadar": "Radar par le KNMI",
   "attributionOpenStreetMap": "Données d'OpenStreetMap",
   "privacyPolicy": "Politique de confidentialité",
-  "rainNowTitle": "Pluie maintenant",
-  "rainSoonTitle": "Pluie dans {minutes} min",
   "rainNowBody": "Il commence à pleuvoir. Durée prévue : environ {duration} min.",
   "rainSoonBody": "La pluie commence dans {minutes} min. Durée prévue : environ {duration} min.",
   "rainAlertsChannelName": "Alertes pluie",
@@ -133,8 +131,6 @@
   "attributionGeocoding": "Noms de lieux par GeoNames",
   "radarMapLabel": "Carte du radar de pluie",
   "weatherAsOf": "MÉTÉO À {time}",
-  "snowNowTitle": "Neige maintenant",
-  "snowSoonTitle": "Neige dans {minutes} min",
   "snowNowBody": "La neige commence. Durée prévue : environ {duration} min.",
   "snowSoonBody": "Neige dans {minutes} min. Durée prévue : environ {duration} min.",
   "dropsNow": "Quelques gouttes possibles",
@@ -160,8 +156,6 @@
   "radarImageMissing": "Pas d'image radar pour cette heure",
   "dryThen": "Sec {from}–{until}, puis {precipitation}",
   "highAndLow": "Maximum {high}, minimum {low}",
-  "iceNowTitle": "Pluie verglaçante maintenant",
-  "iceSoonTitle": "Pluie verglaçante dans {minutes} min",
   "iceNowBody": "Les routes peuvent devenir glissantes. Durée prévue : environ {duration} min.",
   "iceSoonBody": "La pluie verglaçante commence dans {minutes} min et peut rendre les routes glissantes. Durée prévue : environ {duration} min.",
   "iceAlertTitle": "Alerte verglas",
@@ -170,5 +164,10 @@
   "untilThenDrops": "Jusque vers {time}, puis quelques gouttes",
   "dropsThen": "Quelques gouttes {from}–{until}, puis {precipitation}",
   "stormAlertTitle": "Alerte orages",
-  "stormAlertMessage": "Des orages sont possibles dans les 2 prochaines heures."
+  "stormAlertMessage": "Des orages sont possibles dans les 2 prochaines heures.",
+  "precipitationSoon": "{precipitation} dans {minutes} min",
+  "dropsBeforeFrom": "Quelques gouttes dès {time}",
+  "rainAlertsQuiet": "Pas d’alertes entre 22:00 et 07:00",
+  "showKey": "Afficher la clé",
+  "hideKey": "Masquer la clé"
 }

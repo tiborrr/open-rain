@@ -24,6 +24,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
     text: _viewModel.knmiApiKey ?? '',
   );
 
+  bool _hidesKey = true;
+
   @override
   void dispose() {
     _keyController.dispose();
@@ -82,12 +84,18 @@ class _SettingsDialogState extends State<SettingsDialog> {
       const SizedBox(height: 12),
       TextField(
         controller: _keyController,
+        obscureText: _hidesKey,
         autocorrect: false,
         enableSuggestions: false,
         decoration: InputDecoration(
           labelText: l10n.knmiApiKeyTitle,
           hintText: l10n.knmiApiKeyHint,
           border: const OutlineInputBorder(),
+          suffixIcon: IconButton(
+            tooltip: _hidesKey ? l10n.showKey : l10n.hideKey,
+            icon: Icon(_hidesKey ? Icons.visibility : Icons.visibility_off),
+            onPressed: () => setState(() => _hidesKey = !_hidesKey),
+          ),
         ),
       ),
       ListenableBuilder(
@@ -174,6 +182,12 @@ class _RainAlertsSetting extends StatelessWidget {
             child: Text(l10n.openSystemSettings),
           ),
         if (status == RainAlertsStatus.on) ...[
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.rainAlertsQuiet),
+            value: alerts.isQuietAtNight,
+            onChanged: alerts.setQuietAtNight,
+          ),
           if (alerts.place?.name case final place?)
             Text(l10n.rainAlertsFor(place)),
           if (alerts.otherPlace case final other?)

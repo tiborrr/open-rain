@@ -6,28 +6,11 @@ import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../utils/clock_format.dart';
-import '../utils/rain_intensity_scale.dart';
+import '../utils/precipitation_name.dart';
 import '../utils/weather_units.dart';
 
 /// Below this chance (%) the headline says rain is possible, not that it comes.
 const _likelyChance = 50;
-
-/// Such as "Light rain" or "Heavy snow".
-String _precipitationName(
-  AppLocalizations l10n,
-  RainIntensity? intensity, {
-  required PrecipitationType type,
-}) => switch ((type, intensity)) {
-  (PrecipitationType.rain, RainIntensity.heavy) => l10n.weatherHeavyRain,
-  (PrecipitationType.rain, RainIntensity.moderate) => l10n.weatherModerateRain,
-  (PrecipitationType.rain, _) => l10n.weatherLightRain,
-  (PrecipitationType.snow, RainIntensity.heavy) => l10n.weatherHeavySnow,
-  (PrecipitationType.snow, RainIntensity.moderate) => l10n.weatherModerateSnow,
-  (PrecipitationType.snow, _) => l10n.weatherLightSnow,
-  (PrecipitationType.ice, RainIntensity.light || null) =>
-    l10n.weatherLightFreezingRain,
-  (PrecipitationType.ice, _) => l10n.weatherHeavyFreezingRain,
-};
 
 /// The outlook in words, such as "Light rain from 11:05".
 String rainOutlookTitle(
@@ -37,7 +20,7 @@ String rainOutlookTitle(
   PrecipitationType type = PrecipitationType.rain,
   bool isUncertain = false,
 }) {
-  final precipitation = _precipitationName(
+  final precipitation = precipitationName(
     l10n,
     outlook.intensity,
     type: type,
@@ -144,7 +127,7 @@ class RainOutlookCard extends StatelessWidget {
         formatTime(end),
         formatTime(next.start),
         _lowerFirst(
-          _precipitationName(
+          precipitationName(
             l10n,
             next.intensity,
             type: weather.typeAt(next.start),
@@ -158,9 +141,12 @@ class RainOutlookCard extends StatelessWidget {
       RainOutlook(:final horizon) => l10n.rainLastsUntil(formatTime(horizon!)),
     };
 
-    final detail = outlook.hasDropsBefore
-        ? '${l10n.dropsBefore} · $after'
-        : after;
+    final detail = switch (outlook.dropsStart) {
+      null => after,
+      final start when start.isAfter(now) =>
+        '${l10n.dropsBeforeFrom(formatTime(start))} · $after',
+      _ => '${l10n.dropsBefore} · $after',
+    };
 
     // Old weather says nothing about the temperature now.
     final isCurrent =
@@ -180,18 +166,24 @@ class RainOutlookCard extends StatelessWidget {
       _ => Icons.umbrella,
     };
 
-    return Semantics(
-      container: true,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: AppTheme.card(context).copyWith(color: background),
-        child: Row(
-          children: [
-            Icon(icon, size: 36, color: isWet ? foreground : colors.primary),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
+    // Large text needs the width.
+    final isLargeText = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final outlookIcon = Icon(
+      icon,
+      size: 36,
+      color: isWet ? foreground : colors.primary,
+    );
+    final temperature = isCurrent
+        ? Text(
+            '${units.degrees(weather.current.temperature)}°',
+            semanticsLabel: units.temperature(weather.current.temperature),
+            style: text.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: foreground,
+            ),
+          )
+        : null;
+    final answer = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Semantics(
@@ -232,21 +224,37 @@ class RainOutlookCard extends StatelessWidget {
                     ),
                   ],
                 ],
+              );
+
+    return Semantics(
+      container: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: AppTheme.card(context).copyWith(color: background),
+        child: isLargeText
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [outlookIcon, ?temperature],
+                  ),
+                  const SizedBox(height: 8),
+                  answer,
+                ],
+              )
+            : Row(
+                children: [
+                  outlookIcon,
+                  const SizedBox(width: 16),
+                  Expanded(child: answer),
+                  if (temperature != null) ...[
+                    const SizedBox(width: 12),
+                    temperature,
+                  ],
+                ],
               ),
-            ),
-            if (isCurrent) ...[
-              const SizedBox(width: 12),
-              Text(
-                '${units.degrees(weather.current.temperature)}°',
-                semanticsLabel: units.temperature(weather.current.temperature),
-                style: text.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: foreground,
-                ),
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }

@@ -241,6 +241,9 @@ class _DailyForecastListState extends State<DailyForecastList> {
     };
     final code = forecast.weatherCodes[index];
     final sum = forecast.precipitationSumAt(index);
+    final scaler = MediaQuery.textScalerOf(context);
+    // Large text needs the width: the row becomes two lines.
+    final isLargeText = scaler.scale(10) > 13;
 
     final nameText = Text(
       name,
@@ -255,7 +258,14 @@ class _DailyForecastListState extends State<DailyForecastList> {
     final rain = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _RainChance(forecast.rainChanceAt(index)),
+        // Not in the narrow column of large text: that has no columns.
+        if (isLargeText)
+          _RainChance(forecast.rainChanceAt(index))
+        else
+          SizedBox(
+            width: scaler.scale(36),
+            child: _RainChance(forecast.rainChanceAt(index)),
+          ),
         if (sum != null && sum >= 0.1) ...[
           const SizedBox(width: 8),
           Text(
@@ -280,21 +290,26 @@ class _DailyForecastListState extends State<DailyForecastList> {
             '${widget.units.degrees(forecast.maxTemps[index])}°',
             style: theme.textTheme.bodyLarge?.copyWith(
               fontWeight: FontWeight.bold,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(width: 10),
-          Text(
-            '${widget.units.degrees(forecast.minTemps[index])}°',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: colors.onSurfaceVariant,
+          SizedBox(
+            // The highs stay in line, also next to "-12°".
+            width: isLargeText ? null : scaler.scale(34),
+            child: Text(
+              '${widget.units.degrees(forecast.minTemps[index])}°',
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],
       ),
     );
 
-    // Large text needs the width: the row becomes two lines.
-    final isLargeText = MediaQuery.textScalerOf(context).scale(10) > 13;
     return MergeSemantics(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 14),

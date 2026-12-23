@@ -87,7 +87,6 @@ class FakeWeatherProvider implements WeatherRepository {
   Stream<Result<WeatherData>> fetchWeather({
     required double lat,
     required double lon,
-    DateTime? startTime,
     DateTime? endTime,
     bool forceRefresh = false,
   }) async* {

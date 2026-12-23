@@ -57,13 +57,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     vm.addListener(_syncRadarFrames);
     vm.loadDashboard.execute(null);
     _pollingTimer = Timer.periodic(
-      KnmiRadarConstants.dashboardBackgroundPollInterval,
-      (_) => vm.poll(),
+      KnmiRadarConstants.dashboardPollInterval,
+      (_) {
+        if (_isVisible) vm.poll();
+      },
     );
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       setState(() {});
       _radarController.followNow(DateTime.now());
-      vm.pollIfIncomplete();
+      if (_isVisible) vm.pollIfIncomplete();
     });
   }
 
@@ -86,6 +88,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       context.read<RainAlertsController>().load();
     }
   }
+
+  /// No requests for a page nobody sees; a resume polls at once.
+  bool get _isVisible => switch (WidgetsBinding.instance.lifecycleState) {
+    AppLifecycleState.hidden ||
+    AppLifecycleState.paused ||
+    AppLifecycleState.detached => false,
+    _ => true,
+  };
 
   List<RadarFrame> _syncedFrames = const [];
 

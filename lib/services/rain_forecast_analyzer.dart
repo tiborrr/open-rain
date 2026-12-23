@@ -1,6 +1,8 @@
 import '../domain/models/rain_outlook.dart';
 import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
+import '../utils/precipitation_name.dart';
+import '../utils/rain_intensity_scale.dart';
 
 /// Result of [RainForecastAnalyzer.analyze] when rain is expected soon.
 ///
@@ -13,9 +15,13 @@ class RainForecast {
     required this.duration,
     this.placeName,
     this.type = PrecipitationType.rain,
+    this.intensity,
   });
 
   final PrecipitationType type;
+
+  /// The heaviest it gets.
+  final RainIntensity? intensity;
 
   /// The place the forecast is for, when it has a name.
   final String? placeName;
@@ -61,22 +67,23 @@ abstract final class RainForecastAnalyzer {
       untilStart: start.difference(nowUtc),
       duration: (outlook.end ?? outlook.horizon!).difference(start),
       placeName: placeName,
+      intensity: outlook.intensity,
       type: minutely.typeAt(minutely.times.indexOf(start)),
     );
   }
 }
 
-/// Notification title for [forecast], e.g. "Utrecht: Rain in 10 min".
+/// Notification title for [forecast], e.g. "Utrecht: Heavy rain in 10 min".
 String rainNotificationTitle(AppLocalizations l10n, RainForecast forecast) {
   final untilMin = forecast.untilStart.inMinutes;
-  final title = switch ((untilMin <= 1, forecast.type)) {
-    (true, PrecipitationType.rain) => l10n.rainNowTitle,
-    (false, PrecipitationType.rain) => l10n.rainSoonTitle(untilMin),
-    (true, PrecipitationType.snow) => l10n.snowNowTitle,
-    (false, PrecipitationType.snow) => l10n.snowSoonTitle(untilMin),
-    (true, PrecipitationType.ice) => l10n.iceNowTitle,
-    (false, PrecipitationType.ice) => l10n.iceSoonTitle(untilMin),
-  };
+  final precipitation = precipitationName(
+    l10n,
+    forecast.intensity,
+    type: forecast.type,
+  );
+  final title = untilMin <= 1
+      ? l10n.rainNow(precipitation)
+      : l10n.precipitationSoon(precipitation, untilMin);
   final place = forecast.placeName;
   return place == null ? title : '$place: $title';
 }

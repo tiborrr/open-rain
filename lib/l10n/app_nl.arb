@@ -59,8 +59,6 @@
   "attributionRadar": "Radar van het KNMI",
   "attributionOpenStreetMap": "Data van OpenStreetMap",
   "privacyPolicy": "Privacybeleid",
-  "rainNowTitle": "Nu regen",
-  "rainSoonTitle": "Regen over {minutes} min",
   "rainNowBody": "Het begint te regenen. Duurt naar verwachting ongeveer {duration} min.",
   "rainSoonBody": "Over {minutes} min begint het te regenen. Duurt naar verwachting ongeveer {duration} min.",
   "rainAlertsChannelName": "Regenmeldingen",
@@ -133,8 +131,6 @@
   "attributionGeocoding": "Plaatsnamen van GeoNames",
   "radarMapLabel": "Kaart met regenradar",
   "weatherAsOf": "WEER OM {time}",
-  "snowNowTitle": "Sneeuw nu",
-  "snowSoonTitle": "Sneeuw over {minutes} min",
   "snowNowBody": "Het begint te sneeuwen. Duurt naar verwachting zo'n {duration} min.",
   "snowSoonBody": "Over {minutes} min gaat het sneeuwen. Duurt naar verwachting zo'n {duration} min.",
   "dropsNow": "Misschien een paar druppels",
@@ -160,8 +156,6 @@
   "radarImageMissing": "Geen radarbeeld voor deze tijd",
   "dryThen": "Droog {from}–{until}, daarna {precipitation}",
   "highAndLow": "Maximaal {high}, minimaal {low}",
-  "iceNowTitle": "Nu ijzel",
-  "iceSoonTitle": "IJzel over {minutes} min",
   "iceNowBody": "Het kan glad worden. Duurt naar verwachting ongeveer {duration} min.",
   "iceSoonBody": "Over {minutes} min begint het te ijzelen en kan het glad worden. Duurt naar verwachting ongeveer {duration} min.",
   "iceAlertTitle": "Waarschuwing voor ijzel",
@@ -170,5 +164,10 @@
   "untilThenDrops": "Tot ongeveer {time}, daarna een paar druppels",
   "dropsThen": "Een paar druppels {from}–{until}, daarna {precipitation}",
   "stormAlertTitle": "Waarschuwing voor onweer",
-  "stormAlertMessage": "De komende 2 uur is er kans op onweer."
+  "stormAlertMessage": "De komende 2 uur is er kans op onweer.",
+  "precipitationSoon": "{precipitation} over {minutes} min",
+  "dropsBeforeFrom": "Een paar druppels vanaf {time}",
+  "rainAlertsQuiet": "Geen meldingen tussen 22:00 en 07:00",
+  "showKey": "Sleutel tonen",
+  "hideKey": "Sleutel verbergen"
 }

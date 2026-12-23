@@ -28,7 +28,6 @@ class _FakeWeatherProvider implements WeatherRepository {
   Stream<Result<WeatherData>> fetchWeather({
     required double lat,
     required double lon,
-    DateTime? startTime,
     DateTime? endTime,
     bool forceRefresh = false,
   }) async* {
@@ -153,7 +152,7 @@ void main() {
         lookupAppLocalizations(const Locale('en')),
         firstResult,
       ),
-      'Amsterdam: Rain in 10 min',
+      'Amsterdam: Light rain in 10 min',
     );
 
     // Second check within same event is deduped
@@ -163,6 +162,31 @@ void main() {
     );
 
     expect(secondResult, isNull);
+  });
+
+  test('no alerts at night when the user wants none', () async {
+    await RainCheckRunner.saveLocation(52, 5);
+    await RainCheckRunner.setQuietAtNight(true);
+    Future<RainForecast?> checkAt(int hour) {
+      final now = DateTime(2024, 6, 1, hour).toUtc();
+      return _check(
+        weatherProvider: _FakeWeatherProvider(
+          minutelyResult: Result.ok(
+            MinutelyForecast(
+              times: [
+                for (var i = 0; i < 4; i++) now.add(Duration(minutes: 15 * i)),
+              ],
+              precipitation: const [0, 2, 2, 0],
+            ),
+          ),
+        ),
+        nowUtcOverride: now,
+      );
+    }
+
+    expect(await checkAt(3), isNull);
+    expect(await checkAt(22), isNull);
+    expect(await checkAt(7), isNotNull);
   });
 
   test('a shower whose start moves a little is not announced twice', () async {

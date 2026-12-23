@@ -8,8 +8,13 @@ import 'package:material_ui/material_ui.dart';
 /// OpenFreeMap is open source and needs no API key or registration. It serves
 /// vector tiles, which MapLibre draws. Attribution is in `AttributionFooter`.
 ///
-/// Positron has no dark version, so a dark theme inverts its greys. The web
-/// draws the map in its own element, which only allows dimming.
+/// The map lies over the radar, or the rain would cover the place names. For
+/// that a filter turns its light parts transparent and keeps the dark ones: the
+/// text, borders and water. A dark theme makes those light instead, as Positron
+/// has no dark version.
+///
+/// The web draws the map in its own element, which only allows dimming. There
+/// it stays under the radar.
 class BasemapLayer extends StatelessWidget {
   const BasemapLayer({super.key});
 
@@ -19,14 +24,29 @@ class BasemapLayer extends StatelessWidget {
   @visibleForTesting
   static bool enabled = true;
 
-  /// Inverts the greys. Positron's water is only a little bluer than its land,
-  /// so the filter also enlarges that difference: without it the water would
-  /// be lighter than the land and grey.
-  static const _inverted = ColorFilter.matrix([
-    3.18, 0, -4, 0, 220, //
-    1.5, -0.82, -1.5, 0, 232, //
-    -1.5, 0, 0.68, 0, 240, //
-    0, 0, 0, 1, 0, //
+  /// Whether the rain shows through, so the map can lie over it.
+  static const bool isTransparent = !kIsWeb;
+
+  /// The colour of the land, under the map and the rain.
+  static Color background(Brightness brightness) =>
+      brightness == Brightness.dark
+      ? const Color(0xFF1E2428)
+      : const Color(0xFFFFFFFF);
+
+  /// The darker, the less transparent. Text stays black, water becomes blue.
+  static const _light = ColorFilter.matrix([
+    0, 0, 0, 0, 0, //
+    0, 0.35, 0, 0, 0, //
+    0, 0, 0.7, 0, 0, //
+    -0.3, -0.4, -0.3, 0, 255, //
+  ]);
+
+  /// The same, with light text and blue water.
+  static const _dark = ColorFilter.matrix([
+    -1, 0, 0, 0, 235, //
+    0, -0.65, 0, 0, 235, //
+    0, 0, -0.2, 0, 240, //
+    -0.35, -0.45, -0.35, 0, 285, //
   ]);
 
   @override
@@ -37,8 +57,13 @@ class BasemapLayer extends StatelessWidget {
       // Radar, weather and the marker keep working without the basemap.
       onError: (event) => debugPrint('Basemap error: $event'),
     );
-    if (Theme.of(context).brightness == Brightness.light) return map;
-    return kIsWeb
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (isTransparent) {
+      return IgnorePointer(
+        child: ColorFiltered(colorFilter: isDark ? _dark : _light, child: map),
+      );
+    }
+    return isDark
         ? Stack(
             children: [
               map,
@@ -49,6 +74,6 @@ class BasemapLayer extends StatelessWidget {
               ),
             ],
           )
-        : ColorFiltered(colorFilter: _inverted, child: map);
+        : map;
   }
 }

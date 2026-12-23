@@ -46,9 +46,8 @@ abstract final class KnmiRadarConstants {
   /// Request timeout for KNMI API calls (capabilities, GFI queries).
   static const Duration requestTimeout = Duration(seconds: 15);
 
-  /// Background dashboard poll: metadata, frame list, and weather. Kept near KNMI radar
-  /// product refresh cadence (~15 min) so we do not re-query capabilities every few minutes
-  /// when new tiles are not expected yet. Pull-to-refresh / toolbar refresh still forces reload.
-  static const Duration dashboardBackgroundPollInterval = Duration(minutes: 15);
+  /// How often the open dashboard looks for new data: as often as KNMI makes a
+  /// nowcast. What is still fresh comes from the cache, so this is about three
+  /// requests to KNMI each time.
+  static const Duration dashboardPollInterval = Duration(minutes: 5);
 }
-

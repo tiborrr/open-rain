@@ -254,19 +254,6 @@
   "@privacyPolicy": {
     "description": "Footer link to the privacy policy."
   },
-  "rainNowTitle": "Rain now",
-  "@rainNowTitle": {
-    "description": "Notification title when rain starts now."
-  },
-  "rainSoonTitle": "Rain in {minutes} min",
-  "@rainSoonTitle": {
-    "description": "Notification title when rain starts in a few minutes.",
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
   "rainNowBody": "Rain is starting. Expected to last about {duration} min.",
   "@rainNowBody": {
     "description": "Notification text when rain starts now.",
@@ -650,19 +637,6 @@
       }
     }
   },
-  "snowNowTitle": "Snow now",
-  "@snowNowTitle": {
-    "description": "Notification title: snow is starting."
-  },
-  "snowSoonTitle": "Snow in {minutes} min",
-  "@snowSoonTitle": {
-    "description": "Notification title: snow soon.",
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
   "snowNowBody": "Snow is starting. Expected to last about {duration} min.",
   "@snowNowBody": {
     "description": "Notification text: snow is starting.",
@@ -836,19 +810,6 @@
       }
     }
   },
-  "iceNowTitle": "Freezing rain now",
-  "@iceNowTitle": {
-    "description": "Notification title: freezing rain starts now"
-  },
-  "iceSoonTitle": "Freezing rain in {minutes} min",
-  "@iceSoonTitle": {
-    "description": "Notification title: freezing rain in some minutes",
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
   "iceNowBody": "Roads can turn slippery. Expected to last about {duration} min.",
   "@iceNowBody": {
     "description": "Notification text for iceNowTitle",
@@ -913,5 +874,38 @@
   "stormAlertMessage": "Thunderstorms are possible in the next 2 hours.",
   "@stormAlertMessage": {
     "description": "Text of the warning for thunderstorms"
+  },
+  "precipitationSoon": "{precipitation} in {minutes} min",
+  "@precipitationSoon": {
+    "description": "Notification title, such as \"Heavy rain in 10 min\"",
+    "placeholders": {
+      "precipitation": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "dropsBeforeFrom": "A few drops from {time}",
+  "@dropsBeforeFrom": {
+    "description": "Under the headline \"Light rain from 13:25\", when a few drops fall earlier. Another fact follows after a dot.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "rainAlertsQuiet": "No alerts between 22:00 and 07:00",
+  "@rainAlertsQuiet": {
+    "description": "Setting: no rain alerts at night"
+  },
+  "showKey": "Show key",
+  "@showKey": {
+    "description": "Button that shows the hidden API key"
+  },
+  "hideKey": "Hide key",
+  "@hideKey": {
+    "description": "Button that hides the API key"
   }
 }
