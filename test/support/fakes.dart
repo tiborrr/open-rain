@@ -8,6 +8,7 @@ import 'package:flutter_weather/domain/repositories/weather_repository.dart';
 import 'package:flutter_weather/providers/location_provider.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
 import 'package:flutter_weather/services/rain_alerts_platform.dart';
+import 'package:flutter_weather/services/rain_widget_platform.dart';
 import 'package:flutter_weather/utils/result.dart';
 
 const utrecht = LocationResult(
@@ -209,4 +210,21 @@ class FakeAlertsPlatform implements RainAlertsPlatform {
   Future<void> start() async => started = true;
   @override
   Future<void> stop() async => started = false;
+}
+
+class FakeWidgetPlatform implements RainWidgetPlatform {
+  bool supported = false;
+  int added = 0;
+  final List<WeatherData> shown = [];
+
+  @override
+  Future<void> initialize() async {}
+  @override
+  Future<bool> canAdd() async => supported;
+  @override
+  Future<void> add() async => added++;
+  @override
+  Future<void> show(WeatherData weather) async => shown.add(weather);
+  @override
+  Future<void> refresh() async {}
 }

@@ -181,5 +181,7 @@
   "heavierAround": "{precipitation} rond {time}",
   "chosenCity": "Gekozen plaats",
   "dropsOnRadar": "Nu een paar druppels",
-  "rainLikelyAfter": "Waarschijnlijk regen na {time} ({chance}%)"
+  "rainLikelyAfter": "Waarschijnlijk regen na {time} ({chance}%)",
+  "homeWidgetAdd": "Widget op startscherm zetten",
+  "homeWidgetExplanation": "Laat zien wanneer het gaat regenen, zonder de app te openen."
 }

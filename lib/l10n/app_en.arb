@@ -968,5 +968,13 @@
         "type": "int"
       }
     }
+  },
+  "homeWidgetAdd": "Add home screen widget",
+  "@homeWidgetAdd": {
+    "description": "Settings: button that adds the home screen widget."
+  },
+  "homeWidgetExplanation": "Shows when it will rain, without opening the app.",
+  "@homeWidgetExplanation": {
+    "description": "Settings: explains the home screen widget."
   }
 }

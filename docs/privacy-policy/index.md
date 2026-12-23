@@ -19,7 +19,7 @@ Vragen over privacy: Tibor Casteleijn, `tiborcasteleijn [at] gmail [dot] com`.
 
 De app bewaart op je apparaat: de laatst bekende locatie, de plaatsen die je hebt gekozen, het laatst opgehaalde weer, je keuzes in de instellingen en, als je die invult, je KNMI-sleutel. Deze gegevens verdwijnen als je de app of (op het web) de sitegegevens verwijdert.
 
-Locatietoegang is optioneel. Op telefoons vraagt de app alleen je locatie bij benadering. Elke locatie wordt afgerond op ongeveer 1 km voordat hij naar een dienst gaat. Zonder toegang kun je zelf een plaats kiezen. Staan regenmeldingen aan, dan controleert de app in de achtergrond het weer op je laatst bekende locatie, of in de plaats die je voor de meldingen koos.
+Locatietoegang is optioneel. Op telefoons vraagt de app alleen je locatie bij benadering. Elke locatie wordt afgerond op ongeveer 1 km voordat hij naar een dienst gaat. Zonder toegang kun je zelf een plaats kiezen. Staan regenmeldingen aan of gebruik je de widget op je startscherm, dan controleert de app in de achtergrond het weer op je laatst bekende locatie, of in de plaats die je daarvoor koos.
 
 ### Diensten die de app gebruikt
 
@@ -56,7 +56,7 @@ Questions about privacy: Tibor Casteleijn, `tiborcasteleijn [at] gmail [dot] com
 
 The app keeps on your device: the last known location, the places you picked, the last weather it fetched, your choices in the settings and, if you enter one, your KNMI key. This data is gone when you remove the app or, on the web, the site data.
 
-Location access is optional. On phones the app only asks for your approximate location. It rounds every location to about 1 km before sending it to a service. Without access you can pick a place yourself. When rain alerts are on, the app checks the weather in the background at your last known location, or at the city you chose for the alerts.
+Location access is optional. On phones the app only asks for your approximate location. It rounds every location to about 1 km before sending it to a service. Without access you can pick a place yourself. When rain alerts are on or you use the home screen widget, the app checks the weather in the background at your last known location, or at the city you chose for that.
 
 ### Services the app uses
 

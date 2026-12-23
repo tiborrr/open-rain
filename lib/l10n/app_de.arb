@@ -181,5 +181,7 @@
   "heavierAround": "{precipitation} gegen {time}",
   "chosenCity": "Ausgewählter Ort",
   "dropsOnRadar": "Gerade ein paar Tropfen",
-  "rainLikelyAfter": "Regen wahrscheinlich nach {time} ({chance} %)"
+  "rainLikelyAfter": "Regen wahrscheinlich nach {time} ({chance} %)",
+  "homeWidgetAdd": "Widget zum Startbildschirm hinzufügen",
+  "homeWidgetExplanation": "Zeigt, wann es regnet, ohne die App zu öffnen."
 }

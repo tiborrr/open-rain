@@ -11,8 +11,8 @@ import '../theme.dart';
 import '../utils/clock_format.dart';
 import '../utils/radar_palette.dart';
 import '../utils/rain_intensity_scale.dart';
+import '../utils/rain_outlook_text.dart';
 import '../utils/weather_units.dart';
-import 'rain_outlook_card.dart';
 import 'section_header.dart';
 
 /// Layout and axis tuning for the precipitation chart timeline.

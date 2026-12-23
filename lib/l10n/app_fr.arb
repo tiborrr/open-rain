@@ -181,5 +181,7 @@
   "heavierAround": "{precipitation} vers {time}",
   "chosenCity": "Ville choisie",
   "dropsOnRadar": "Quelques gouttes en ce moment",
-  "rainLikelyAfter": "Pluie probable après {time} ({chance} %)"
+  "rainLikelyAfter": "Pluie probable après {time} ({chance} %)",
+  "homeWidgetAdd": "Ajouter le widget à l'écran d'accueil",
+  "homeWidgetExplanation": "Montre quand il va pleuvoir, sans ouvrir l'application."
 }

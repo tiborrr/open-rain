@@ -15,6 +15,8 @@ import 'services/open_meteo_service.dart';
 import 'services/precipitation_nowcast_service.dart';
 import 'services/rain_alerts_platform.dart';
 import 'services/rain_notification_service.dart';
+import 'services/rain_widget_platform.dart';
+import 'services/rain_widget_service.dart';
 import 'theme.dart';
 import 'utils/cache_store.dart';
 import 'utils/knmi_api_key_store.dart';
@@ -24,6 +26,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   CacheStore().prune().ignore();
+  const rainWidget = RainWidgetService();
+  rainWidget.initialize().ignore();
   final persistedKnmiApiKey = await KnmiApiKeyStore.load();
 
   runApp(
@@ -47,9 +51,11 @@ class MyApp extends StatelessWidget {
     super.key,
     required this.rainNotifications,
     required this.persistedKnmiApiKey,
+    this.rainWidget = const RainWidgetService(),
   });
 
   final RainAlertsPlatform rainNotifications;
+  final RainWidgetPlatform rainWidget;
   final String? persistedKnmiApiKey;
 
   @override
@@ -74,8 +80,12 @@ class MyApp extends StatelessWidget {
         Provider<PrecipitationNowcastService>.value(value: nowcastService),
         Provider<LocationProvider>.value(value: locationService),
         Provider<SettingsRepository>.value(value: settingsRepository),
+        Provider<RainWidgetPlatform>.value(value: rainWidget),
         ChangeNotifierProvider<RainAlertsController>(
-          create: (_) => RainAlertsController(rainNotifications)..load(),
+          create: (_) => RainAlertsController(
+            rainNotifications,
+            onMoved: rainWidget.refresh,
+          )..load(),
         ),
         ChangeNotifierProvider<HomeViewModel>(
           create: (context) => HomeViewModel(
@@ -84,6 +94,7 @@ class MyApp extends StatelessWidget {
             settingsRepository: settingsRepository,
             radarProvider: radarProvider,
             onLocationResolved: context.read<RainAlertsController>().showPlace,
+            onWeather: rainWidget.show,
           ),
         ),
       ],

@@ -156,11 +156,15 @@ abstract final class RainCheckRunner {
   /// Throws [RainCheckFailed] when there is no forecast to look at, so that the
   /// system tries again.
   ///
+  /// [radar] is the radar's rain series, when the caller has it already: KNMI's
+  /// limit is small.
+  ///
   /// Call [markNotified] once the user got the notification, so that later
   /// checks do not announce the same shower again.
   static Future<RainForecast?> check({
     WeatherRepository? weatherProvider,
     RadarProvider? radarProvider,
+    MinutelyForecast? radar,
     DateTime? nowUtcOverride,
   }) async {
     if (await alertsEnabled() == false) return null;
@@ -171,8 +175,10 @@ abstract final class RainCheckRunner {
     if (_isNight(now) && await isQuietAtNight()) return null;
     final provider = weatherProvider ?? OpenMeteoService();
 
-    final (radar, result) = await (
-      _radarSeries(radarProvider, location, now),
+    final (series, result) = await (
+      radar == null
+          ? _radarSeries(radarProvider, location, now)
+          : Future.value(radar),
       provider.fetchMinutelyForecast(
         lat: location.lat,
         lon: location.lon,
@@ -182,7 +188,7 @@ abstract final class RainCheckRunner {
     final model = result is Ok<MinutelyForecast> ? result.value : null;
 
     // The radar first, like the headline in the app.
-    final minutely = radar == null ? model : _withModel(radar, model);
+    final minutely = series == null ? model : _withModel(series, model);
     if (minutely == null) throw const RainCheckFailed();
     await _prefs.setInt(_kCheckedKey, now.millisecondsSinceEpoch);
     final forecast = RainForecastAnalyzer.analyze(

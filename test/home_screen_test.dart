@@ -8,6 +8,7 @@ import 'package:flutter_weather/providers/location_provider.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
 import 'package:flutter_weather/screens/home_screen.dart';
 import 'package:flutter_weather/services/precipitation_nowcast_service.dart';
+import 'package:flutter_weather/services/rain_widget_platform.dart';
 import 'package:flutter_weather/theme.dart';
 import 'package:flutter_weather/utils/result.dart';
 import 'package:flutter_weather/view_models/home_view_model.dart';
@@ -26,6 +27,7 @@ void main() {
   late FakeLocationProvider location;
   late FakeSettings settings;
   late FakeAlertsPlatform alerts;
+  late FakeWidgetPlatform homeWidget;
 
   setUp(() {
     BasemapLayer.enabled = false;
@@ -35,6 +37,7 @@ void main() {
     location = FakeLocationProvider();
     settings = FakeSettings();
     alerts = FakeAlertsPlatform();
+    homeWidget = FakeWidgetPlatform();
   });
 
   Future<void> pumpApp(
@@ -48,6 +51,7 @@ void main() {
       MultiProvider(
         providers: [
           Provider<RadarProvider>.value(value: radar),
+          Provider<RainWidgetPlatform>.value(value: homeWidget),
           ChangeNotifierProvider(
             create: (_) => RainAlertsController(alerts)..load(),
           ),
@@ -59,6 +63,7 @@ void main() {
               ),
               locationProvider: location,
               settingsRepository: settings,
+              onWeather: homeWidget.show,
             ),
           ),
         ],
@@ -313,5 +318,31 @@ void main() {
         );
     await pumpApp(tester);
     expect(find.textContaining('Light snow possible from'), findsOneWidget);
+  });
+
+  testWidgets('the home screen widget gets the weather on the dashboard', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.pumpAndSettle();
+    expect(homeWidget.shown, isNotEmpty);
+  });
+
+  testWidgets('the settings add the home screen widget where that works', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Add home screen widget'), findsNothing);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    homeWidget.supported = true;
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add home screen widget'));
+    expect(homeWidget.added, 1);
   });
 }

@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../controllers/rain_alerts_controller.dart';
 import '../l10n/l10n.dart';
 import '../services/rain_check_runner.dart';
+import '../services/rain_widget_platform.dart';
 import '../utils/clock_format.dart';
 import '../utils/weather_units.dart';
 import '../view_models/home_view_model.dart';
@@ -66,6 +67,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           children: [
             const _RainAlertsSetting(),
             const _UnitsSetting(),
+            const _WidgetSetting(),
             const Divider(height: 32),
             ExpansionTile(
               title: Text(l10n.knmiApiKeyTitle),
@@ -163,6 +165,33 @@ class _UnitsSetting extends StatelessWidget {
           vm.setUnits(on ? WeatherUnits.imperial : WeatherUnits.metric),
     );
   }
+}
+
+/// Adds the home screen widget, where the system lets an app ask for that.
+class _WidgetSetting extends StatefulWidget {
+  const _WidgetSetting();
+
+  @override
+  State<_WidgetSetting> createState() => _WidgetSettingState();
+}
+
+class _WidgetSettingState extends State<_WidgetSetting> {
+  late final RainWidgetPlatform _widget = context.read<RainWidgetPlatform>();
+  late final Future<bool> _canAdd = _widget.canAdd();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _canAdd,
+    builder: (context, canAdd) => canAdd.data != true
+        ? const SizedBox.shrink()
+        : ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.l10n.homeWidgetAdd),
+            subtitle: Text(context.l10n.homeWidgetExplanation),
+            trailing: const Icon(Icons.add_to_home_screen),
+            onTap: _widget.add,
+          ),
+  );
 }
 
 class _RainAlertsSetting extends StatelessWidget {
