@@ -905,5 +905,13 @@
         "type": "String"
       }
     }
+  },
+  "stormAlertTitle": "Thunderstorm Warning",
+  "@stormAlertTitle": {
+    "description": "Title of the warning for thunderstorms"
+  },
+  "stormAlertMessage": "Thunderstorms are possible in the next 2 hours.",
+  "@stormAlertMessage": {
+    "description": "Text of the warning for thunderstorms"
   }
 }

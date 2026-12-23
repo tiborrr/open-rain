@@ -35,6 +35,9 @@ class RadarMap extends StatefulWidget {
   final bool isLoading;
   final Duration utcOffset;
 
+  /// A higher map, for wide screens.
+  final bool isTall;
+
   /// Opens the setting for the user's own KNMI key.
   final VoidCallback? onUseOwnKey;
 
@@ -47,6 +50,7 @@ class RadarMap extends StatefulWidget {
     this.isLoading = false,
     this.utcOffset = Duration.zero,
     this.onUseOwnKey,
+    this.isTall = false,
   });
 
   @override
@@ -72,6 +76,7 @@ class _RadarMapState extends State<RadarMap> {
   static const double _initialZoom = 8.0;
 
   static const double _height = 260;
+  static const double _tallHeight = 400;
 
   /// How many images load ahead while the radar plays.
   static const int _lookahead = 3;
@@ -211,13 +216,13 @@ class _RadarMapState extends State<RadarMap> {
   Widget build(BuildContext context) {
     final center = LatLng(widget.lat, widget.lon);
 
-    return Listener(
+    final map = Listener(
       onPointerDown: (_) => _pointers++,
       onPointerUp: (_) => _pointers--,
       onPointerCancel: (_) => _pointers--,
       onPointerMove: _onPointerMove,
       child: Container(
-        height: _height,
+        height: widget.isTall ? _tallHeight : _height,
         decoration: const BoxDecoration(
           borderRadius: BorderRadius.only(
             topLeft: Radius.circular(AppTheme.borderRadius),
@@ -320,10 +325,21 @@ class _RadarMapState extends State<RadarMap> {
         ),
       ),
     );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [map, _buildLegend()],
+    );
   }
 
-  /// The bottom of the map: the legend when there is rain to read, and a
-  /// message when there is something to know.
+  /// Under the map, where it hides nothing. Also while loading: no jump.
+  Widget _buildLegend() => ListenableBuilder(
+    listenable: widget.controller,
+    builder: (context, _) => _shownState == RadarImageState.missing
+        ? const SizedBox.shrink()
+        : const _RadarLegend(),
+  );
+
+  /// The bottom of the map: a message when there is something to know.
   Widget _buildCorner(BuildContext context) {
     final note = _radarNote(context);
     final state = _shownState;
@@ -358,10 +374,6 @@ class _RadarMapState extends State<RadarMap> {
               actionLabel: showsQuota ? context.l10n.radarUseOwnKey : null,
               onTap: showsQuota ? widget.onUseOwnKey : null,
             ),
-          if (state.isVisible) ...[
-            if (note != null) const SizedBox(height: 8),
-            const _RadarLegend(),
-          ],
         ],
       ),
     );
@@ -408,7 +420,7 @@ class _RadarMapState extends State<RadarMap> {
             key: ValueKey(frame.frameId),
             opacity:
                 frame == shown && _stateOf(frame) != RadarImageState.missing
-                ? 0.75
+                ? 0.7
                 : 0,
             child: _buildRadarLayer(frame, palette),
           ),
@@ -551,34 +563,29 @@ class _RadarLegend extends StatelessWidget {
       color: theme.colorScheme.onSurface,
     );
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLowest.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(8),
-      ),
+      color: theme.colorScheme.surfaceContainerLowest,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       // Colours: the chart below says the same in words and numbers.
       child: ExcludeSemantics(
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             for (final (from, color) in RadarPalette.of(
               theme.brightness,
             ).legend)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: scaler.scale(26),
-                    height: scaler.scale(8),
-                    color: color,
-                  ),
-                  Text(
-                    WeatherUtils.formatDecimal(l10n, from, from < 1 ? 1 : 0),
-                    style: style,
-                    textScaler: scaler,
-                  ),
-                ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(height: scaler.scale(6), color: color),
+                    const SizedBox(height: 2),
+                    Text(
+                      WeatherUtils.formatDecimal(l10n, from, from < 1 ? 1 : 0),
+                      style: style,
+                      textScaler: scaler,
+                    ),
+                  ],
+                ),
               ),
             const SizedBox(width: 4),
             Text('mm/h', style: style, textScaler: scaler),

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -35,7 +37,12 @@ class RainCheckLocation {
 abstract final class RainCheckRunner {
   RainCheckRunner._();
 
-  static const Duration _sameShower = Duration(hours: 1);
+  /// Rain that starts this soon after an announced shower belongs to it: the
+  /// forecast moves a little each time.
+  static const Duration _sameShower = Duration(minutes: 10);
+
+  /// Alerts follow the device; about 10 km further it is other rain.
+  static const double _samePlaceDegrees = 0.1;
 
   static const String _kLatKey = 'rain_check_last_lat';
   static const String _kLonKey = 'rain_check_last_lon';
@@ -43,8 +50,7 @@ abstract final class RainCheckRunner {
   static const String _kFollowsDeviceKey = 'rain_alerts_follow_device';
   static const String _kAlertsEnabledKey = 'rain_alerts_enabled';
   static const String _kAlertsOfferedKey = 'rain_alerts_offered';
-  static const String _kLastNotifiedStartKey =
-      'rain_check_last_notified_start_utc';
+  static const String _kLastShowerKey = 'rain_check_last_shower';
 
   /// Single stateless handle. [SharedPreferencesAsync] has no `getInstance`
   /// step — every call hits the platform store directly, which is what we
@@ -109,9 +115,8 @@ abstract final class RainCheckRunner {
   ///   * the analyzer found no imminent rain, or
   ///   * we already notified for the same rain event.
   ///
-  /// On a notifiable result, [check] persists the start time of the rain
-  /// event before returning, so subsequent invocations within the same
-  /// event return `null`.
+  /// Call [markNotified] once the user got the notification, so that later
+  /// checks do not announce the same shower again.
   static Future<RainForecast?> check({
     WeatherRepository? weatherProvider,
     RadarProvider? radarProvider,
@@ -144,20 +149,41 @@ abstract final class RainCheckRunner {
     );
     if (forecast == null) return null;
 
-    // The start of the same shower moves a little with every forecast.
-    final last = DateTime.tryParse(
-      await _prefs.getString(_kLastNotifiedStartKey) ?? '',
-    );
+    final last = await _lastShower();
     if (last != null &&
-        forecast.startUtc.difference(last).abs() < _sameShower) {
+        (last.lat - location.lat).abs() < _samePlaceDegrees &&
+        (last.lon - location.lon).abs() < _samePlaceDegrees &&
+        !forecast.startUtc.isAfter(last.end.add(_sameShower))) {
+      // It can last longer than it seemed.
+      if (forecast.endUtc.isAfter(last.end)) await markNotified(forecast);
       return null;
     }
-    await _prefs.setString(
-      _kLastNotifiedStartKey,
-      forecast.startUtc.toIso8601String(),
-    );
-
     return forecast;
+  }
+
+  /// Remembers that the user knows about the rain in [forecast].
+  static Future<void> markNotified(RainForecast forecast) async {
+    final location = await readLocation();
+    if (location == null) return;
+    await _prefs.setString(
+      _kLastShowerKey,
+      json.encode({
+        'end': forecast.endUtc.toIso8601String(),
+        'lat': location.lat,
+        'lon': location.lon,
+      }),
+    );
+  }
+
+  static Future<({DateTime end, double lat, double lon})?> _lastShower() async {
+    final raw = await _prefs.getString(_kLastShowerKey);
+    if (raw == null) return null;
+    final map = json.decode(raw) as Map<String, dynamic>;
+    return (
+      end: DateTime.parse(map['end'] as String),
+      lat: (map['lat'] as num).toDouble(),
+      lon: (map['lon'] as num).toDouble(),
+    );
   }
 
   /// iOS gives a check about 30 seconds, and KNMI can take longer.

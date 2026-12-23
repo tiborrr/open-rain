@@ -104,6 +104,7 @@ void _rainCheckCallbackDispatcher() {
           settings: _initializationSettings,
         );
         await _showRainNotification(plugin, forecast);
+        await RainCheckRunner.markNotified(forecast);
       }
       return true;
     } catch (e, st) {
@@ -130,7 +131,6 @@ Future<void> _showRainNotification(
         channelDescription: l10n.rainAlertsChannelDescription,
         importance: Importance.high,
         priority: Priority.high,
-        category: AndroidNotificationCategory.alarm,
       ),
       iOS: const DarwinNotificationDetails(
         presentAlert: true,

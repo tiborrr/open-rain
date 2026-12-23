@@ -168,5 +168,7 @@
   "iceAlertMessage": "IJzel kan wegen en paden de komende 2 uur glad maken.",
   "dropsBefore": "Nu al een paar druppels",
   "untilThenDrops": "Tot ongeveer {time}, daarna een paar druppels",
-  "dropsThen": "Een paar druppels {from}–{until}, daarna {precipitation}"
+  "dropsThen": "Een paar druppels {from}–{until}, daarna {precipitation}",
+  "stormAlertTitle": "Waarschuwing voor onweer",
+  "stormAlertMessage": "De komende 2 uur is er kans op onweer."
 }

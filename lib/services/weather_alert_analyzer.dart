@@ -29,17 +29,23 @@ abstract final class WeatherAlertAnalyzer {
       if (!start.isBefore(horizon)) break;
       if (minutely.precipitation[i] > _heavyRainMmPerHour) hasHeavyRain = true;
     }
-    final hasIce = [
+    final codes = [
       current.weatherCode,
       if (hourly != null)
         for (final (i, start) in hourly.times.indexed)
           if (start.isBefore(horizon) &&
               start.add(const Duration(hours: 1)).isAfter(nowUtc))
             hourly.weatherCodes[i],
-    ].any((c) => PrecipitationType.ofCode(c) == PrecipitationType.ice);
-    if (hasIce) return const WeatherAlert(kind: WeatherAlertKind.ice);
+    ];
+    if (codes.any((c) => PrecipitationType.ofCode(c) == PrecipitationType.ice)) {
+      return const WeatherAlert(kind: WeatherAlertKind.ice);
+    }
     if (hasHeavyRain) {
       return const WeatherAlert(kind: WeatherAlertKind.heavyRain);
+    }
+    // WMO codes from 95 are thunderstorms.
+    if (codes.any((c) => c >= 95)) {
+      return const WeatherAlert(kind: WeatherAlertKind.thunderstorm);
     }
 
     if (current.temperature > _heatAdvisoryC) {

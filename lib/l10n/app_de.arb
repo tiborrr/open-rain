@@ -168,5 +168,7 @@
   "iceAlertMessage": "Gefrierender Regen kann Straßen und Wege in den nächsten 2 Stunden glatt machen.",
   "dropsBefore": "Schon jetzt ein paar Tropfen",
   "untilThenDrops": "Bis etwa {time}, danach ein paar Tropfen",
-  "dropsThen": "Ein paar Tropfen {from}–{until}, danach {precipitation}"
+  "dropsThen": "Ein paar Tropfen {from}–{until}, danach {precipitation}",
+  "stormAlertTitle": "Gewitterwarnung",
+  "stormAlertMessage": "In den nächsten 2 Stunden sind Gewitter möglich."
 }

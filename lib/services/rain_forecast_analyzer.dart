@@ -23,6 +23,8 @@ class RainForecast {
   final Duration untilStart;
   final Duration duration;
 
+  DateTime get endUtc => startUtc.add(duration);
+
   @override
   String toString() =>
       'RainForecast(startUtc: $startUtc, untilStart: $untilStart, duration: $duration)';

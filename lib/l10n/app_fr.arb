@@ -168,5 +168,7 @@
   "iceAlertMessage": "La pluie verglaçante peut rendre les routes et les chemins glissants dans les 2 prochaines heures.",
   "dropsBefore": "Déjà quelques gouttes",
   "untilThenDrops": "Jusque vers {time}, puis quelques gouttes",
-  "dropsThen": "Quelques gouttes {from}–{until}, puis {precipitation}"
+  "dropsThen": "Quelques gouttes {from}–{until}, puis {precipitation}",
+  "stormAlertTitle": "Alerte orages",
+  "stormAlertMessage": "Des orages sont possibles dans les 2 prochaines heures."
 }

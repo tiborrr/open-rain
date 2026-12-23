@@ -8,7 +8,7 @@ Before marking any task complete or notifying the user:
 ## Setup and Testing
 - Run `tool/setup.sh` first in a fresh checkout or worktree. It is safe to repeat.
 - Use `tool/flutter` instead of `flutter`. The project needs the Flutter version in `pubspec.yaml`; if the installed one is older, the wrapper downloads the right one to `~/.cache/open-rain`.
-- To see a UI change in seconds, without a device: `tool/flutter test test/screens_test.dart`. It runs the whole app on canned weather and saves each full page to `build/screens/`: rain, rain in the dark theme, dry, no KNMI quota, offline, and German at 2x text. Add a `screen(...)` line for another state. Use the smoke test only when the change is ready.
+- To see a UI change in seconds, without a device: `tool/flutter test test/screens_test.dart`. It runs the whole app on canned weather and saves each full page to `build/screens/`: rain, rain in the dark theme and on a wide screen, dry, no KNMI quota, offline, and German at 2x text. Add a `screen(...)` line for another state. Use the smoke test only when the change is ready.
 - `tool/smoke.sh` runs `integration_test/app_test.dart`: the real app with live data on a simulator or emulator, with location set to Utrecht. It starts and picks the device itself.
 - `SMOKE_WEATHER=rain tool/smoke.sh ios` runs it on the same canned weather (`test/support/canned_weather.dart`), with rain on the radar. Use it to check the radar and the map: live, the radar is empty in dry weather and when KNMI's shared quota is used up. If the app asks Open-Meteo for a new variable, add it there.
 - The smoke test prints only its steps. The full log is `build/smoke.log`, and `build/screenshots.previous/` has the run before, to compare.

@@ -24,7 +24,7 @@ abstract final class _PrecipitationChartLayout {
   /// The width of a time on the bottom axis with some space around it, and the
   /// height of the axis, before the text scale.
   static const double timeLabelWidth = 48;
-  static const double timeLabelWidth12h = 68;
+  static const double timeLabelWidth12h = 58;
   static const double bottomAxisHeight = 22;
 
   /// Labels sit on round times: the first of these that gives few enough.
@@ -265,7 +265,7 @@ class _RainPlot extends StatelessWidget {
     final minX = shown.reduce(math.min);
     final maxX = shown.reduce(math.max);
 
-    return LayoutBuilder(
+    final chart = LayoutBuilder(
       builder: (context, constraints) => LineChart(
         LineChartData(
           minX: minX,
@@ -311,6 +311,56 @@ class _RainPlot extends StatelessWidget {
           ],
         ),
       ),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: chart),
+        const SizedBox(width: 6),
+        _buildLevels(context),
+      ],
+    );
+  }
+
+  /// The names of the horizontal lines, next to the plot: on it, the rain
+  /// would run through them.
+  Widget _buildLevels(BuildContext context) {
+    final l10n = context.l10n;
+    final style = _labelStyle(context);
+    final maxY = RainIntensityScale.maxChartY(peak);
+    return Padding(
+      padding: EdgeInsets.only(bottom: axisHeight(context)),
+      child: Stack(
+        children: [
+          for (final level in RainIntensity.values)
+            if (RainIntensityScale.toChartY(level.minMmPerHour) case final y
+                when y < maxY)
+              Align(
+                alignment: Alignment(-1, 1 - 2 * y / maxY),
+                widthFactor: 1,
+                child: Text(
+                  switch (level) {
+                    RainIntensity.light => l10n.rainLight,
+                    RainIntensity.moderate => l10n.rainModerate,
+                    RainIntensity.heavy => l10n.rainHeavy,
+                  },
+                  style: style,
+                  textScaler: TextScaler.noScaling,
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  /// Scaled here, as the chart does not scale its own labels.
+  static TextStyle? _labelStyle(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.textTheme.labelSmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+      fontSize: MediaQuery.textScalerOf(
+        context,
+      ).clamp(maxScaleFactor: 1.6).scale(11),
     );
   }
 
@@ -384,15 +434,7 @@ class _RainPlot extends StatelessWidget {
   ExtraLinesData _lines(BuildContext context) {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
-    final labelStyle = Theme.of(
-      context,
-    ).textTheme.labelSmall?.copyWith(
-      color: colors.onSurfaceVariant,
-      // The chart does not scale these itself.
-      fontSize: MediaQuery.textScalerOf(
-        context,
-      ).clamp(maxScaleFactor: 1.6).scale(11),
-    );
+    final labelStyle = _labelStyle(context);
     return ExtraLinesData(
       horizontalLines: [
         for (final level in RainIntensity.values)
@@ -402,17 +444,6 @@ class _RainPlot extends StatelessWidget {
               y: RainIntensityScale.toChartY(level.minMmPerHour),
               color: colors.onSurfaceVariant.withValues(alpha: 0.25),
               strokeWidth: 1,
-              label: HorizontalLineLabel(
-                show: true,
-                alignment: Alignment.topRight,
-                padding: const EdgeInsets.only(bottom: 2),
-                style: labelStyle,
-                labelResolver: (_) => switch (level) {
-                  RainIntensity.light => l10n.rainLight,
-                  RainIntensity.moderate => l10n.rainModerate,
-                  RainIntensity.heavy => l10n.rainHeavy,
-                },
-              ),
             ),
       ],
       verticalLines: [

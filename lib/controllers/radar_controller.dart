@@ -66,14 +66,23 @@ class RadarController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Moves along with the time, unless the user picked one.
+  /// When the user last played or moved the radar.
+  DateTime? _usedAt;
+
+  /// Moves along with the time. A time the user picked stays for a while.
   void followNow(DateTime now) {
+    if (!isPlaying &&
+        (_usedAt == null || now.difference(_usedAt!) > _pickedTimeStays)) {
+      _followsNow = true;
+    }
     if (!_followsNow || _frames.isEmpty) return;
     final index = _findClosestFrameIndex(_frames, now);
     if (index == _currentIndex) return;
     _currentIndex = index;
     notifyListeners();
   }
+
+  static const Duration _pickedTimeStays = Duration(minutes: 2);
 
   /// Starts or resumes periodic playback.
   void play() {
@@ -103,6 +112,7 @@ class RadarController extends ChangeNotifier {
   /// Pauses playback and cancels any active timer.
   void pause() {
     if (_timer == null) return;
+    _usedAt = DateTime.now();
     _timer?.cancel();
     _timer = null;
     notifyListeners();
@@ -124,6 +134,7 @@ class RadarController extends ChangeNotifier {
     final closestIndex = _findClosestFrameIndex(_frames, target);
     final wasPlaying = isPlaying;
     _followsNow = false;
+    _usedAt = DateTime.now();
     _currentIndex = closestIndex;
     if (wasPlaying) {
       _timer?.cancel();

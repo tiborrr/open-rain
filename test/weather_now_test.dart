@@ -40,6 +40,19 @@ void main() {
     expect(codeNow(1, 0), 1);
   });
 
+  test('rain only the radar sees is snow when it freezes', () {
+    final now = DateTime.now().toUtc();
+    final cold = fakeWeather(temperature: -2).copyWith(
+      minutely: MinutelyForecast(
+        times: [now, now.add(const Duration(minutes: 5))],
+        precipitation: [1, 1],
+        isRadar: true,
+      ),
+    );
+    expect(cold.codeNow(now), 71);
+    expect(cold.typeAt(now), PrecipitationType.snow);
+  });
+
   test('the model keeps what the radar cannot tell', () {
     expect(codeNow(73, 1), 73, reason: 'snow');
     expect(codeNow(95, 0), 95, reason: 'thunderstorm');
@@ -87,7 +100,8 @@ void main() {
       ).hourlyFrom(now);
       expect((hourly.weatherCodes[12], hourly.rainChanceAt(12)), (3, 0));
       expect((hourly.weatherCodes[13], hourly.rainChanceAt(13)), (63, null));
-      expect(hourly.weatherCodes[14], 61, reason: 'only half on the radar');
+      // The radar ends at 14:30, in the rain.
+      expect((hourly.weatherCodes[14], hourly.rainChanceAt(14)), (61, null));
       expect((hourly.weatherCodes[15], hourly.rainChanceAt(15)), (61, 60));
     });
 
@@ -107,6 +121,23 @@ void main() {
         ),
       );
       expect(drizzle.hourlyFrom(now).weatherCodes[12], 51);
+    });
+
+    test('a dry end of the radar leaves the rest of the hour to the model', () {
+      final hourly = weather(
+        hours: {14: (61, 60, 1)},
+        radar: List.filled(24, 0),
+      ).hourlyFrom(now);
+      expect((hourly.weatherCodes[14], hourly.rainChanceAt(14)), (61, 60));
+    });
+
+    test('rain on the radar today is no longer a chance', () {
+      final daily = weather(
+        hours: {12: (3, 10, 0)},
+        radar: [for (var i = 0; i < 24; i++) i < 6 ? 3.0 : 0.0],
+      ).dailyFrom(now);
+      expect(daily.rainChances, [null, 40]);
+      expect(daily.precipitationSums.first, closeTo(1.5, 0.01));
     });
 
     test('today is about the rest of the day', () {

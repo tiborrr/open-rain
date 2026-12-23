@@ -20,6 +20,13 @@ class SevereAlertCard extends StatelessWidget {
         l10n.iceAlertTitle,
         l10n.iceAlertMessage,
       ),
+      WeatherAlertKind.thunderstorm => (
+        Icons.thunderstorm_outlined,
+        Theme.of(context).colorScheme.errorContainer,
+        Theme.of(context).colorScheme.onErrorContainer,
+        l10n.stormAlertTitle,
+        l10n.stormAlertMessage,
+      ),
       WeatherAlertKind.heavyRain => (
         Icons.warning_amber_rounded,
         Theme.of(context).colorScheme.errorContainer,

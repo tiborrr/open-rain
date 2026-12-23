@@ -81,6 +81,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _viewModel?.poll();
+      _radarController.followNow(DateTime.now());
       // The user may come back from the system's notification settings.
       context.read<RainAlertsController>().load();
     }
@@ -223,12 +224,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// From this width cards stand next to each other.
+  static const double _wideWidth = 700;
+
   Widget _buildDashboard(
     BuildContext context,
     HomeViewModel vm,
     WeatherData weather,
   ) {
     final now = DateTime.now().toUtc();
+    final isWide = MediaQuery.sizeOf(context).width >= _wideWidth;
+    final conditions = CurrentConditionsCard(
+      current: weather.current,
+      heading: _conditionsHeading(context, weather),
+      units: vm.units,
+      weatherCode: weather.codeNow(now),
+      radarMmPerHour: weather.minutely.isRadar
+          ? weather.minutely.intensityAt(now)
+          : null,
+    );
+    final airQuality = switch (weather.airQuality) {
+      final airQuality? => AirQualityCard(airQuality: airQuality),
+      null => null,
+    };
     final refreshing = vm.loadDashboard.running || vm.isUserRefreshPending;
 
     return RefreshIndicator(
@@ -269,6 +287,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               isLoading: vm.isRadarLoading && vm.radarFrames.isEmpty,
               utcOffset: weather.utcOffset,
               onUseOwnKey: _showSettings,
+              isTall: isWide,
             ),
             PrecipitationChart(
               forecast: weather.minutely,
@@ -283,15 +302,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               offer,
             ],
             const SizedBox(height: 24),
-            CurrentConditionsCard(
-              current: weather.current,
-              heading: _conditionsHeading(context, weather),
-              units: vm.units,
-              weatherCode: weather.codeNow(now),
-              radarMmPerHour: weather.minutely.isRadar
-                  ? weather.minutely.intensityAt(now)
-                  : null,
-            ),
+            if (isWide && airQuality != null)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: conditions),
+                  const SizedBox(width: 16),
+                  Expanded(child: airQuality),
+                ],
+              )
+            else
+              conditions,
             const SizedBox(height: 24),
             HourlyForecastList(
               forecast: weather.hourlyFrom(now),
@@ -305,9 +326,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               utcOffset: weather.utcOffset,
               units: vm.units,
             ),
-            if (weather.airQuality case final airQuality?) ...[
+            if (!isWide && airQuality != null) ...[
               const SizedBox(height: 16),
-              AirQualityCard(airQuality: airQuality),
+              airQuality,
             ],
             const AttributionFooter(),
           ],
@@ -416,6 +437,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           icon: Icons.location_off,
           message: l10n.locationUnavailable(vm.currentLocationName ?? ''),
           actions: [
+            // The app checks again when the user comes back.
+            if (!kIsWeb)
+              TextButton(
+                onPressed: Geolocator.openAppSettings,
+                child: Text(l10n.openSystemSettings),
+              ),
             TextButton(
               onPressed: _showSearchOverlay,
               child: Text(l10n.chooseCity),

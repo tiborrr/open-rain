@@ -64,11 +64,12 @@ void main() {
     required Finder Function() until,
     Locale locale = const Locale('en'),
     double textScale = 1,
+    double width = 390,
     Brightness brightness = Brightness.light,
   }) {
     testWidgets(name, (tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(390, 844);
+      tester.view.physicalSize = Size(width, 844);
       tester.platformDispatcher.localesTestValue = [locale];
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
       tester.platformDispatcher.platformBrightnessTestValue = brightness;
@@ -105,7 +106,7 @@ void main() {
           find.byType(Scrollable).first,
         );
         tester.view.physicalSize = Size(
-          390,
+          width,
           844 + page.position.maxScrollExtent,
         );
       }
@@ -134,6 +135,7 @@ void main() {
   }
 
   screen('rain', CannedWeather.rain, until: radar);
+  screen('rain_wide', CannedWeather.rain, until: radar, width: 1000);
   screen(
     'rain_dark',
     CannedWeather.rain,

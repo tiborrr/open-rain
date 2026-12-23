@@ -75,11 +75,16 @@ Future<RainForecast?> _check({
   required WeatherRepository weatherProvider,
   RadarProvider? radarProvider,
   DateTime? nowUtcOverride,
-}) => RainCheckRunner.check(
-  weatherProvider: weatherProvider,
-  radarProvider: radarProvider ?? _FakeRadar(),
-  nowUtcOverride: nowUtcOverride,
-);
+  bool isShown = true,
+}) async {
+  final forecast = await RainCheckRunner.check(
+    weatherProvider: weatherProvider,
+    radarProvider: radarProvider ?? _FakeRadar(),
+    nowUtcOverride: nowUtcOverride,
+  );
+  if (forecast != null && isShown) await RainCheckRunner.markNotified(forecast);
+  return forecast;
+}
 
 void main() {
   setUp(() {
@@ -221,6 +226,35 @@ void main() {
       );
       expect(shower?.untilStart, const Duration(minutes: 20));
       expect(shower?.duration, const Duration(minutes: 15));
+    });
+
+    test('each shower gets its own alert, once it was shown', () async {
+      await RainCheckRunner.saveLocation(52, 5);
+      // Rain 12:10-12:15 and again from 12:35.
+      Future<RainForecast?> checkAt(int minute, {bool isShown = true}) {
+        final rain = [
+          for (var i = minute ~/ 5 - 1; i < minute ~/ 5 + 13; i++)
+            i == 2 || i >= 7 ? 2.0 : 0.0,
+        ];
+        return _check(
+          weatherProvider: _FakeWeatherProvider(),
+          radarProvider: _FakeRadar(rain),
+          nowUtcOverride: now.add(Duration(minutes: minute)),
+          isShown: isShown,
+        );
+      }
+
+      expect(await checkAt(0, isShown: false), isNotNull);
+      expect(await checkAt(0), isNotNull, reason: 'it was not shown yet');
+      expect(await checkAt(5), isNull);
+      expect(
+        (await checkAt(15))?.startUtc,
+        now.add(const Duration(minutes: 35)),
+      );
+      expect(await checkAt(20), isNull);
+      // Elsewhere it is other rain.
+      await RainCheckRunner.saveLocation(53, 6);
+      expect(await checkAt(20), isNotNull);
     });
 
     test('the model adds snow, and the rain after the hour', () async {

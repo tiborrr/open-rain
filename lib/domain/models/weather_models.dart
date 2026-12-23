@@ -80,10 +80,16 @@ class WeatherData {
   PrecipitationType typeAt(DateTime utc) {
     final hour = hourly.indexAt(utc);
     final isNow = utc.difference(DateTime.now()).inMinutes < 5;
-    return PrecipitationType.ofCode(
-      isNow || hour == null ? current.weatherCode : hourly.weatherCodes[hour],
-    );
+    final (code, temperature) = isNow || hour == null
+        ? (current.weatherCode, current.temperature)
+        : (hourly.weatherCodes[hour], hourly.temperatures[hour]);
+    return code < _firstWetCode && temperature <= _snowMaxC
+        ? PrecipitationType.snow
+        : PrecipitationType.ofCode(code);
   }
+
+  /// What falls below this is probably snow, when only the radar sees it.
+  static const double _snowMaxC = 0.5;
 
   /// The weather code for now, made to agree with [minutely] when that comes
   /// from the radar: the model can miss a shower, or see one that is not there.
@@ -91,7 +97,11 @@ class WeatherData {
     final mmPerHour = minutely.isRadar ? minutely.intensityAt(utc) : null;
     return mmPerHour == null
         ? current.weatherCode
-        : _codeWithRadar(current.weatherCode, mmPerHour);
+        : _codeWithRadar(
+            current.weatherCode,
+            mmPerHour,
+            current.temperature,
+          );
   }
 
   /// [hourly], made to agree with the radar in the hours it covers and with
@@ -109,16 +119,31 @@ class WeatherData {
       final start = hourly.times[i];
       final end = start.add(const Duration(hours: 1));
       if (!end.isAfter(nowUtc)) continue;
-      final peak = minutely.peakBetween(
-        start.isAfter(nowUtc) ? start : nowUtc,
-        end,
-      );
+      final from = start.isAfter(nowUtc) ? start : nowUtc;
+      var peak = minutely.peakBetween(from, end);
+      final isWhole = peak != null;
+      final radarEnd = minutely.end;
+      if (minutely.isRadar &&
+          radarEnd != null &&
+          !start.isAfter(radarEnd) &&
+          end.isAfter(radarEnd)) {
+        // The radar stops in this hour. Rain at its end goes on in this hour;
+        // without it the model knows the rest better.
+        final lastStep = radarEnd.subtract(minutely.step);
+        peak = minutely.peakBetween(
+          from.isBefore(lastStep) ? from : lastStep,
+          radarEnd,
+        );
+        if ((peak ?? 0) < RainIntensity.dropsMinMmPerHour) peak = null;
+      }
       final isDry = (peak ?? 0) < RainIntensity.dropsMinMmPerHour;
       if (peak != null && minutely.isRadar) {
-        codes[i] = _codeWithRadar(code, peak);
+        codes[i] = _codeWithRadar(code, peak, hourly.temperatures[i]);
         // The radar sees the rain, so the model's chance says nothing more.
         chances[i] = isDry ? 0 : null;
-        if (isDry && i < amounts.length) amounts[i] = 0;
+        if (isWhole && i < amounts.length) {
+          amounts[i] = minutely.amountBetween(from, end);
+        }
       } else if (isDry &&
           code >= _firstWetCode &&
           PrecipitationType.ofCode(code) != PrecipitationType.ice &&
@@ -167,16 +192,24 @@ class WeatherData {
       rainChances: [
         for (final (i, chance) in daily.rainChances.indexed)
           i == today
-              ? rest
-                    // Rain on the radar has no chance of its own.
-                    .map((i) => hours.rainChanceAt(i) ?? chance ?? 0)
-                    .reduce(math.max)
+              // Rain on the radar is no longer a chance.
+              ? rest.any(
+                      (i) =>
+                          hours.weatherCodes[i] > _heaviestDrizzleCode &&
+                          hours.rainChanceAt(i) == null &&
+                          hourly.rainChanceAt(i) != null,
+                    )
+                    ? null
+                    : rest
+                          .map((i) => hours.rainChanceAt(i) ?? 0)
+                          .reduce(math.max)
               : chance,
       ],
     );
   }
 
   static const _overcastCode = 3;
+  static const _heaviestDrizzleCode = 57;
 
   /// Drizzle, and everything after it is wet too.
   static const _firstWetCode = 51;
@@ -184,18 +217,19 @@ class WeatherData {
   /// Thunderstorms, which the radar cannot rule out.
   static const _firstThunderCode = 95;
 
-  static int _codeWithRadar(int code, double mmPerHour) {
+  static int _codeWithRadar(int code, double mmPerHour, double temperature) {
     if (code >= _firstThunderCode) return code;
     final isWet = code >= _firstWetCode;
     if (mmPerHour < RainIntensity.dropsMinMmPerHour) {
       return isWet ? _overcastCode : code;
     }
     if (isWet) return code;
-    if (mmPerHour < RainIntensity.light.minMmPerHour) return 51;
+    final isSnow = temperature <= _snowMaxC;
+    if (mmPerHour < RainIntensity.light.minMmPerHour) return isSnow ? 71 : 51;
     return switch (RainIntensity.of(mmPerHour)) {
-      RainIntensity.light => 61,
-      RainIntensity.moderate => 63,
-      RainIntensity.heavy => 65,
+      RainIntensity.light => isSnow ? 71 : 61,
+      RainIntensity.moderate => isSnow ? 73 : 63,
+      RainIntensity.heavy => isSnow ? 75 : 65,
     };
   }
 
@@ -387,6 +421,16 @@ class MinutelyForecast {
     ].fold<double>(0, math.max);
   }
 
+  /// How much falls (mm) between [from] and [to].
+  double amountBetween(DateTime from, DateTime to) => [
+    for (final (i, time) in times.indexed)
+      if (time.isBefore(to) && time.add(step).isAfter(from))
+        precipitation[i] * step.inMinutes / 60,
+  ].fold(0, (sum, mm) => sum + mm);
+
+  /// When the last step is over, or `null` without steps.
+  DateTime? get end => times.lastOrNull?.add(step);
+
   PrecipitationType typeAt(int index) =>
       index < types.length ? types[index] : PrecipitationType.rain;
 
@@ -518,6 +562,9 @@ class DailyForecast {
 enum WeatherAlertKind {
   /// Freezing rain in the next 2 hours.
   ice,
+
+  /// A thunderstorm in the next 2 hours.
+  thunderstorm,
 
   /// Heavy rain in the next 2 hours.
   heavyRain,

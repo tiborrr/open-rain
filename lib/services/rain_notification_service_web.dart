@@ -58,7 +58,9 @@ class PlatformRainNotificationService implements RainAlertsPlatform {
     if (_timer == null) return;
     try {
       final forecast = await RainCheckRunner.check();
-      if (forecast != null) _show(forecast);
+      if (forecast == null) return;
+      _show(forecast);
+      await RainCheckRunner.markNotified(forecast);
     } catch (e, st) {
       debugPrint('Web rain check failed: $e\n$st');
     }
