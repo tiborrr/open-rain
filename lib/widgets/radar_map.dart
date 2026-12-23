@@ -363,16 +363,20 @@ class _RadarMapState extends State<RadarMap> {
                     ),
                     onPressed: () => setState(() => _isEnlarged = !_isEnlarged),
                   ),
-                  MapButton(
-                    tooltip: context.l10n.zoomIn,
-                    icon: const Icon(Icons.add, size: 20),
-                    onPressed: () => _zoom(1),
-                  ),
-                  MapButton(
-                    tooltip: context.l10n.zoomOut,
-                    icon: const Icon(Icons.remove, size: 20),
-                    onPressed: () => _zoom(-1),
-                  ),
+                  // Two fingers do this on a touch screen, where the small map
+                  // has little room.
+                  if (_isEnlarged || !_isTouch) ...[
+                    MapButton(
+                      tooltip: context.l10n.zoomIn,
+                      icon: const Icon(Icons.add, size: 20),
+                      onPressed: () => _zoom(1),
+                    ),
+                    MapButton(
+                      tooltip: context.l10n.zoomOut,
+                      icon: const Icon(Icons.remove, size: 20),
+                      onPressed: () => _zoom(-1),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -483,7 +487,9 @@ class _RadarMapState extends State<RadarMap> {
         if (_mountedFrameIds.contains(frame.frameId))
           AnimatedOpacity(
             key: ValueKey(frame.frameId),
-            duration: _fade,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : _fade,
             opacity:
                 frame == shown && _stateOf(frame) != RadarImageState.missing
                 ? (BasemapLayer.isTransparent ? 0.9 : 0.7)
@@ -636,11 +642,11 @@ class _RadarLegend extends StatelessWidget {
       // Colours: the chart below says the same in words and numbers.
       child: ExcludeSemantics(
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final (from, color) in RadarPalette.of(
+            for (final (i, (from, color)) in RadarPalette.of(
               theme.brightness,
-            ).legend)
+            ).legend.indexed)
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -652,11 +658,28 @@ class _RadarLegend extends StatelessWidget {
                       style: style,
                       textScaler: scaler,
                     ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        // The words of the chart, about where they start.
+                        switch (i) {
+                          1 => l10n.rainLight,
+                          3 => l10n.rainModerate,
+                          4 => l10n.rainHeavy,
+                          _ => '',
+                        },
+                        style: style,
+                        textScaler: scaler,
+                      ),
+                    ),
                   ],
                 ),
               ),
             const SizedBox(width: 4),
-            Text(units.rainRateUnit, style: style, textScaler: scaler),
+            Padding(
+              padding: EdgeInsets.only(top: scaler.scale(6) + 2),
+              child: Text(units.rainRateUnit, style: style, textScaler: scaler),
+            ),
           ],
         ),
       ),

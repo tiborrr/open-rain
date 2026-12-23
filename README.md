@@ -20,7 +20,7 @@ A Flutter weather app focused on precipitation, featuring an animated radar map 
 - **Current conditions**: temperature, feels-like, wind, gusts, rain intensity, humidity
 - **Hourly and 14-day forecast** with the chance and amount of rain
 - **Air quality index** (European AQI, PM2.5, ozone)
-- **Warnings** for freezing rain, thunderstorms, heavy rain and heat, derived from the Open-Meteo forecast
+- **Warnings** for freezing rain, thunderstorms, heavy rain and heat, derived from Open-Meteo's forecast and, for heavy rain, the radar
 - **Your location or any city**, with recent places
 - Metric or US units; light and dark theme; English, Dutch, German and French
 - Works without an API key via anonymous KNMI access

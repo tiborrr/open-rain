@@ -212,6 +212,17 @@ class _RainAlertsSetting extends StatelessWidget {
                   ? l10n.rainAlertsForDevice(place)
                   : l10n.rainAlertsFor(place),
             ),
+          if (alerts.lastChecked case final checked?)
+            Text(
+              l10n.rainAlertsChecked(
+                // On the user's own clock, whatever the place.
+                ClockFormat.of(context).at(
+                  checked,
+                  utcOffset: DateTime.now().timeZoneOffset,
+                  nowUtc: DateTime.now().toUtc(),
+                ),
+              ),
+            ),
           if (alerts.otherPlace case final other?)
             TextButton(
               onPressed: alerts.moveHere,

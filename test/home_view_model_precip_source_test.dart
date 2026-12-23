@@ -115,6 +115,7 @@ class _KnmiStyleRadar extends RadarProvider {
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
+    bool forceRefresh = false,
   }) async => Result.ok(
     MinutelyForecast(
       times: [DateTime.utc(2024, 4, 2, 12), DateTime.utc(2024, 4, 2, 13)],
@@ -129,6 +130,7 @@ class _NoKnmiSeriesRadar extends _KnmiStyleRadar {
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
+    bool forceRefresh = false,
   }) async => const Result.ok(null);
 }
 

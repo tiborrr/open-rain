@@ -3,26 +3,12 @@ import '../domain/models/radar_layer_config.dart';
 import '../domain/models/weather_models.dart';
 import '../utils/result.dart';
 
-/// Shared freshness policy for radar frame caches.
-///
-/// Upstream nowcasts publish roughly every 5–10 minutes
-/// and reject `TIME=` values older than ~30 minutes, so any cached frame
-/// list whose newest frame is older than [maxAge] can no longer produce
-/// valid tiles and must be refetched. Also used as the user-facing contract
-/// for "drop frames older than 30 min".
+/// KNMI makes a nowcast every 5 minutes. One that was measured longer than
+/// [maxAge] ago is worse than the model's forecast.
 abstract final class RadarFreshness {
   RadarFreshness._();
 
   static const Duration maxAge = Duration(minutes: 30);
-
-  /// True when [frames] contain no frame within [maxAge] of [now].
-  static bool isStale(List<RadarFrame> frames, DateTime now) {
-    if (frames.isEmpty) return true;
-    final newest = frames
-        .map((f) => f.time)
-        .reduce((a, b) => a.isAfter(b) ? a : b);
-    return now.difference(newest) > maxAge;
-  }
 }
 
 /// Source of radar imagery + optional point precipitation lookups.
@@ -36,9 +22,8 @@ abstract class RadarProvider {
   /// Implementations must:
   /// * bypass any on-disk cache when [forceRefresh] is true (user-initiated
   ///   reloads cannot keep serving yesterday's frames);
-  /// * treat a cached payload whose newest frame is older than
-  ///   [RadarFreshness.maxAge] as stale and re-fetch, otherwise the KNMI
-  ///   nowcast layer rejects the expired `TIME` and tiles stop rendering.
+  /// * return no frames when the newest nowcast is older than
+  ///   [RadarFreshness.maxAge], so that old rain never looks current.
   Future<Result<List<RadarFrame>>> fetchRadarFrames({
     bool forceRefresh = false,
   });
@@ -47,11 +32,12 @@ abstract class RadarProvider {
 
   /// Optional: pull a precipitation time series for [lat]/[lon] aligned to
   /// the available [frames]. Returns `Ok(null)` when the provider does not
-  /// support it.
+  /// support it. [forceRefresh] skips the saved series.
   Future<Result<MinutelyForecast?>> fetchPrecipitationSeries({
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
+    bool forceRefresh = false,
   }) =>
       Future.value(const Result.ok(null));
 

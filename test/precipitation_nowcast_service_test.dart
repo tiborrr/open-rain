@@ -34,6 +34,7 @@ class _FakeRadarProvider extends RadarProvider {
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
+    bool forceRefresh = false,
   }) async {
     if ((lat - 52.3676).abs() < 0.0001 && (lon - 4.9041).abs() < 0.0001) {
       return Result.ok(centerForecast);

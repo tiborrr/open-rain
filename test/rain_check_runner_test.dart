@@ -59,6 +59,7 @@ class _FakeRadar extends FakeRadarProvider {
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
+    bool forceRefresh = false,
   }) async => Result.ok(
     mmPerHour == null
         ? null

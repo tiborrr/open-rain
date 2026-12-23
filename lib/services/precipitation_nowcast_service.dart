@@ -26,10 +26,6 @@ class PrecipitationNowcastService {
   final RadarProvider _radarProvider;
   final WeatherRepository _weatherProvider;
 
-  /// KNMI measures every 5 minutes, so an older nowcast is worse than
-  /// Open-Meteo's forecast.
-  static const Duration _maxRadarAge = Duration(minutes: 30);
-
   /// The newest radar series, to use while the next one loads.
   ({double lat, double lon, MinutelyForecast series})? _lastRadar;
 
@@ -55,9 +51,9 @@ class PrecipitationNowcastService {
   }
 
   static MinutelyForecast? _ifRecent(MinutelyForecast? series) {
-    final fetchedAt = series?.fetchedAt;
-    return fetchedAt == null ||
-            DateTime.now().difference(fetchedAt) > _maxRadarAge
+    final issuedAt = series?.issuedAt;
+    return issuedAt == null ||
+            DateTime.now().difference(issuedAt) > RadarFreshness.maxAge
         ? null
         : series;
   }
@@ -176,6 +172,7 @@ class PrecipitationNowcastService {
           lat: lat,
           lon: lon,
           frames: allFrames,
+          forceRefresh: forceRefresh,
         );
         if (done()) return;
         frames = allFrames;
@@ -216,18 +213,20 @@ class PrecipitationNowcastService {
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
+    required bool forceRefresh,
   }) async {
     final result = await _radarProvider.fetchPrecipitationSeries(
       lat: lat,
       lon: lon,
       frames: frames,
+      forceRefresh: forceRefresh,
     );
     return switch (result) {
       Ok(:final value) when _isUsableForecast(value) => MinutelyForecast(
           times: value!.times,
           precipitation: value.precipitation,
           isRadar: true,
-          fetchedAt: value.fetchedAt ?? DateTime.now().toUtc(),
+          issuedAt: value.issuedAt ?? DateTime.now().toUtc(),
         ),
       Ok() => null,
       Err(:final error) => () {

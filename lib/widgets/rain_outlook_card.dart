@@ -11,9 +11,6 @@ import '../utils/precipitation_name.dart';
 import '../utils/rain_intensity_scale.dart';
 import '../utils/weather_units.dart';
 
-/// Below this chance (%) the headline says rain is possible, not that it comes.
-const _likelyChance = 50;
-
 /// The outlook in words, such as "Light rain from 11:05".
 String rainOutlookTitle(
   AppLocalizations l10n,
@@ -65,7 +62,7 @@ String weatherOutlookTitle(
     type: weather.typeAt(isLater ? outlook.start! : now),
     // The radar sees the rain coming, whatever the model's chance.
     isUncertain:
-        !weather.minutely.isRadar && chance != null && chance < _likelyChance,
+        !weather.minutely.isRadar && chance != null && chance < likelyRainChance,
   );
 }
 
@@ -107,7 +104,9 @@ class RainOutlookCard extends StatelessWidget {
       final next = nextLikelyRain(weather.hourly, afterUtc: outlook.horizon!);
       return next == null
           ? otherwise
-          : l10n.nextRainChance(formatTime(next.time), next.chance);
+          : (next.chance >= likelyRainChance
+                ? l10n.rainLikelyFrom
+                : l10n.nextRainChance)(formatTime(next.time), next.chance);
     }
 
     /// Such as "light rain until 14:35".
@@ -205,7 +204,7 @@ class RainOutlookCard extends StatelessWidget {
             color: isWet ? foreground : colors.onSurfaceVariant,
           ),
         ),
-        if (weather.minutely.fetchedAt ?? weather.updatedAt
+        if (weather.minutely.issuedAt ?? weather.updatedAt
             case final updated?) ...[
           const SizedBox(height: 4),
           Text(

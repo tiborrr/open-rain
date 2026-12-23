@@ -31,9 +31,11 @@ class KNMIService extends RadarProvider {
     String? wmsApiKey,
     KnmiApiClient? apiClient,
     CacheStore? cacheStore,
-  })  : _wmsApiKey = _sanitizeKey(wmsApiKey),
-        _client = apiClient ?? KnmiApiClient(),
-        _cache = cacheStore ?? CacheStore();
+    DateTime Function()? clock,
+  }) : _wmsApiKey = _sanitizeKey(wmsApiKey),
+       _client = apiClient ?? KnmiApiClient(),
+       _cache = cacheStore ?? CacheStore(),
+       _now = clock ?? DateTime.now;
 
   static const String _authenticatedHost =
       'https://api.dataplatform.knmi.nl/wms/adaguc-server';
@@ -44,6 +46,9 @@ class KNMIService extends RadarProvider {
   String? get wmsApiKey => _wmsApiKey;
   final KnmiApiClient _client;
   final CacheStore _cache;
+
+  /// The current time; only tests set it.
+  final DateTime Function() _now;
 
   String get _baseHost =>
       _wmsApiKey != null ? _authenticatedHost : _anonymousHost;
@@ -63,9 +68,9 @@ class KNMIService extends RadarProvider {
   /// Also true when KNMI cannot be reached to tell.
   @override
   Future<bool> acceptsKey(String key) => _client.acceptsKey(
-        Uri.parse('$_authenticatedHost$_capabilitiesQuery'),
-        key.trim(),
-      );
+    Uri.parse('$_authenticatedHost$_capabilitiesQuery'),
+    key.trim(),
+  );
 
   static const String _capabilitiesQuery =
       '?SERVICE=WMS&REQUEST=GetCapabilities&DATASET=radar_forecast_2.0';
@@ -98,20 +103,15 @@ class KNMIService extends RadarProvider {
   }) async {
     try {
       var times = await _discoverAvailableTimes(forceRefresh: forceRefresh);
-      if (_isTimesStale(times)) {
-        // Cached entry still within its wall-clock TTL but its newest frame
-        // is already outside the usable window — the KNMI tile server will
-        // 404 on those TIME values. Nuke the cache and retry once.
+      if (_isOutdated(times)) {
+        // The saved list can be old. Ask once more.
         await _cache.invalidate(_capabilitiesCacheKey);
         times = await _discoverAvailableTimes(forceRefresh: true);
+        // KNMI answers, but has made no new nowcast for a while.
+        if (_isOutdated(times)) return const Result.ok([]);
       }
       if (times.isNotEmpty) {
-        return Result.ok(
-          _frames(
-            times,
-            issuedAt: times.last.subtract(KnmiRadarConstants.nowcastLength),
-          ),
-        );
+        return Result.ok(_frames(times, issuedAt: _nowcastOf(times)));
       }
     } catch (e) {
       debugPrint('KNMI WMS: capabilities discovery failed: $e');
@@ -120,16 +120,17 @@ class KNMIService extends RadarProvider {
     return Result.ok(_fallbackFrames());
   }
 
-  bool _isTimesStale(List<DateTime> times) {
-    if (times.isEmpty) return false;
-    final newest = times.reduce((a, b) => a.isAfter(b) ? a : b);
-    return DateTime.now().toUtc().difference(newest) >
-        RadarFreshness.maxAge;
-  }
+  /// The measurement behind [times], which run until the end of its nowcast.
+  static DateTime _nowcastOf(List<DateTime> times) =>
+      times.last.subtract(KnmiRadarConstants.nowcastLength);
+
+  bool _isOutdated(List<DateTime> times) =>
+      times.isNotEmpty &&
+      _now().difference(_nowcastOf(times)) > RadarFreshness.maxAge;
 
   List<RadarFrame> _fallbackFrames() {
     final stepMinutes = KnmiRadarConstants.fallbackFrameStep.inMinutes;
-    final now = DateTime.now().toUtc();
+    final now = _now().toUtc();
     final alignedNow = DateTime.utc(
       now.year,
       now.month,
@@ -198,12 +199,12 @@ class KNMIService extends RadarProvider {
         final response = await _client.get(uri, headers: _authHeaders);
         return switch (response) {
           KnmiSuccess(:final response) => [
-              for (final t in KnmiCapabilities.computeFrameTimes(
-                response.body,
-                nowUtc: DateTime.now().toUtc(),
-              ))
-                t.toIso8601String(),
-            ],
+            for (final t in KnmiCapabilities.computeFrameTimes(
+              response.body,
+              nowUtc: _now().toUtc(),
+            ))
+              t.toIso8601String(),
+          ],
           _ => throw Exception('GetCapabilities failed: $response'),
         };
       },
@@ -224,29 +225,46 @@ class KNMIService extends RadarProvider {
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
+    bool forceRefresh = false,
   }) async {
     if (frames.isEmpty) return const Result.ok(null);
     // Outside the radar's reach "no rain" would mean "not measured".
     if (!KnmiRadarConstants.covers(lat, lon)) return const Result.ok(null);
 
     try {
+      final key = _seriesKey(
+        lat,
+        lon,
+        // Only the coming hour, for the alerts: too short for the chart.
+        isHour: frames.length <= _hourFrames,
+      );
+      var isHalf = false;
       final cached = await _cache.getOrFetchDated(
-        key: _seriesKey(
-          lat,
-          lon,
-          // Only the coming hour, for the alerts: too short for the chart.
-          isHour: frames.length <= _hourFrames,
-        ),
+        key: key,
+        forceRefresh: forceRefresh,
         expiresAt: CacheExpiration.alignedNext(
           KnmiRadarConstants.cacheExpirationIntervalMinutes,
           KnmiRadarConstants.cacheExpirationDelayMinutes,
         ),
-        fetch: () => _fetchGfiSeriesRaw(lat: lat, lon: lon, frames: frames),
+        fetch: () async {
+          final parts = await _fetchGfiParts(
+            lat: lat,
+            lon: lon,
+            frames: frames,
+          );
+          isHalf = parts.contains(null);
+          return [for (final part in parts) ...?part];
+        },
       );
-      // After a failed request this is the last series, which gets outdated.
+      // Good enough for now, but ask for the other half at the next load.
+      if (isHalf) await _cache.write(key, cached.data, _now());
+      final series = _parseSeries(cached);
+      // After a failed request this is the last series, which gets outdated. So
+      // does the newest one when KNMI stops making them.
       final isOld =
-          DateTime.now().difference(cached.savedAt) > RadarFreshness.maxAge;
-      return Result.ok(isOld ? null : _parseSeries(cached));
+          series != null &&
+          _now().difference(series.issuedAt!) > RadarFreshness.maxAge;
+      return Result.ok(isOld ? null : series);
     } on Exception catch (e) {
       return Result.err(e);
     } catch (e) {
@@ -279,14 +297,15 @@ class KNMIService extends RadarProvider {
             times: series.times,
             precipitation: series.precipitation,
             isRadar: true,
-            fetchedAt: cached.savedAt.toUtc(),
+            // The first step is the measurement itself.
+            issuedAt: series.times.first,
           );
   }
 
-  /// Both halves of the series, or the one that came through: that is still
-  /// the whole time span, in steps of 10 minutes. Throws when both failed, so
-  /// the cache keeps the last series.
-  Future<dynamic> _fetchGfiSeriesRaw({
+  /// Both halves of the series. One may be `null`: the other still covers the
+  /// whole time span, in steps of 10 minutes. Throws when both failed, so the
+  /// cache keeps the last series.
+  Future<List<List<dynamic>?>> _fetchGfiParts({
     required double lat,
     required double lon,
     required List<RadarFrame> frames,
@@ -307,9 +326,13 @@ class KNMIService extends RadarProvider {
           ),
         ),
     ]);
-    final series = [for (final a in answers.whereType<List<dynamic>>()) ...a];
-    if (series.isEmpty) throw Exception('KNMI gave no rain series');
-    return series;
+    final parts = [
+      for (final a in answers) a is List<dynamic> && a.isNotEmpty ? a : null,
+    ];
+    if (parts.every((p) => p == null)) {
+      throw Exception('KNMI gave no rain series');
+    }
+    return parts;
   }
 
   Future<dynamic> _fetchGfi(Uri uri) async {

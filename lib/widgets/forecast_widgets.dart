@@ -115,7 +115,7 @@ class HourlyForecastList extends StatelessWidget {
             const SizedBox(height: 2),
             _RainChance(
               forecast.rainChanceAt(index),
-              isOnRadar: forecast.onRadar.contains(index),
+              radarCode: forecast.onRadar.contains(index) ? code : null,
             ),
             const SizedBox(height: 6),
             Text(
@@ -131,22 +131,37 @@ class HourlyForecastList extends StatelessWidget {
   }
 }
 
-/// The chance of rain, or that the radar sees it. An empty line of the same
-/// height when the chance is small.
+/// The chance of rain, or just "Rain" when the radar sees it. An empty line of
+/// the same height when the chance is small.
 class _RainChance extends StatelessWidget {
-  const _RainChance(this.chance, {required this.isOnRadar});
+  const _RainChance(this.chance, {required this.radarCode});
 
   final int? chance;
-  final bool isOnRadar;
+
+  /// The weather code, when that comes from the radar.
+  final int? radarCode;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
-    final chance = this.chance;
-    final shown = chance != null && chance >= _minShownRainChance;
+    final (text, label) = switch ((radarCode, chance)) {
+      (final code?, _) => switch (PrecipitationType.ofCode(code)) {
+        PrecipitationType.snow => (
+          l10n.snowShort,
+          '${l10n.snowShort}, ${l10n.seenOnRadar}',
+        ),
+        _ => (l10n.rainShort, '${l10n.rainShort}, ${l10n.seenOnRadar}'),
+      },
+      (_, final chance?) when chance >= _minShownRainChance => (
+        WeatherUtils.formatPercent(l10n, chance),
+        l10n.rainChance(chance),
+      ),
+      _ => ('', null),
+    };
     return Text(
-      isOnRadar ? context.l10n.rainOnRadar : (shown ? '$chance%' : ''),
-      semanticsLabel: shown ? context.l10n.rainChance(chance) : null,
+      text,
+      semanticsLabel: label,
       style: theme.textTheme.bodySmall?.copyWith(
         fontWeight: FontWeight.w600,
         color: theme.colorScheme.primary,
@@ -262,18 +277,21 @@ class _DailyForecastListState extends State<DailyForecastList> {
     );
     final chance = _RainChance(
       forecast.rainChanceAt(index),
-      isOnRadar: forecast.onRadar.contains(index),
+      radarCode: forecast.onRadar.contains(index) ? code : null,
     );
-    final rain = Row(
-      mainAxisSize: MainAxisSize.min,
+    final rain = Wrap(
+      spacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         // Not in the narrow column of large text: that has no columns.
         if (isLargeText)
           chance
         else
-          SizedBox(width: scaler.scale(40), child: chance),
+          ConstrainedBox(
+            constraints: BoxConstraints(minWidth: scaler.scale(40)),
+            child: chance,
+          ),
         if (sum != null && sum >= 0.1) ...[
-          const SizedBox(width: 8),
           Text(
             widget.units.rain(l10n, sum),
             style: theme.textTheme.bodySmall?.copyWith(

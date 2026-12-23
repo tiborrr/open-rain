@@ -162,23 +162,26 @@ class RainOutlook {
   }
 }
 
-/// The first hour in the 24 after [afterUtc] with a real chance of rain, for
-/// when it is dry until then. An hour that already started counts from
-/// [afterUtc].
+/// The next rain in the 24 hours after [afterUtc], for when it is dry until
+/// then: the first hour in which it is likely, or else the first with a real
+/// chance. An hour that already started counts from [afterUtc].
 ({DateTime time, int chance})? nextLikelyRain(
   HourlyForecast hourly, {
   required DateTime afterUtc,
-  int minChance = littleRainChance,
 }) {
   final until = afterUtc.add(const Duration(hours: 24));
-  for (var i = 0; i < hourly.times.length; i++) {
-    final time = hourly.times[i];
+  ({DateTime time, int chance})? possible;
+  for (final (i, time) in hourly.times.indexed) {
     if (!time.add(const Duration(hours: 1)).isAfter(afterUtc)) continue;
     if (time.isAfter(until)) break;
-    final chance = hourly.rainChanceAt(i);
-    if (chance != null && chance >= minChance) {
-      return (time: time.isBefore(afterUtc) ? afterUtc : time, chance: chance);
-    }
+    final chance = hourly.rainChanceAt(i) ?? 0;
+    if (chance < littleRainChance) continue;
+    final hour = (
+      time: time.isBefore(afterUtc) ? afterUtc : time,
+      chance: chance,
+    );
+    if (chance >= likelyRainChance) return hour;
+    possible ??= hour;
   }
-  return null;
+  return possible;
 }

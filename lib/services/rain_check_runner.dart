@@ -49,6 +49,7 @@ abstract final class RainCheckRunner {
   static const String _kNameKey = 'rain_check_last_name';
   static const String _kFollowsDeviceKey = 'rain_alerts_follow_device';
   static const String _kAlertsEnabledKey = 'rain_alerts_enabled';
+  static const String _kCheckedKey = 'rain_alerts_last_checked_ms';
   static const String _kQuietKey = 'rain_alerts_quiet_at_night';
   static const String _kAlertsOfferedKey = 'rain_alerts_offered';
   static const String _kLastShowerKey = 'rain_check_last_shower';
@@ -87,6 +88,14 @@ abstract final class RainCheckRunner {
 
   static Future<void> setAlertsEnabled(bool enabled) =>
       _prefs.setBool(_kAlertsEnabledKey, enabled);
+
+  /// When a check last got an answer (UTC), or `null` when none did.
+  static Future<DateTime?> lastChecked() async {
+    final ms = await _prefs.getInt(_kCheckedKey);
+    return ms == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+  }
 
   /// Whether the user wants no alerts at night.
   static Future<bool> isQuietAtNight() async =>
@@ -160,6 +169,7 @@ abstract final class RainCheckRunner {
     // The radar first, like the headline in the app.
     final minutely = radar == null ? model : _withModel(radar, model);
     if (minutely == null) return null;
+    await _prefs.setInt(_kCheckedKey, now.millisecondsSinceEpoch);
     final forecast = RainForecastAnalyzer.analyze(
       minutely: minutely,
       nowUtc: now,

@@ -99,8 +99,18 @@ void main() {
       rainChances: [90, 10, null, 45, 80],
     );
     final next = nextLikelyRain(hourly, afterUtc: _at(60));
-    expect(next?.time, _start.add(const Duration(hours: 3)));
-    expect(next?.chance, 45);
+    expect(next?.time, _start.add(const Duration(hours: 4)));
+    expect(next?.chance, 80, reason: 'likely rain before a small chance');
+    final possible = nextLikelyRain(
+      HourlyForecast(
+        times: hourly.times,
+        temperatures: hourly.temperatures,
+        weatherCodes: hourly.weatherCodes,
+        rainChances: [90, 10, null, 45, 30],
+      ),
+      afterUtc: _at(60),
+    );
+    expect(possible?.chance, 45);
     expect(littleRainChance, 20, reason: '"little chance" is below 20%');
     expect(
       nextLikelyRain(hourly, afterUtc: _start.add(const Duration(hours: 5))),

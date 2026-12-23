@@ -14,6 +14,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 void main() {
+  _knmiFeedTests();
   _savedSeriesTests();
 
   test('Open-Meteo minutely_15 sums become mm/h', () {
@@ -58,6 +59,7 @@ void main() {
     final asked = <Uri>[];
     final service = KNMIService(
       cacheStore: _NoCache(),
+      clock: () => DateTime.utc(2026, 12, 23, 10, 8),
       apiClient: KnmiApiClient(
         httpClient: MockClient((request) async {
           final query = request.url.queryParameters;
@@ -153,6 +155,98 @@ void _savedSeriesTests() {
       ],
     );
     expect((result as Ok<MinutelyForecast?>).value?.precipitation, [1.5]);
+  });
+}
+
+const _stalledCapabilities = '''
+<WMS_Capabilities><Capability><Layer><Layer>
+<Name>precipitation_nowcast</Name>
+<Dimension name="time">2026-12-23T08:00:00Z/2026-12-23T12:00:00Z/PT5M</Dimension>
+</Layer></Layer></Capability></WMS_Capabilities>''';
+
+/// The newest nowcast is of 10:00 and runs until 12:00.
+void _knmiFeedTests() {
+  late int seriesRequests;
+  late bool failsHalf;
+  setUp(() {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    seriesRequests = 0;
+    failsHalf = false;
+  });
+
+  KNMIService knmiAt(int hour, int minute) => KNMIService(
+    clock: () => DateTime.utc(2026, 12, 23, hour, minute),
+    apiClient: KnmiApiClient(
+      httpClient: MockClient((request) async {
+        final query = request.url.queryParameters;
+        if (query['REQUEST'] == 'GetCapabilities') {
+          return http.Response(_stalledCapabilities, 200);
+        }
+        seriesRequests++;
+        final times = query['TIME']!.split(',');
+        if (failsHalf && times.first.contains(':05:')) {
+          return http.Response('', 500);
+        }
+        return http.Response(
+          json.encode([
+            {
+              'data': {
+                query['DIM_reference_time']: {for (final t in times) t: '1'},
+              },
+            },
+          ]),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    ),
+  );
+
+  Future<List<RadarFrame>> frames(KNMIService knmi) async =>
+      (await knmi.fetchRadarFrames() as Ok<List<RadarFrame>>).value;
+
+  Future<MinutelyForecast?> series(
+    KNMIService knmi, {
+    bool forceRefresh = false,
+  }) async =>
+      (await knmi.fetchPrecipitationSeries(
+                lat: 52,
+                lon: 5,
+                frames: KNMIService.nextHour(DateTime.utc(2026, 12, 23, 10, 6)),
+                forceRefresh: forceRefresh,
+              )
+              as Ok<MinutelyForecast?>)
+          .value;
+
+  test('when KNMI stops making nowcasts, the last one gets too old', () async {
+    final fresh = await frames(knmiAt(10, 10));
+    expect(fresh.last.issuedAt, DateTime.utc(2026, 12, 23, 10));
+    expect(await frames(knmiAt(10, 45)), isEmpty);
+
+    // Downloaded just now, but measured long ago.
+    expect(
+      (await series(knmiAt(10, 10)))!.issuedAt,
+      DateTime.utc(2026, 12, 23, 10),
+    );
+    expect(await series(knmiAt(10, 45)), isNull);
+  });
+
+  test('a refresh asks KNMI for a new series', () async {
+    final knmi = knmiAt(10, 10);
+    await series(knmi);
+    await series(knmi);
+    expect(seriesRequests, 2, reason: 'one per half, then from the cache');
+    await series(knmi, forceRefresh: true);
+    expect(seriesRequests, 4);
+  });
+
+  test('half a series is shown, but not kept', () async {
+    final knmi = knmiAt(10, 10);
+    failsHalf = true;
+    expect((await series(knmi))!.step, const Duration(minutes: 10));
+    failsHalf = false;
+    expect((await series(knmi))!.step, const Duration(minutes: 5));
   });
 }
 

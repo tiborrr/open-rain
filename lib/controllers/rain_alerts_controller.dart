@@ -37,6 +37,10 @@ class RainAlertsController extends ChangeNotifier {
   bool get followsDevice => _followsDevice;
   bool _followsDevice = false;
 
+  /// When the app last looked for rain (UTC). Read by [load].
+  DateTime? get lastChecked => _lastChecked;
+  DateTime? _lastChecked;
+
   /// No alerts at night.
   bool get isQuietAtNight => _isQuietAtNight;
   bool _isQuietAtNight = false;
@@ -100,6 +104,7 @@ class RainAlertsController extends ChangeNotifier {
     if (!_platform.isSupported) return;
     _place ??= await RainCheckRunner.readLocation();
     _followsDevice = await RainCheckRunner.followsDevice() ?? false;
+    _lastChecked = await RainCheckRunner.lastChecked();
     _isQuietAtNight = await RainCheckRunner.isQuietAtNight();
     final allowed = await _platform.hasPermission();
     var wanted = await RainCheckRunner.alertsEnabled();

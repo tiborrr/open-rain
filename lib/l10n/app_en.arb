@@ -949,8 +949,45 @@
   "@shrinkMap": {
     "description": "Map button that makes the map as high as before"
   },
-  "rainOnRadar": "Radar",
-  "@rainOnRadar": {
-    "description": "Short label in place of the chance of rain, when the radar sees the rain coming. At most 6 letters."
+  "rainLikelyFrom": "Rain likely from {time} ({chance}%)",
+  "@rainLikelyFrom": {
+    "description": "Under the headline \"Dry until …\": the next hour in which rain is likely.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "chance": {
+        "type": "int"
+      }
+    }
+  },
+  "rainShort": "Rain",
+  "@rainShort": {
+    "description": "In place of the chance of rain, when the radar sees rain coming. At most 7 letters."
+  },
+  "snowShort": "Snow",
+  "@snowShort": {
+    "description": "Like rainShort, for snow."
+  },
+  "seenOnRadar": "seen on the radar",
+  "@seenOnRadar": {
+    "description": "Screen readers, after \"Rain\" or \"Snow\" in the hourly and daily forecast."
+  },
+  "radarMeasured": "Measured",
+  "@radarMeasured": {
+    "description": "Below the time of the radar image: it was measured."
+  },
+  "radarForecast": "Forecast",
+  "@radarForecast": {
+    "description": "Below the time of the radar image: it is a forecast."
+  },
+  "rainAlertsChecked": "Last checked: {time}",
+  "@rainAlertsChecked": {
+    "description": "Settings: when the app last looked for rain in the background.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

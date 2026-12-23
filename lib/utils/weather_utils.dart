@@ -110,6 +110,10 @@ class WeatherUtils {
   /// Whole degrees, without the "-0" that rounding -0.4 would give.
   static String formatDegrees(double value) => '${value.round()}';
 
+  /// Whole percents in the language's notation (`68%`, `68 %`).
+  static String formatPercent(AppLocalizations l10n, int percent) =>
+      NumberFormat.percentPattern(l10n.localeName).format(percent / 100);
+
   /// A number with [digits] decimals in the language's notation (`1.2`,
   /// `1,2`).
   static String formatDecimal(AppLocalizations l10n, double value, int digits) =>

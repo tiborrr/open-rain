@@ -9,6 +9,9 @@ class RadarFrame {
   /// means that the image changed.
   final DateTime issuedAt;
 
+  /// Whether this is what the radar saw, not what it expects.
+  bool get isMeasured => !time.isAfter(issuedAt);
+
   const RadarFrame({
     required this.frameId,
     required this.time,

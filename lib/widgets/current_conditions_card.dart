@@ -61,7 +61,7 @@ class CurrentConditionsCard extends StatelessWidget {
       _ConditionStat(
         icon: Symbols.humidity_percentage_rounded,
         label: l10n.humidityLabel,
-        value: '${current.humidity}%',
+        value: WeatherUtils.formatPercent(l10n, current.humidity),
       ),
     ];
 

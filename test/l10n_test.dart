@@ -14,9 +14,9 @@ const _l10nDir = 'lib/l10n';
 
 /// Translations that are the same as English on purpose.
 const _sameAsEnglish = <String, Set<String>>{
-  'fr': {'ozone', 'radarTimeValue', 'rainOnRadar'},
-  'nl': {'recentPlaces', 'windLabel', 'radarTimeValue', 'rainOnRadar'},
-  'de': {'windLabel', 'radarTimeValue', 'rainOnRadar'},
+  'fr': {'ozone', 'radarTimeValue'},
+  'nl': {'recentPlaces', 'windLabel', 'radarTimeValue'},
+  'de': {'windLabel', 'radarTimeValue'},
 };
 
 /// Text in code that is the same in every language: names, units and

@@ -172,12 +172,10 @@ extension RadarFusion on WeatherData {
     };
   }
 
-  /// A chance (%) from which the forecast shows rain, also when the model's
-  /// own weather for the hour is dry: a plain cloud next to 90% is confusing.
-  static const _likelyRainChance = 50;
-
+  /// Likely rain is shown as rain, also when the model's own weather for the
+  /// hour is dry: a plain cloud next to 90% is confusing.
   static int _codeWithChance(int code, int? chance, double temperature) =>
-      code < _firstWetCode && (chance ?? 0) >= _likelyRainChance
+      code < _firstWetCode && (chance ?? 0) >= likelyRainChance
       ? (temperature <= _snowMaxC ? 71 : 51)
       : code;
 

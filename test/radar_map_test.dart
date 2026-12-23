@@ -146,13 +146,14 @@ void main() {
     await load(tester);
     final before = tester.getSize(find.byType(FlutterMap)).height;
     expect(find.byTooltip('Center map'), findsNothing);
+    expect(find.byTooltip('Zoom in'), findsNothing, reason: 'little room');
+    await tester.tap(find.byTooltip('Enlarge map'));
+    await tester.pump();
+    expect(tester.getSize(find.byType(FlutterMap)).height, greaterThan(before));
     await tester.tap(find.byTooltip('Zoom in'));
     await tester.pump();
     await tester.tap(find.byTooltip('Center map'));
     await tester.pump();
-    await tester.tap(find.byTooltip('Enlarge map'));
-    await tester.pump();
-    expect(tester.getSize(find.byType(FlutterMap)).height, greaterThan(before));
     await tester.tap(find.byTooltip('Shrink map'));
     await tester.pump();
     expect(tester.getSize(find.byType(FlutterMap)).height, before);

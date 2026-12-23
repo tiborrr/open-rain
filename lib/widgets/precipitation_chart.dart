@@ -193,13 +193,24 @@ class _ChartHeader extends StatelessWidget {
         // Not on the chart's line: the line would run through it, and it
         // would cover "now".
         if (controller.currentFrame case final frame? when hasRadar)
-          Text(
-            ClockFormat.of(context).time(frame.time.add(utcOffset)),
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: colors.primary,
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                ClockFormat.of(context).time(frame.time.add(utcOffset)),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: colors.primary,
+                ),
+              ),
+              Text(
+                frame.isMeasured ? l10n.radarMeasured : l10n.radarForecast,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         if (isWaiting)
           IconButton(

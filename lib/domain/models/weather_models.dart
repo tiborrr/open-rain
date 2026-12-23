@@ -19,6 +19,9 @@ enum PrecipitationType {
 /// Below this chance (%) the app calls rain unlikely.
 const littleRainChance = 20;
 
+/// From this chance (%) the app calls rain likely.
+const likelyRainChance = 50;
+
 class WeatherData {
   final CurrentWeather current;
   final HourlyForecast hourly;
@@ -238,12 +241,12 @@ class MinutelyForecast {
     required this.precipitation,
     this.types = const [],
     this.isRadar = false,
-    this.fetchedAt,
+    this.issuedAt,
   });
 
-  /// When this came from the network (UTC), if that differs from the rest of
-  /// the weather.
-  final DateTime? fetchedAt;
+  /// When the radar measured what this is based on (UTC), or `null` for the
+  /// model.
+  final DateTime? issuedAt;
 
   /// The intensity (mm/h) at [utc], or `null` outside the series.
   double? intensityAt(DateTime utc) {

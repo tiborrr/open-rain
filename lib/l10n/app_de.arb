@@ -175,5 +175,11 @@
   "zoomOut": "Verkleinern",
   "enlargeMap": "Größere Karte",
   "shrinkMap": "Kleinere Karte",
-  "rainOnRadar": "Radar"
+  "rainLikelyFrom": "Regen wahrscheinlich ab {time} ({chance} %)",
+  "rainShort": "Regen",
+  "snowShort": "Schnee",
+  "seenOnRadar": "auf dem Radar zu sehen",
+  "radarMeasured": "Gemessen",
+  "radarForecast": "Vorhersage",
+  "rainAlertsChecked": "Zuletzt nachgesehen: {time}"
 }
