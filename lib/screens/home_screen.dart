@@ -83,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      setState(() {});
       _viewModel?.poll();
       _radarController.followNow(DateTime.now());
       // The user may come back from the system's notification settings.
