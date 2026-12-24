@@ -1,5 +1,6 @@
 import 'dart:math' show Point;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -31,11 +32,11 @@ class KNMIService extends RadarProvider {
     String? wmsApiKey,
     KnmiApiClient? apiClient,
     CacheStore? cacheStore,
-    DateTime Function()? clock,
+    DateTime Function()? now,
   }) : _wmsApiKey = _sanitizeKey(wmsApiKey),
        _client = apiClient ?? KnmiApiClient(),
        _cache = cacheStore ?? CacheStore(),
-       _now = clock ?? DateTime.now;
+       _now = now ?? (() => clock.now());
 
   static const String _authenticatedHost =
       'https://api.dataplatform.knmi.nl/wms/adaguc-server';

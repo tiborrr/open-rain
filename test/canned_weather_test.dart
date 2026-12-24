@@ -165,7 +165,7 @@ void main() {
         for (final place in [cannedPlaces.first, cannedPlaces.last]) {
           final reason = '${weather.name} in ${place.timezone} at $moment';
           final answer = await forecast(
-            CannedServer(weather, clock: () => moment),
+            CannedServer(weather, now: () => moment),
             const {
               'hourly': 'temperature_2m,precipitation,weather_code',
               'daily':
@@ -229,7 +229,7 @@ void main() {
     Future<(double, String)> at(DateTime moment, String name) async {
       final place = cannedPlaces.firstWhere((p) => p.names['en']!.$1 == name);
       final answer = await forecast(
-        CannedServer(CannedWeather.dry, clock: () => moment),
+        CannedServer(CannedWeather.dry, now: () => moment),
         const {'hourly': 'is_day', 'forecast_days': '1'},
         lat: place.lat,
         lon: place.lon,
@@ -279,7 +279,7 @@ void main() {
     Future<http.Response> get(String url, {Map<String, String>? headers}) =>
         CannedServer(
           CannedWeather.rain,
-          clock: () => now,
+          now: () => now,
         ).client().get(Uri.parse(url), headers: headers);
     const openMeteo =
         'https://api.open-meteo.com/v1/forecast'

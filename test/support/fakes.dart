@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_weather/data/repositories/settings_repository.dart';
 import 'package:flutter_weather/domain/models/radar_frame.dart';
 import 'package:flutter_weather/domain/models/radar_layer_config.dart';
@@ -33,7 +34,7 @@ WeatherData fakeWeather({
   bool updateFailed = false,
   DateTime? updatedAt,
 }) {
-  final now = DateTime.now().toUtc();
+  final now = clock.now().toUtc();
   final hour = DateTime.utc(now.year, now.month, now.day, now.hour);
   final day = DateTime.utc(now.year, now.month, now.day);
   final values = rain ?? List.filled(24, 0.0);

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../domain/models/weather_models.dart';
@@ -73,7 +74,7 @@ class RainWidgetService implements RainWidgetPlatform {
       ),
       weather: weather,
       placeName: placeName,
-      nowUtc: DateTime.now().toUtc(),
+      nowUtc: clock.now().toUtc(),
     );
     await HomeWidget.saveWidgetData<String>(_contentKey, json.encode(content));
     await _draw();

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/models/radar_frame.dart';
@@ -130,7 +131,7 @@ class RadarController extends ChangeNotifier {
   /// Pauses playback and cancels any active timer.
   void pause() {
     if (_timer == null) return;
-    _usedAt = DateTime.now();
+    _usedAt = clock.now();
     _timer?.cancel();
     _timer = null;
     notifyListeners();
@@ -152,7 +153,7 @@ class RadarController extends ChangeNotifier {
     final closestIndex = _findClosestFrameIndex(_frames, target);
     final wasPlaying = isPlaying;
     _followsNow = false;
-    _usedAt = DateTime.now();
+    _usedAt = clock.now();
     _currentIndex = closestIndex;
     if (wasPlaying) {
       _timer?.cancel();

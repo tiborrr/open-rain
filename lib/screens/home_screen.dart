@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -65,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
     _clockTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       setState(() {});
-      _radarController.followNow(DateTime.now());
+      _radarController.followNow(clock.now());
       if (_isVisible) vm.pollIfIncomplete();
     });
   }
@@ -85,7 +86,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       setState(() {});
       _viewModel?.poll();
-      _radarController.followNow(DateTime.now());
+      _radarController.followNow(clock.now());
       // The user may come back from the system's notification settings.
       context.read<RainAlertsController>().load();
     }
@@ -109,7 +110,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (frames.isEmpty && _viewModel?.weatherData != null) return;
     if (listEquals(frames, _syncedFrames)) return;
     _syncedFrames = frames;
-    _radarController.updateFrames(frames, now: DateTime.now());
+    _radarController.updateFrames(frames, now: clock.now());
   }
 
   @override
@@ -244,7 +245,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     HomeViewModel vm,
     WeatherData weather,
   ) {
-    final now = DateTime.now().toUtc();
+    final now = clock.now().toUtc();
     final isWide = MediaQuery.sizeOf(context).width >= _wideWidth;
     final conditions = CurrentConditionsCard(
       current: weather.current,
@@ -508,7 +509,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   String _updateTime(BuildContext context, WeatherData weather) {
-    final now = DateTime.now().toUtc();
+    final now = clock.now().toUtc();
     return ClockFormat.of(
       context,
     ).at(weather.updatedAt ?? now, utcOffset: weather.utcOffset, nowUtc: now);
@@ -519,7 +520,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final updatedAt = weather.updatedAt;
     final isOld =
         updatedAt != null &&
-        DateTime.now().toUtc().difference(updatedAt) > const Duration(hours: 1);
+        clock.now().toUtc().difference(updatedAt) > const Duration(hours: 1);
     return isOld
         ? context.l10n.weatherAsOf(_updateTime(context, weather))
         : context.l10n.currentlyHeading;

@@ -59,7 +59,7 @@ void main() {
     final asked = <Uri>[];
     final service = KNMIService(
       cacheStore: _NoCache(),
-      clock: () => DateTime.utc(2026, 12, 23, 10, 8),
+      now: () => DateTime.utc(2026, 12, 23, 10, 8),
       apiClient: KnmiApiClient(
         httpClient: MockClient((request) async {
           final query = request.url.queryParameters;
@@ -176,7 +176,7 @@ void _knmiFeedTests() {
   });
 
   KNMIService knmiAt(int hour, int minute) => KNMIService(
-    clock: () => DateTime.utc(2026, 12, 23, hour, minute),
+    now: () => DateTime.utc(2026, 12, 23, hour, minute),
     apiClient: KnmiApiClient(
       httpClient: MockClient((request) async {
         final query = request.url.queryParameters;

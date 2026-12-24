@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
@@ -215,7 +216,7 @@ class LocationService implements LocationProvider {
 
     final last = await _lastKnownPosition();
     if (last != null &&
-        DateTime.now().difference(last.timestamp) < _maxPositionAge) {
+        clock.now().difference(last.timestamp) < _maxPositionAge) {
       return last;
     }
     try {

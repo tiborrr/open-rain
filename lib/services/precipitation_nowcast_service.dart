@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 import '../constants/knmi_radar_constants.dart';
@@ -53,7 +54,7 @@ class PrecipitationNowcastService {
   static MinutelyForecast? _ifRecent(MinutelyForecast? series) {
     final issuedAt = series?.issuedAt;
     return issuedAt == null ||
-            DateTime.now().difference(issuedAt) > RadarFreshness.maxAge
+            clock.now().difference(issuedAt) > RadarFreshness.maxAge
         ? null
         : series;
   }
@@ -116,7 +117,7 @@ class PrecipitationNowcastService {
       final radar = radarSeries;
       if (radar == null) return other;
       // A cached radar series can be over while Open-Meteo still looks ahead.
-      final now = DateTime.now().toUtc();
+      final now = clock.now().toUtc();
       bool isOver(MinutelyForecast f) =>
           f.times.isEmpty || f.times.last.add(f.step).isBefore(now);
       return isOver(radar) && !isOver(other) ? other : radar;
@@ -136,7 +137,7 @@ class PrecipitationNowcastService {
               minutely: minutely,
               hourly: weather!.hourly,
               currentAt: weather!.updatedAt,
-              nowUtc: DateTime.now().toUtc(),
+              nowUtc: clock.now().toUtc(),
             ),
           ),
           frames: _mapFrames(frames, minutely),
@@ -227,7 +228,7 @@ class PrecipitationNowcastService {
           times: value!.times,
           precipitation: value.precipitation,
           isRadar: true,
-          issuedAt: value.issuedAt ?? DateTime.now().toUtc(),
+          issuedAt: value.issuedAt ?? clock.now().toUtc(),
         ),
       Ok() => null,
       Err(:final error) => () {
