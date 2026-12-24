@@ -2,13 +2,14 @@ name: Release
 
 # Every push to main whose pubspec.yaml version has no GitHub release yet is
 # released: CI → builds → Google Play (production, open and internal testing) →
-# tag + GitHub release.
+# tag + GitHub release. On production it starts with a part of the users, and
+# rollout.yml gives it to the rest in the days after.
 # To ship, merge a version bump. The macOS zip is the one manual step: it is
 # built on the owner's MacBook, never on a GitHub runner, and attached to the
 # release afterwards with tool/release_macos.sh.
 #
 # Run it by hand to send the current main to Play's internal track (a rehearsal,
-# no GitHub release), or to retry production.
+# no GitHub release), or to retry production. A dry run publishes nothing.
 on:
   push:
     branches: [ main ]
@@ -19,6 +20,10 @@ on:
         type: choice
         options: [ internal, production ]
         default: internal
+      dry_run:
+        description: Only let Google check it, publish nothing
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,6 +49,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TRACK: ${{ inputs.track || 'production' }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           version=$(sed -nE 's/^version: *([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' pubspec.yaml)
           [ -n "$version" ] || { echo "::error::No x.y.z version in pubspec.yaml"; exit 1; }
@@ -52,7 +58,7 @@ jobs:
           # looking like "not released yet".
           releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
           build=true
-          if [ "$TRACK" = production ] && grep -qxF "$version" <<<"$releases"; then
+          if [ "$TRACK" = production ] && [ "$DRY_RUN" != true ] && grep -qxF "$version" <<<"$releases"; then
             build=false
             echo "::notice::$version is already released; nothing to do."
           fi
@@ -215,11 +221,16 @@ jobs:
     if: ${{ !cancelled() && !failure() && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     environment: playstore-release
+    concurrency:   # with rollout.yml
+      group: play
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write   # signs in to Google without a stored key
 
     steps:
+      - uses: actions/checkout@v7
+
       - uses: actions/download-artifact@v8
         with:
           name: android
@@ -230,17 +241,15 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
 
-      - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
-        with:
-          serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
-          packageName: com.casteleijn.openrain
-          releaseFiles: dist/open-rain-${{ needs.plan.outputs.version }}.aab
-          releaseName: ${{ needs.plan.outputs.version }}
-          # A release also replaces what is on open testing (beta) and internal
-          # testing, so no track is left behind on old code or permissions.
-          tracks: ${{ needs.plan.outputs.track == 'production' && 'production,beta,internal' || 'internal' }}
-          status: completed
+      - run: tool/play.py publish "dist/open-rain-$VERSION.aab" "$VERSION" "$TRACK"
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          TRACK: ${{ needs.plan.outputs.track }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          PLAY_TOKEN: ${{ steps.auth.outputs.access_token }}
 
   # ── GitHub Release ────────────────────────────────────────────────────────────
   # Last, because its existence is what marks a version as released: if Play
@@ -248,7 +257,7 @@ jobs:
   release:
     name: Create GitHub Release
     needs: [ plan, play ]
-    if: ${{ !cancelled() && !failure() && needs.play.result == 'success' && needs.plan.outputs.track == 'production' }}
+    if: ${{ !cancelled() && !failure() && needs.play.result == 'success' && needs.plan.outputs.track == 'production' && !inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
       contents: write   # creates the tag and release

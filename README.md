@@ -73,11 +73,13 @@ Play Console has no automatic upload for the texts and images: enter them there 
 
 ## Releasing
 
-Merge a new `version:` in `pubspec.yaml` to `main`. `release.yml` then runs CI, publishes the signed bundle to Google Play (production plus the open and internal testing tracks), and creates the tag and GitHub release. The build number after `+` is ignored; CI assigns it.
+Merge a new `version:` in `pubspec.yaml` to `main`. `release.yml` then runs CI, publishes the signed bundle to Google Play (the open and internal testing tracks, and 20% of the production users), and creates the tag and GitHub release. The build number after `+` is ignored; CI assigns it.
+
+The **Rollout** workflow gives a production release to 50% of the users from the first morning that it is a day old, and to everybody from the first morning that it is three days old. Run it by hand to `halt` a bad release, `resume` it, or `complete` an urgent fix at once. Halting stops new downloads; it takes the update away from nobody. A release that everybody has can only be halted in Play Console. The steps are in `tool/play.py`.
 
 macOS and iOS are built on a Mac, not in GitHub Actions. Once the GitHub release exists, run `tool/release_macos.sh` on a Mac to build the macOS app from the release tag and attach `open-rain-<version>-macos.zip` to the release.
 
-To rehearse, run the **Release** workflow by hand with the `internal` track. Google Play access is keyless (Workload Identity Federation), and the signing key lives in the `playstore-release` environment.
+To rehearse, run the **Release** workflow by hand with the `internal` track, or with `dry_run` to let Google check a production release without publishing it. Google Play access is keyless (Workload Identity Federation), and the signing key lives in the `playstore-release` environment.
 
 ## Attribution
 
