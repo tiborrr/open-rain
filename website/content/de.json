@@ -1,7 +1,7 @@
 {
   "name": "Deutsch",
   "locale": "de_DE",
-  "title": "Open Rain: Regenradar-App für die Niederlande",
+  "title": "Regenradar-App für die Niederlande, ohne Werbung | Open Rain",
   "description": "Lies in einem Satz, wann es regnet. Live-Regenradar des KNMI für die Niederlande und Umgebung, Regenwarnungen und Widget. Kostenlos und werbefrei.",
   "nav": [["#funktionen", "Was sie kann"], ["#privacy", "Datenschutz"], ["#fragen", "Fragen"]],
   "skip": "Zum Inhalt",
@@ -43,6 +43,7 @@
   "scaleTitle": "Wie stark regnet es? Lies es an der Farbe ab",
   "scaleText": "Das Radar misst Regen in Millimetern pro Stunde. Die App gibt diesen Zahlen einen Namen: leicht, mäßig oder stark.",
   "scale": [["0,1", "Ein paar Tropfen"], ["0,3", "Nieselregen"], ["1", "Leichter Regen, Jacke an"], ["3", "Mäßiger Regen, du wirst nass"], ["10", "Starker Regen, stell dich unter"], ["30", "Wolkenbruch"]],
+  "scaleLink": ["/de/regenradar-lesen/", "So liest du ein Regenradar"],
   "privacyTitle": "Dein Standort gehört dir",
   "privacy": [
     ["Keine Werbung, kein Tracking", "In der App stecken weder Werbenetzwerk noch Analysedienste. Es gibt auch nichts freizukaufen."],

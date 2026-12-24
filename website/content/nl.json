@@ -1,7 +1,7 @@
 {
   "name": "Nederlands",
   "locale": "nl_NL",
-  "title": "Open Rain: regenradar-app die zegt wanneer het regent",
+  "title": "Gratis regenradar-app zonder reclame | Open Rain",
   "description": "Lees in één zin wanneer het gaat regenen. Live KNMI-radar, regenmeldingen en een widget voor Android. Gratis, zonder reclame of account.",
   "nav": [["#functies", "Wat hij doet"], ["#privacy", "Privacy"], ["#vragen", "Vragen"]],
   "skip": "Naar de inhoud",
@@ -31,7 +31,8 @@
       "shot": "widget",
       "alt": "De widget van Open Rain: ‘Matige regen vanaf 15:35’ met een staafgrafiek van de neerslag",
       "title": "Het antwoord op je startscherm",
-      "text": "Zet de widget neer en je hoeft de app niet eens te openen. De tekst verandert vanzelf als de regen begint of stopt."
+      "text": "Zet de widget neer en je hoeft de app niet eens te openen. De tekst verandert vanzelf als de regen begint of stopt.",
+      "link": ["/regen-widget-android/", "Zo stel je de widget in"]
     },
     {
       "shot": "forecast",

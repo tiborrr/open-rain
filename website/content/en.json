@@ -1,7 +1,7 @@
 {
   "name": "English",
   "locale": "en_GB",
-  "title": "Open Rain: Dutch rain radar app that says when it rains",
+  "title": "Rain radar app for the Netherlands, without ads | Open Rain",
   "description": "Read in one sentence when it will rain. Live KNMI rain radar for the Netherlands, rain alerts and an Android widget. Free, no ads, no account.",
   "nav": [["#features", "What it does"], ["#privacy", "Privacy"], ["#questions", "Questions"]],
   "skip": "Skip to content",
@@ -31,7 +31,8 @@
       "shot": "widget",
       "alt": "The Open Rain widget: “Moderate rain from 15:35” with a bar chart of the rain",
       "title": "The answer on your home screen",
-      "text": "Add the widget and you don’t even have to open the app. Its text changes by itself when the rain starts or stops."
+      "text": "Add the widget and you don’t even have to open the app. Its text changes by itself when the rain starts or stops.",
+      "link": ["/en/rain-widget-android/", "How to set up the widget"]
     },
     {
       "shot": "forecast",
