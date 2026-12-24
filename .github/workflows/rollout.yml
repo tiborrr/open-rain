@@ -1,0 +1,54 @@
+name: Rollout
+
+# Gives a production release to more users every day (the steps are in
+# tool/play.py). Run it by hand to stop a bad release, or to give an urgent fix
+# to everybody at once.
+on:
+  schedule:
+    - cron: '17 8 * * *'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do with the release that is rolling out
+        type: choice
+        options: [ show, advance, halt, resume, complete ]
+        default: show
+      dry_run:
+        description: Only let Google check it
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  rollout:
+    name: ${{ inputs.action || 'advance' }}
+    runs-on: ubuntu-latest
+    environment: playstore-release
+    # A change on Play cancels every other one that is open. Not the group of
+    # the whole release: a halt must not wait for its builds.
+    concurrency:
+      group: play
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write   # signs in to Google without a stored key
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: auth
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
+      - run: tool/play.py rollout "$ACTION"
+        env:
+          ACTION: ${{ inputs.action || 'advance' }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          PLAY_TOKEN: ${{ steps.auth.outputs.access_token }}
+          GH_TOKEN: ${{ github.token }}
