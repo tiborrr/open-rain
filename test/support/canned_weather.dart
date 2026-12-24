@@ -181,6 +181,9 @@ enum CannedWeather {
   /// KNMI answers, but has made no new images for two hours.
   radarOutdated(nearRain: [(20, 80, 4)], fault: CannedFault.radarOutdated),
 
+  /// Rain from Open-Meteo, but KNMI never answers.
+  radarSlow(nearRain: [(20, 80, 4)], fault: CannedFault.radarSlow),
+
   /// Rain, no air quality, and no rain chance or amount for the last days.
   gaps(nearRain: [(20, 80, 4)], fault: CannedFault.gaps),
 
@@ -258,4 +261,12 @@ enum CannedFall {
   };
 }
 
-enum CannedFault { none, radarQuota, radarDown, radarOutdated, gaps, offline }
+enum CannedFault {
+  none,
+  radarQuota,
+  radarDown,
+  radarOutdated,
+  radarSlow,
+  gaps,
+  offline,
+}

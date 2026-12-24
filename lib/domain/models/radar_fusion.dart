@@ -16,9 +16,27 @@ extension RadarFusion on WeatherData {
     final (code, temperature) = isNow || hour == null
         ? (current.weatherCode, current.temperature)
         : (hourly.weatherCodes[hour], hourly.temperatures[hour]);
+    if (code < _firstWetCode && _iceCodeAround(hour) != null) {
+      return PrecipitationType.ice;
+    }
     return code < _firstWetCode && temperature <= _snowMaxC
         ? PrecipitationType.snow
         : PrecipitationType.ofCode(code);
+  }
+
+  /// The model's code for freezing rain in [hour], or in the one after or before
+  /// when nothing falls in [hour]. The radar can see it a little earlier or later
+  /// than the model, and then it is no snow, however cold it is.
+  int? _iceCodeAround(int? hour) {
+    if (hour == null) return null;
+    for (final i in [hour, hour + 1, hour - 1]) {
+      final code = hourly.weatherCodes.elementAtOrNull(math.max(i, 0));
+      if (code == null || code < _firstWetCode) continue;
+      return PrecipitationType.ofCode(code) == PrecipitationType.ice
+          ? code
+          : null;
+    }
+    return null;
   }
 
   /// What falls below this is probably snow, when only the radar sees it.
@@ -30,7 +48,12 @@ extension RadarFusion on WeatherData {
     final mmPerHour = minutely.isRadar ? minutely.intensityAt(utc) : null;
     return mmPerHour == null
         ? current.weatherCode
-        : _codeWithRadar(current.weatherCode, mmPerHour, current.temperature);
+        : _codeWithRadar(
+            current.weatherCode,
+            mmPerHour,
+            current.temperature,
+            iceCode: _iceCodeAround(hourly.indexAt(utc)),
+          );
   }
 
   /// [hourly], made to agree with the radar in the hours it covers and with
@@ -68,7 +91,12 @@ extension RadarFusion on WeatherData {
       }
       final isDry = (peak ?? 0) < RainIntensity.dropsMinMmPerHour;
       if (peak != null && minutely.isRadar) {
-        codes[i] = _codeWithRadar(code, peak, hourly.temperatures[i]);
+        codes[i] = _codeWithRadar(
+          code,
+          peak,
+          hourly.temperatures[i],
+          iceCode: _iceCodeAround(i),
+        );
         // The radar sees the rain, so the model's chance says nothing more.
         chances[i] = isDry ? 0 : null;
         if (!isDry) onRadar.add(i);
@@ -153,12 +181,18 @@ extension RadarFusion on WeatherData {
   /// Thunderstorms, which the radar cannot rule out.
   static const _firstThunderCode = 95;
 
-  static int _codeWithRadar(int code, double mmPerHour, double temperature) {
+  static int _codeWithRadar(
+    int code,
+    double mmPerHour,
+    double temperature, {
+    required int? iceCode,
+  }) {
     if (code >= _firstThunderCode) return code;
     final isWet = code >= _firstWetCode;
     if (mmPerHour < RainIntensity.dropsMinMmPerHour) {
       return isWet ? _overcastCode : code;
     }
+    if (!isWet && iceCode != null) return iceCode;
     // Real rain on the radar is more than the model's drizzle.
     final isDrizzle = code == 51 || code == 53 || code == 55;
     if (isWet &&

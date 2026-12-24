@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
@@ -19,8 +20,8 @@ void setUpWholeApp() {
   SharedPreferencesAsyncPlatform.instance =
       InMemorySharedPreferencesAsync.withData({
         'location_last_place': json.encode({
-          'lat': _utrecht['latitude'],
-          'lon': _utrecht['longitude'],
+          'lat': utrecht.lat,
+          'lon': utrecht.lon,
           'name': 'Utrecht',
         }),
         // The test device is American.
@@ -37,7 +38,7 @@ void setUpWholeApp() {
       (call) async => switch (call.method) {
         'isLocationServiceEnabled' => true,
         'checkPermission' || 'requestPermission' => 2, // while in use
-        _ => _utrecht,
+        _ => _position,
       },
     );
 }
@@ -65,7 +66,12 @@ Future<void> closeWholeApp(WidgetTester tester) async {
   (provider as KNMIService).close();
   RadarImageCache.instance.clear();
   await tester.pumpWidget(const SizedBox());
-  await runFor(tester, const Duration(milliseconds: 200));
+  // Until a request that KNMI never answers has timed out.
+  await runFor(
+    tester,
+    const Duration(seconds: 20),
+    step: const Duration(seconds: 1),
+  );
 }
 
 /// Grey where a device shows the map.
@@ -83,9 +89,40 @@ class _NoBasemapState extends MapLibreMapState {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-const _utrecht = {
-  'latitude': 52.0907,
-  'longitude': 5.1214,
+/// Where the device is.
+const utrecht = (lat: 52.0907, lon: 5.1214);
+
+final _position = {
+  'latitude': utrecht.lat,
+  'longitude': utrecht.lon,
   'timestamp': 0,
   'accuracy': 100.0,
 };
+
+/// Fails when a text lies over another text or over the rain chart. What the
+/// chart itself writes on its plot is not checked.
+void expectNoOverlap(WidgetTester tester, {String? reason}) {
+  final chart = find.byType(LineChart);
+  final inChart = find
+      .descendant(of: chart, matching: find.byType(RichText))
+      .evaluate()
+      .toSet();
+  final boxes = <(String, Rect)>[
+    ('the rain chart', tester.getRect(chart)),
+    for (final element in find.byType(RichText).evaluate())
+      if (!inChart.contains(element))
+        if ((element.widget as RichText).text.toPlainText() case final text
+            when text.trim().isNotEmpty)
+          (text, _rectOf(element.renderObject! as RenderBox)),
+  ];
+  final overlaps = [
+    for (final (i, (text, box)) in boxes.indexed)
+      for (final (other, otherBox) in boxes.skip(i + 1))
+        // Lines of text may touch.
+        if (box.deflate(1).overlaps(otherBox.deflate(1))) '"$text" and "$other"',
+  ];
+  expect(overlaps, isEmpty, reason: reason);
+}
+
+Rect _rectOf(RenderBox box) =>
+    MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
