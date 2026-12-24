@@ -54,6 +54,14 @@ class CannedServer {
           '/wms/adaguc-server',
         ) =>
           await _knmi(request),
+        (
+          'feeds.meteoalarm.org',
+          '/feeds/meteoalarm-legacy-atom-netherlands',
+        ) =>
+          _meteoAlarmFeed(),
+        ('feeds.meteoalarm.org', final path)
+            when path.startsWith('/api/v1/warnings/feeds-netherlands/') =>
+          _meteoAlarmCap(path),
         _ => throw _BadRequest('No canned answer for $url'),
       };
     } on _BadRequest catch (e) {
@@ -461,6 +469,152 @@ class CannedServer {
         ],
       'generationtime_ms': 0.4,
     });
+  }
+
+  // MeteoAlarm Netherlands feed carrying official KNMI CAP alerts.
+
+  /// Polygon around Utrecht: includes Utrecht (52.09, 5.12), excludes Groningen.
+  static const _utrechtPolygon =
+      '51.90000,4.85000 51.90000,5.55000 52.30000,5.55000 '
+      '52.30000,4.85000 51.90000,4.85000';
+
+  http.Response _meteoAlarmFeed() {
+    final warning = weather.knmiWarning;
+    final updated = _wmsTime(_now);
+    final entries = warning == null
+        ? ''
+        : () {
+            final onset = _wmsTime(
+              _start.add(Duration(minutes: warning.onsetMinutes)),
+            );
+            final expires = _wmsTime(
+              _start.add(Duration(minutes: warning.expiresMinutes)),
+            );
+            final capUrl =
+                'https://feeds.meteoalarm.org/api/v1/warnings/feeds-netherlands/${warning.slug}';
+            // Mirror the real feed: one entry per language pointing to one CAP file.
+            return [
+              for (var i = 0; i < 2; i++)
+                '''
+  <entry>
+    <cap:areaDesc>Utrecht</cap:areaDesc>
+    <cap:event>${warning.eventEn}</cap:event>
+    <cap:sent>$updated</cap:sent>
+    <cap:onset>$onset</cap:onset>
+    <cap:expires>$expires</cap:expires>
+    <cap:severity>${warning.severity}</cap:severity>
+    <cap:scope>Public</cap:scope>
+    <cap:message_type>Alert</cap:message_type>
+    <cap:status>Actual</cap:status>
+    <cap:identifier>2.49.0.0.528.0.NL.${warning.slug}</cap:identifier>
+    <link type="application/cap+xml" href="$capUrl"/>
+    <id>$capUrl?index_info=$i</id>
+    <title>${warning.headlineEn}</title>
+    <updated>$updated</updated>
+  </entry>''',
+            ].join('\n');
+          }();
+
+    return http.Response(
+      '''<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+  <id>tag:meteoalarm.org,2021-02-19:NL</id>
+  <title>MeteoAlarm - Alerting Europe for Extreme Weather</title>
+  <updated>$updated</updated>
+$entries
+</feed>''',
+      200,
+      headers: {'content-type': 'application/atom+xml; charset=utf-8'},
+    );
+  }
+
+  http.Response _meteoAlarmCap(String path) {
+    final warning = weather.knmiWarning;
+    final slug = path.substring('/api/v1/warnings/feeds-netherlands/'.length);
+    if (warning == null || warning.slug != slug) {
+      return http.Response('Not Found', 404);
+    }
+    final sent = _wmsTime(_start);
+    final onset = _wmsTime(_start.add(Duration(minutes: warning.onsetMinutes)));
+    final expires = _wmsTime(
+      _start.add(Duration(minutes: warning.expiresMinutes)),
+    );
+    return http.Response(
+      '''<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>2.49.0.0.528.0.NL.${warning.slug}</identifier>
+  <sender>noreply@knmi.nl</sender>
+  <sent>$sent</sent>
+  <status>Actual</status>
+  <msgType>Alert</msgType>
+  <scope>Public</scope>
+  <code>MCP:v2.0</code>
+  <info>
+    <language>en-GB</language>
+    <category>Met</category>
+    <event>${warning.eventEn}</event>
+    <urgency>Expected</urgency>
+    <severity>${warning.severity}</severity>
+    <certainty>Observed</certainty>
+    <onset>$onset</onset>
+    <expires>$expires</expires>
+    <senderName>KNMI Royal Netherlands Meteorological Institute</senderName>
+    <headline>${warning.headlineEn}</headline>
+    <description>${warning.descriptionEn}</description>
+    <instruction>${warning.instructionEn}</instruction>
+    <web>https://www.knmi.nl/nederland-nu/weer/waarschuwingen</web>
+    <parameter>
+      <valueName>awareness_level</valueName>
+      <value>${warning.awarenessLevel}</value>
+    </parameter>
+    <parameter>
+      <valueName>awareness_type</valueName>
+      <value>${warning.awarenessType}</value>
+    </parameter>
+    <parameter>
+      <valueName>use_polygon_over_geocode</valueName>
+      <value>True</value>
+    </parameter>
+    <area>
+      <areaDesc>Utrecht</areaDesc>
+      <polygon>$_utrechtPolygon</polygon>
+    </area>
+  </info>
+  <info>
+    <language>nl-NL</language>
+    <category>Met</category>
+    <event>${warning.eventNl}</event>
+    <urgency>Expected</urgency>
+    <severity>${warning.severity}</severity>
+    <certainty>Observed</certainty>
+    <onset>$onset</onset>
+    <expires>$expires</expires>
+    <senderName>KNMI Royal Netherlands Meteorological Institute</senderName>
+    <headline>${warning.headlineNl}</headline>
+    <description>${warning.descriptionNl}</description>
+    <instruction>${warning.instructionNl}</instruction>
+    <web>https://www.knmi.nl/nederland-nu/weer/waarschuwingen</web>
+    <parameter>
+      <valueName>awareness_level</valueName>
+      <value>${warning.awarenessLevel}</value>
+    </parameter>
+    <parameter>
+      <valueName>awareness_type</valueName>
+      <value>${warning.awarenessType}</value>
+    </parameter>
+    <parameter>
+      <valueName>use_polygon_over_geocode</valueName>
+      <value>True</value>
+    </parameter>
+    <area>
+      <areaDesc>Utrecht</areaDesc>
+      <polygon>$_utrechtPolygon</polygon>
+    </area>
+  </info>
+</alert>''',
+      200,
+      headers: {'content-type': 'text/xml; charset=utf-8'},
+    );
   }
 
   // KNMI's radar server.

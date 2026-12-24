@@ -21,6 +21,7 @@ import '../widgets/air_quality_card.dart';
 import '../widgets/attribution_footer.dart';
 import '../widgets/current_conditions_card.dart';
 import '../widgets/forecast_widgets.dart';
+import '../widgets/knmi_warning_card.dart';
 import '../widgets/location_search_overlay.dart';
 import '../widgets/notice_card.dart';
 import '../widgets/precipitation_chart.dart';
@@ -441,8 +442,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WeatherData weather,
   ) {
     final l10n = context.l10n;
+    final nowUtc = clock.now().toUtc();
+    final warnings = weather.activeWarnings(nowUtc);
+    final alert = weather.alert;
+    final showLocalAlert =
+        alert != null &&
+        !warnings.any((w) => w.coversLocalAlertAt(alert.kind, nowUtc));
     return [
-      if (weather.alert case final alert?) SevereAlertCard(alert: alert),
+      for (final warning in warnings)
+        KnmiWarningCard(
+          key: ValueKey(warning.id),
+          warning: warning,
+          utcOffset: weather.utcOffset,
+        ),
+      if (showLocalAlert) SevereAlertCard(alert: alert),
       if (vm.updateFailed)
         NoticeCard(
           icon: Icons.cloud_off,

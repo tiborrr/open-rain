@@ -9,7 +9,7 @@ class AttributionFooter extends StatelessWidget {
   const AttributionFooter({super.key});
 
   static const _names =
-      'Open-Meteo.com · KNMI · GeoNames\n'
+      'Open-Meteo.com · KNMI · MeteoAlarm · GeoNames\n'
       'OpenFreeMap © OpenMapTiles · © OpenStreetMap';
 
   @override
@@ -58,6 +58,7 @@ class _SourcesDialog extends StatelessWidget {
     final links = [
       (l10n.attributionWeatherData, 'https://open-meteo.com/'),
       (l10n.attributionRadar, 'https://dataplatform.knmi.nl/'),
+      (l10n.attributionWarnings, 'https://meteoalarm.org/'),
       ('OpenFreeMap', 'https://openfreemap.org/'),
       ('© OpenMapTiles', 'https://www.openmaptiles.org/'),
       (

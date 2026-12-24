@@ -1,6 +1,6 @@
 # Privacyverklaring / Privacy Policy
 
-**Laatst bijgewerkt / Last updated:** 2026-12-23
+**Laatst bijgewerkt / Last updated:** 2026-12-24
 
 ---
 
@@ -29,6 +29,7 @@ Deze diensten ontvangen je IP-adres en technische gegevens over het verzoek, zoa
 | --- | --- | --- |
 | Open-Meteo | Weer, luchtkwaliteit, plaatsen zoeken | Coördinaten van de plaats, zoektekst |
 | KNMI Data Platform | Regenradar | Coördinaten van de plaats, je eigen KNMI-sleutel als je die invult |
+| MeteoAlarm (EUMETNET) | KNMI-weerwaarschuwingen voor Nederland | Geen locatiegegevens (de app controleert op je apparaat of een waarschuwing voor jouw plaats geldt) |
 | OpenFreeMap (via Cloudflare) | Achtergrondkaart | Kaartdeel in beeld |
 | Apple of Google | Plaatsnaam bij je locatie, en de app store | Coördinaten |
 | GitHub Pages en jsDelivr | Alleen de webversie: de app en kaartsoftware laden | Geen extra gegevens |
@@ -70,6 +71,7 @@ These services receive your IP address and technical details of the request, lik
 | --- | --- | --- |
 | Open-Meteo | Weather, air quality, place search | Coordinates of the place, search text |
 | KNMI Data Platform | Rain radar | Coordinates of the place, your own KNMI key if you enter one |
+| MeteoAlarm (EUMETNET) | KNMI weather warnings for the Netherlands | No location data (the app checks on your device whether a warning applies to your place) |
 | OpenFreeMap (via Cloudflare) | Background map | Part of the map on screen |
 | Apple or Google | Name of the place where you are, and the app store | Coordinates |
 | GitHub Pages and jsDelivr | Web version only: loading the app and map software | No extra data |
