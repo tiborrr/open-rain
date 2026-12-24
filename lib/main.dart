@@ -10,6 +10,7 @@ import 'l10n/l10n.dart';
 import 'providers/radar_provider.dart';
 import 'screens/home_screen.dart';
 import 'services/knmi_service.dart';
+import 'services/knmi_warnings_service.dart';
 import 'services/location_service.dart';
 import 'services/open_meteo_service.dart';
 import 'services/precipitation_nowcast_service.dart';
@@ -65,9 +66,11 @@ class MyApp extends StatelessWidget {
     // uses KNMI's anonymous access. Never build a key into the app: it is
     // public, so anyone could extract it.
     final radarProvider = KNMIService(wmsApiKey: persistedKnmiApiKey);
+    final warningsProvider = KnmiWarningsService();
     final nowcastService = PrecipitationNowcastService(
       radarProvider: radarProvider,
       weatherProvider: weatherProvider,
+      warningsProvider: warningsProvider,
     );
     final locationService = LocationService();
 

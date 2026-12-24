@@ -97,8 +97,8 @@ enum CannedWeather {
     humidity: 88,
   ),
 
-  /// Thunder in 10 minutes. Gives the thunderstorm warning: its rain stays
-  /// under the heavy rain warning, which goes first.
+  /// Thunder in 10 minutes. Gives the thunderstorm warning and a Code orange
+  /// KNMI warning.
   thunderstorm(
     nearRain: [(10, 55, 14)],
     fallsAs: CannedFall.thunderstorm,
@@ -107,6 +107,7 @@ enum CannedWeather {
     windSpeed: 28,
     windGust: 76,
     airQuality: (58, 13.0, 118.0),
+    knmiWarning: CannedKnmiWarning.orangeThunderstorm,
   ),
 
   /// It snows, and more snow comes tomorrow.
@@ -142,7 +143,7 @@ enum CannedWeather {
     airQuality: (112, 31.0, 246.0),
   ),
 
-  /// Gusts of 118 km/h and little rain.
+  /// Gusts of 118 km/h and little rain. Gives a Code red KNMI wind warning.
   storm(
     nearRain: [(35, 60, 1.6)],
     later: [(8, 4, 2.2)],
@@ -150,9 +151,10 @@ enum CannedWeather {
     windSpeed: 74,
     windGust: 118,
     humidity: 78,
+    knmiWarning: CannedKnmiWarning.redWind,
   ),
 
-  /// Fog and frost, no wind, poor air.
+  /// Fog and frost, no wind, poor air. Gives a Code yellow KNMI fog warning.
   fog(
     sky: [45, 45, 48],
     temperature: -1,
@@ -161,6 +163,7 @@ enum CannedWeather {
     windSpeed: 3,
     windGust: 7,
     airQuality: (71, 47.0, 9.0),
+    knmiWarning: CannedKnmiWarning.yellowFog,
   ),
 
   /// The radar sees a shower that Open-Meteo's model does not.
@@ -204,6 +207,7 @@ enum CannedWeather {
     this.windSpeed = 18,
     this.windGust = 34,
     this.airQuality = (32, 8.4, 51.0),
+    this.knmiWarning,
     this.fault = CannedFault.none,
   });
 
@@ -238,7 +242,98 @@ enum CannedWeather {
 
   /// (European AQI, PM2.5, ozone).
   final (int, double, double) airQuality;
+  final CannedKnmiWarning? knmiWarning;
   final CannedFault fault;
+}
+
+/// Official KNMI CAP warnings included in the test dataset.
+enum CannedKnmiWarning {
+  yellowFog(
+    slug: 'canned-yellow-fog',
+    awarenessLevel: '2; yellow; Moderate',
+    severity: 'Moderate',
+    awarenessType: '4; Fog',
+    onsetMinutes: -30,
+    expiresMinutes: 180,
+    eventEn: 'Moderate Fog',
+    headlineEn: 'Dense fog with visibility below 200 m',
+    descriptionEn:
+        'Locally dense fog reduces visibility below 200 metres. Traffic may experience disruption.',
+    instructionEn: 'Reduce speed and keep extra distance on the road.',
+    eventNl: 'Matige mist',
+    headlineNl: 'Dichte mist met zicht minder dan 200 meter',
+    descriptionNl:
+        'Plaatselijk komt dichte mist voor met zicht onder de 200 meter. Verkeer kan hiervan hinder ondervinden.',
+    instructionNl: 'Pas uw snelheid aan en houd voldoende afstand.',
+  ),
+  orangeThunderstorm(
+    slug: 'canned-orange-thunderstorm',
+    awarenessLevel: '3; orange; Severe',
+    severity: 'Severe',
+    awarenessType: '3; Thunderstorm',
+    onsetMinutes: 10,
+    expiresMinutes: 240,
+    eventEn: 'Severe Thunderstorms',
+    headlineEn: 'Severe thunderstorms with heavy gusts',
+    descriptionEn:
+        'Severe thunderstorms move across the region with heavy wind gusts and hail.',
+    instructionEn: 'Avoid open water and open areas during the storm.',
+    eventNl: 'Zware onweersbuien',
+    headlineNl: 'Zware onweersbuien met zware windstoten',
+    descriptionNl:
+        'Over de regio trekken zware onweersbuien met kans op zware windstoten en hagel.',
+    instructionNl: 'Mijd open water en open gebied tijdens de buien.',
+  ),
+  redWind(
+    slug: 'canned-red-wind',
+    awarenessLevel: '4; red; Extreme',
+    severity: 'Extreme',
+    awarenessType: '1; Wind',
+    onsetMinutes: -15,
+    expiresMinutes: 300,
+    eventEn: 'Extreme Wind',
+    headlineEn: 'Very severe wind gusts up to 120 km/h',
+    descriptionEn:
+        'Very severe gusts of 100 to 120 km/h cause major disruption and danger from falling branches.',
+    instructionEn: 'Stay indoors and do not travel unless strictly necessary.',
+    eventNl: 'Zeer zware windstoten',
+    headlineNl: 'Zeer zware windstoten tot 120 km/u',
+    descriptionNl:
+        'Zeer zware windstoten van 100 tot 120 km/u zorgen voor grote overlast en gevaar door omvallende bomen.',
+    instructionNl: 'Blijf binnen en ga alleen de weg op als het echt moet.',
+  );
+
+  const CannedKnmiWarning({
+    required this.slug,
+    required this.awarenessLevel,
+    required this.severity,
+    required this.awarenessType,
+    required this.onsetMinutes,
+    required this.expiresMinutes,
+    required this.eventEn,
+    required this.headlineEn,
+    required this.descriptionEn,
+    required this.instructionEn,
+    required this.eventNl,
+    required this.headlineNl,
+    required this.descriptionNl,
+    required this.instructionNl,
+  });
+
+  final String slug;
+  final String awarenessLevel;
+  final String severity;
+  final String awarenessType;
+  final int onsetMinutes;
+  final int expiresMinutes;
+  final String eventEn;
+  final String headlineEn;
+  final String descriptionEn;
+  final String instructionEn;
+  final String eventNl;
+  final String headlineNl;
+  final String descriptionNl;
+  final String instructionNl;
 }
 
 /// What falls, with its WMO weather codes from light to heavy.

@@ -9,6 +9,7 @@ import '../domain/models/radar_frame.dart';
 import '../domain/models/weather_models.dart';
 import '../domain/repositories/weather_repository.dart';
 import '../providers/radar_provider.dart';
+import '../providers/warnings_provider.dart';
 import '../utils/result.dart';
 import 'weather_alert_analyzer.dart';
 
@@ -21,14 +22,28 @@ class PrecipitationNowcastService {
   PrecipitationNowcastService({
     required RadarProvider radarProvider,
     required WeatherRepository weatherProvider,
+    WeatherWarningsProvider? warningsProvider,
   })  : _radarProvider = radarProvider,
-        _weatherProvider = weatherProvider;
+        _weatherProvider = weatherProvider,
+        _warningsProvider = warningsProvider;
 
   final RadarProvider _radarProvider;
   final WeatherRepository _weatherProvider;
+  final WeatherWarningsProvider? _warningsProvider;
 
   /// The newest radar series, to use while the next one loads.
   ({double lat, double lon, MinutelyForecast series})? _lastRadar;
+
+  Future<List<KnmiWarning>> _savedWarnings(double lat, double lon) async {
+    final provider = _warningsProvider;
+    if (provider == null) return const [];
+    try {
+      return await provider.lastWarnings(lat: lat, lon: lon);
+    } catch (e) {
+      debugPrint('PrecipitationNowcastService: no saved warnings: $e');
+      return const [];
+    }
+  }
 
   /// The last radar series for ([lat], [lon]) if it is still good. Without it
   /// every reload would show Open-Meteo's answer first and then change it.
@@ -110,6 +125,7 @@ class PrecipitationNowcastService {
     WeatherData? weather;
     var frames = const <RadarFrame>[];
     var radarSeries = _recentRadarSeries(lat, lon);
+    var warnings = const <KnmiWarning>[];
     var radarLoading = true;
 
     MinutelyForecast series() {
@@ -139,6 +155,7 @@ class PrecipitationNowcastService {
               currentAt: weather!.updatedAt,
               nowUtc: clock.now().toUtc(),
             ),
+            warnings: warnings,
           ),
           frames: _mapFrames(frames, minutely),
           isRadarLoading: radarLoading,
@@ -149,6 +166,7 @@ class PrecipitationNowcastService {
     // Throws if the first result is an error.
     Future<void> loadWeather() async {
       radarSeries ??= await _savedRadarSeries(lat, lon);
+      if (warnings.isEmpty) warnings = await _savedWarnings(lat, lon);
       await for (final result in _weatherProvider.fetchWeather(
         lat: lat,
         lon: lon,
@@ -188,14 +206,35 @@ class PrecipitationNowcastService {
       }
     }
 
+    Future<void> loadWarnings() async {
+      final provider = _warningsProvider;
+      if (provider == null) return;
+      final fetched = await provider.fetchWarnings(
+        lat: lat,
+        lon: lon,
+        forceRefresh: forceRefresh,
+      );
+      if (done()) return;
+      if (!listEquals(fetched, warnings)) {
+        warnings = fetched;
+        emit();
+      }
+    }
+
     void run() async {
       try {
-        // Both start now: neither waits for the other.
+        // All start now: neither radar nor warnings blocks the weather.
         final radar = loadRadar().catchError((Object e, StackTrace st) {
           debugPrint('PrecipitationNowcastService: radar failed: $e\n$st');
         });
+        final warningsTask = loadWarnings().catchError((
+          Object e,
+          StackTrace st,
+        ) {
+          debugPrint('PrecipitationNowcastService: warnings failed: $e\n$st');
+        });
         await loadWeather();
-        await radar;
+        await Future.wait([radar, warningsTask]);
       } catch (e, st) {
         debugPrint(
           'PrecipitationNowcastService: Error running nowcast pipeline: $e\n$st',

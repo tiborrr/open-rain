@@ -14,7 +14,7 @@ const _l10nDir = 'lib/l10n';
 
 /// Translations that are the same as English on purpose.
 const _sameAsEnglish = <String, Set<String>>{
-  'fr': {'ozone', 'radarTimeValue'},
+  'fr': {'ozone', 'radarTimeValue', 'knmiCodeOrange'},
   'nl': {'recentPlaces', 'windLabel', 'radarTimeValue'},
   'de': {'windLabel', 'radarTimeValue', 'unitsImperial'},
 };
@@ -27,8 +27,10 @@ const _untranslatedText = <String>{
   'Open Rain',
   'OpenFreeMap',
   '© OpenMapTiles',
-  // Data providers in the footer.
-  'Open-Meteo.com · KNMI · GeoNamesn',
+  // Data providers in the footer and warning badge.
+  'KNMI',
+  'KNMI · ',
+  'Open-Meteo.com · KNMI · MeteoAlarm · GeoNamesn',
   'OpenFreeMap © OpenMapTiles · © OpenStreetMap',
   'AQI',
   'Amsterdam',
@@ -50,6 +52,9 @@ const _codeText = <String>{
   'PT',
   'TIME',
   'rate limit',
+  // KNMI CAP placeholder strings filtered out by the parser.
+  'no instructions available',
+  'geen instructies beschikbaar',
   // A browser API, and countries.
   'Notification',
   'US',

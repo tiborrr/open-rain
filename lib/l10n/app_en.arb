@@ -1023,5 +1023,95 @@
   "knmiApiKeyAnonymous": "Optional · anonymous access",
   "@knmiApiKeyAnonymous": {
     "description": "Settings: status under KNMI API key when no key is saved."
+  },
+  "knmiCodeYellow": "Code yellow",
+  "@knmiCodeYellow": {
+    "description": "Badge on a KNMI weather warning card for awareness level 2 (Moderate)."
+  },
+  "knmiCodeOrange": "Code orange",
+  "@knmiCodeOrange": {
+    "description": "Badge on a KNMI weather warning card for awareness level 3 (Severe)."
+  },
+  "knmiCodeRed": "Code red",
+  "@knmiCodeRed": {
+    "description": "Badge on a KNMI weather warning card for awareness level 4 (Extreme)."
+  },
+  "knmiWarningUntil": "Until {time}",
+  "@knmiWarningUntil": {
+    "description": "Validity line on an active KNMI weather warning card.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "knmiWarningFrom": "From {time}",
+  "@knmiWarningFrom": {
+    "description": "Validity line on an upcoming open-ended KNMI weather warning card.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "knmiWarningWindow": "{from} to {until}",
+  "@knmiWarningWindow": {
+    "description": "Validity line on an upcoming KNMI weather warning card.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "until": {
+        "type": "String"
+      }
+    }
+  },
+  "knmiMoreInfo": "More on KNMI.nl",
+  "@knmiMoreInfo": {
+    "description": "Button inside an expanded KNMI weather warning card opening the official KNMI page."
+  },
+  "knmiPhenomenonWind": "Wind warning",
+  "@knmiPhenomenonWind": {
+    "description": "Fallback title for a KNMI wind warning when no headline is given."
+  },
+  "knmiPhenomenonSnowIce": "Snow and ice warning",
+  "@knmiPhenomenonSnowIce": {
+    "description": "Fallback title for a KNMI snow or ice warning when no headline is given."
+  },
+  "knmiPhenomenonThunderstorm": "Thunderstorm warning",
+  "@knmiPhenomenonThunderstorm": {
+    "description": "Fallback title for a KNMI thunderstorm warning when no headline is given."
+  },
+  "knmiPhenomenonFog": "Fog warning",
+  "@knmiPhenomenonFog": {
+    "description": "Fallback title for a KNMI fog warning when no headline is given."
+  },
+  "knmiPhenomenonHeat": "Heat warning",
+  "@knmiPhenomenonHeat": {
+    "description": "Fallback title for a KNMI heat warning when no headline is given."
+  },
+  "knmiPhenomenonCold": "Cold warning",
+  "@knmiPhenomenonCold": {
+    "description": "Fallback title for a KNMI cold warning when no headline is given."
+  },
+  "knmiPhenomenonCoastal": "Coastal warning",
+  "@knmiPhenomenonCoastal": {
+    "description": "Fallback title for a KNMI coastal warning when no headline is given."
+  },
+  "knmiPhenomenonForestFire": "Wildfire warning",
+  "@knmiPhenomenonForestFire": {
+    "description": "Fallback title for a KNMI wildfire warning when no headline is given."
+  },
+  "knmiPhenomenonRain": "Heavy rain warning",
+  "@knmiPhenomenonRain": {
+    "description": "Fallback title for a KNMI rain warning when no headline is given."
+  },
+  "knmiPhenomenonWeather": "Weather warning",
+  "@knmiPhenomenonWeather": {
+    "description": "Fallback title for a KNMI warning of another type when no headline is given."
+  },
+  "attributionWarnings": "Weather warnings by KNMI via MeteoAlarm",
+  "@attributionWarnings": {
+    "description": "Footer sources dialog: link to MeteoAlarm for KNMI weather warnings."
   }
 }

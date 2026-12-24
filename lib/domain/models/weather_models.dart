@@ -2,6 +2,10 @@ import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 
+import 'knmi_warning.dart';
+
+export 'knmi_warning.dart';
+
 /// What falls from the sky, as far as it changes what to expect outside.
 enum PrecipitationType {
   rain,
@@ -32,6 +36,7 @@ class WeatherData {
   final Duration utcOffset;
   final String timezone;
   final WeatherAlert? alert;
+  final List<KnmiWarning> warnings;
   final AirQuality? airQuality;
 
   /// When this weather came from the network (UTC), or `null` when unknown.
@@ -48,6 +53,7 @@ class WeatherData {
     required this.utcOffset,
     required this.timezone,
     this.alert,
+    this.warnings = const [],
     this.airQuality,
     this.updatedAt,
     this.updateFailed = false,
@@ -61,6 +67,7 @@ class WeatherData {
     Duration? utcOffset,
     String? timezone,
     WeatherAlert? Function()? alert,
+    List<KnmiWarning>? warnings,
     AirQuality? airQuality,
     DateTime? updatedAt,
     bool? updateFailed,
@@ -73,11 +80,18 @@ class WeatherData {
       utcOffset: utcOffset ?? this.utcOffset,
       timezone: timezone ?? this.timezone,
       alert: alert == null ? this.alert : alert(),
+      warnings: warnings ?? this.warnings,
       airQuality: airQuality ?? this.airQuality,
       updatedAt: updatedAt ?? this.updatedAt,
       updateFailed: updateFailed ?? this.updateFailed,
     );
   }
+
+  /// Unexpired KNMI warnings at [nowUtc].
+  List<KnmiWarning> activeWarnings(DateTime nowUtc) => [
+    for (final warning in warnings)
+      if (warning.isCurrentAt(nowUtc)) warning,
+  ];
 
   /// The current time at the weather location.
   DateTime get localNow => clock.now().toUtc().add(utcOffset);

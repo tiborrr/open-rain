@@ -8,6 +8,7 @@ import 'package:flutter_weather/domain/models/precipitation_nowcast.dart';
 import 'package:flutter_weather/domain/models/rain_outlook.dart';
 import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/services/knmi_service.dart';
+import 'package:flutter_weather/services/knmi_warnings_service.dart';
 import 'package:flutter_weather/services/open_meteo_service.dart';
 import 'package:flutter_weather/services/precipitation_nowcast_service.dart';
 import 'package:flutter_weather/utils/knmi_api_client.dart';
@@ -37,9 +38,12 @@ void main() {
       apiClient: KnmiApiClient(httpClient: server.client()),
     );
     addTearDown(knmi.close);
+    final warnings = KnmiWarningsService(httpClient: server.client());
+    addTearDown(warnings.close);
     return PrecipitationNowcastService(
       radarProvider: knmi,
       weatherProvider: OpenMeteoService(httpClient: server.client()),
+      warningsProvider: warnings,
     ).getNowcast(lat: lat, lon: lon).last;
   }
 
@@ -121,6 +125,23 @@ void main() {
       for (final weather in CannedWeather.values)
         AirQuality(aqi: weather.airQuality.$1, pm2_5: 0, ozone: 0).level,
     }, AirQualityLevel.values.toSet());
+  });
+
+  test('every KNMI warning level is there and matches Utrecht only', () async {
+    final levels = <KnmiWarningLevel>{};
+    for (final weather in CannedWeather.values) {
+      if (weather.knmiWarning == null) continue;
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final utrecht = await load(weather);
+      expect(utrecht.weather.warnings, hasLength(1), reason: weather.name);
+      levels.add(utrecht.weather.warnings.single.level);
+
+      // Groningen is outside Utrecht's warning polygon.
+      final groningen = await load(weather, lat: 53.2194, lon: 6.5665);
+      expect(groningen.weather.warnings, isEmpty, reason: weather.name);
+    }
+    expect(levels, KnmiWarningLevel.values.toSet());
   });
 
   test('a place gets the rain that the map shows there', () async {

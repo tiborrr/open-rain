@@ -10,7 +10,9 @@ import 'package:flutter_weather/services/rain_notification_service.dart';
 import 'package:flutter_weather/utils/rain_intensity_scale.dart';
 import 'package:flutter_weather/view_models/home_view_model.dart';
 import 'package:flutter_weather/widgets/current_conditions_card.dart';
+import 'package:flutter_weather/widgets/knmi_warning_card.dart';
 import 'package:flutter_weather/widgets/rain_outlook_card.dart';
+import 'package:flutter_weather/widgets/severe_alert_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -136,6 +138,34 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
         reason: '"Currently" says what falls, $when',
       );
     }
+  }
+
+  // No expired KNMI warning is shown, and official KNMI warnings replace
+  // duplicate generic alerts for the same hazard.
+  final warningCards = tester.widgetList<KnmiWarningCard>(
+    find.byType(KnmiWarningCard),
+  );
+  for (final card in warningCards) {
+    expect(
+      card.warning.isCurrentAt(clock.now().toUtc()),
+      isTrue,
+      reason: 'expired KNMI warning shown, $when',
+    );
+  }
+  final localAlerts = tester.widgetList<SevereAlertCard>(
+    find.byType(SevereAlertCard),
+  );
+  for (final alertCard in localAlerts) {
+    expect(
+      warningCards.any(
+        (w) => w.warning.coversLocalAlertAt(
+          alertCard.alert.kind,
+          clock.now().toUtc(),
+        ),
+      ),
+      isFalse,
+      reason: 'duplicate local alert alongside KNMI warning, $when',
+    );
   }
 
   expectNoOverlap(tester, reason: when);
