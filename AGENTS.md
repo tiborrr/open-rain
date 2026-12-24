@@ -22,7 +22,8 @@ Before marking any task complete or notifying the user:
 - Merging a new `version:` to `main` publishes to Google Play production. After the release workflow has created the GitHub release, run `tool/release_macos.sh` on the MacBook to build the macOS app and attach `open-rain-<version>-macos.zip` to it (`--dry-run` builds without uploading).
 
 ## Website and Google Play Listing
-- The website is `website/` (see README). `website/deploy.sh` puts it live at once; there is no staging. Change `UPDATED` in `build.py` when you change the texts.
+- The website is `website/` (see README). `website/deploy.sh` puts it live at once; there is no staging. When you change texts, change the date that search engines get: `UPDATED` in `build.py` for the home pages, `updated:` at the top of an article. The deploy reports pages dated today to Bing.
+- `buienradar-zonder-reclame` and its English version compare other apps, with prices. Check those at the source before you change the date in the text.
 - When a feature changes, also check the website's texts (4 languages) and `fastlane/metadata/android/`. After changing the latter, enter it in Play Console.
 - Google Play forbids naming other apps in the listing, so no "Buienalarm" or "Buienradar" in `fastlane/`. The website may name them.
 - The privacy policy (`docs/privacy-policy/index.md`) promises: no cookies, analytics, visitor logs or third-party files on the website. Keep it true.

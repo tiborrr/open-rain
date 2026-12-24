@@ -1,7 +1,7 @@
 {
   "name": "Français",
   "locale": "fr_FR",
-  "title": "Open Rain : radar de pluie pour les Pays-Bas",
+  "title": "Radar de pluie sans publicité, Pays-Bas et Belgique | Open Rain",
   "description": "Lisez en une phrase quand il va pleuvoir. Radar de pluie KNMI en direct pour les Pays-Bas et la Belgique, alertes et widget. Gratuit et sans publicité.",
   "nav": [["#fonctions", "Ce qu’elle fait"], ["#privacy", "Vie privée"], ["#questions", "Questions"]],
   "skip": "Aller au contenu",
@@ -43,6 +43,7 @@
   "scaleTitle": "Quelle intensité ? Lisez-la à la couleur",
   "scaleText": "Le radar mesure la pluie en millimètres par heure. L’application donne un nom à ces chiffres : faible, modérée ou forte.",
   "scale": [["0,1", "Quelques gouttes"], ["0,3", "Bruine"], ["1", "Pluie faible, prenez une veste"], ["3", "Pluie modérée, vous serez mouillé"], ["10", "Pluie forte, abritez-vous"], ["30", "Pluie torrentielle"]],
+  "scaleLink": ["/fr/lire-radar-de-pluie/", "Lire un radar de pluie"],
   "privacyTitle": "Votre position vous appartient",
   "privacy": [
     ["Ni publicité ni pistage", "L’application ne contient ni régie publicitaire ni outil d’analyse. Il n’y a rien à payer pour s’en débarrasser."],
