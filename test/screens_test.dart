@@ -113,7 +113,7 @@ void main() {
         );
       }
       await tester.pump();
-      await run(const Duration(seconds: 3)); // the radar image
+      await run(const Duration(milliseconds: 1500)); // the radar image
 
       await tester.runAsync(() async {
         final image = await (boundary.currentContext!.findRenderObject()!
@@ -144,12 +144,23 @@ void main() {
     until: radar,
     brightness: Brightness.dark,
   );
-  screen('dry', CannedWeather.dry, until: radar);
-  screen(
-    'radar_quota',
-    CannedWeather.radarQuota,
-    until: () => find.byType(RadarMap),
-  );
+  // Every other kind of weather, so a new one gets its screen by itself.
+  for (final weather in CannedWeather.values) {
+    if (weather == CannedWeather.rain || weather == CannedWeather.offline) {
+      continue;
+    }
+    screen(
+      weather.name.replaceAllMapped(
+        RegExp('[A-Z]'),
+        (m) => '_${m[0]!.toLowerCase()}',
+      ),
+      weather,
+      until: switch (weather.fault) {
+        CannedFault.none || CannedFault.gaps => radar,
+        _ => () => find.byType(RadarMap),
+      },
+    );
+  }
   screen(
     'offline',
     CannedWeather.offline,

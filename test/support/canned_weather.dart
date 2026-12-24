@@ -1,13 +1,10 @@
-import 'dart:convert';
-import 'dart:io' show zlib;
-import 'dart:math' as math;
-import 'dart:typed_data';
-
-import 'package:flutter/widgets.dart' show BuildContext, Widget, debugPrint;
+import 'package:flutter/widgets.dart' show BuildContext, Widget;
 import 'package:flutter_weather/main.dart';
-import 'package:flutter_weather/utils/png_palette.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
+
+import 'canned_server.dart';
+
+export 'canned_server.dart' show CannedServer;
 
 /// The real app, except that [weather] answers its requests to Open-Meteo and
 /// KNMI. The background map stays live: MapLibre does its own requests.
@@ -24,318 +21,241 @@ class CannedApp extends MyApp {
   /// The services take their `http.Client` here. Around `pumpWidget` this would
   /// not work on a device, where the build happens later, in a frame.
   @override
-  Widget build(BuildContext context) =>
-      http.runWithClient(() => super.build(context), weather._client);
+  Widget build(BuildContext context) => http.runWithClient(
+    () => super.build(context),
+    CannedServer(weather).client,
+  );
 }
 
-/// Weather the app can be shown without the live services, so a screen looks
-/// the same whatever the weather is and whether or not KNMI has quota left.
+/// The test dataset: weather the app can be shown without the live services, so
+/// a screen looks the same whatever the weather is and whether or not KNMI has
+/// quota left. `SMOKE_WEATHER` and `CannedApp` take these names.
+///
+/// Each one starts when its [CannedServer] is made, and the times below count
+/// from then. From one rain series come the radar images, KNMI's series, and
+/// Open-Meteo's 15 minutes, hours, days and weather codes, so they agree. Rain
+/// moves over the map: the times are for Utrecht, another Dutch city gets it
+/// earlier or later, and a place outside the radar gets it when Utrecht does.
 enum CannedWeather {
-  /// Rain from 20 minutes from now, on the radar too.
-  rain,
-  dry,
+  /// Rain from 20 to 80 minutes from now, on the radar too.
+  rain(
+    nearRain: [(20, 80, 4)],
+    later: [(26, 5, 1.6), (75, 9, 2.4), (170, 4, 0.7)],
+    looseShowers: true,
+  ),
 
-  /// Rain from Open-Meteo, but KNMI refuses every request.
-  radarQuota,
+  /// Not a drop for two days.
+  dry(
+    later: [(61, 6, 1.2), (150, 10, 2.0)],
+    sky: [0, 1, 2, 3],
+    windSpeed: 12,
+    windGust: 24,
+    humidity: 68,
+    airQuality: (18, 4.1, 44.0),
+  ),
+
+  /// It rains now and does not stop within the radar's two hours.
+  steadyRain(
+    nearRain: [(-150, 330, 3.2)],
+    later: [(30, 6, 1.1)],
+    temperature: 9,
+    windSpeed: 26,
+    windGust: 48,
+    humidity: 94,
+  ),
+
+  /// Drizzle now, over in 40 minutes. Its last part is only drops.
+  drizzle(
+    nearRain: [(-60, 40, 0.9)],
+    fallsAs: CannedFall.drizzle,
+    sky: [3],
+    humidity: 96,
+  ),
+
+  /// Never more than a few drops, below what the app calls rain.
+  drops(nearRain: [(10, 90, 0.3)], fallsAs: CannedFall.drizzle),
+
+  /// Three showers in two hours, dry in between.
+  showers(
+    nearRain: [(-10, 15, 3), (40, 60, 7), (85, 110, 2)],
+    later: [(5, 2, 3), (22, 6, 1.5)],
+    fallsAs: CannedFall.showers,
+    looseShowers: true,
+    sky: [2, 1, 3],
+    windSpeed: 31,
+    windGust: 58,
+  ),
+
+  /// A cloudburst in 15 minutes. Gives the heavy rain warning.
+  downpour(
+    nearRain: [(15, 45, 48)],
+    fallsAs: CannedFall.showers,
+    looseShowers: true,
+    temperature: 21,
+    windSpeed: 22,
+    windGust: 61,
+    humidity: 88,
+  ),
+
+  /// Thunder in 10 minutes. Gives the thunderstorm warning: its rain stays
+  /// under the heavy rain warning, which goes first.
+  thunderstorm(
+    nearRain: [(10, 55, 14)],
+    fallsAs: CannedFall.thunderstorm,
+    temperature: 24,
+    humidity: 84,
+    windSpeed: 28,
+    windGust: 76,
+    airQuality: (58, 13.0, 118.0),
+  ),
+
+  /// It snows, and more snow comes tomorrow.
+  snow(
+    nearRain: [(-90, 100, 2.2)],
+    later: [(24, 8, 1.4)],
+    fallsAs: CannedFall.snow,
+    temperature: -3,
+    temperatureSwing: 1.5,
+    humidity: 92,
+    airQuality: (47, 21.0, 38.0),
+  ),
+
+  /// Rain on frozen ground from 30 minutes from now. Gives the ice warning.
+  freezingRain(
+    nearRain: [(30, 100, 1.8)],
+    fallsAs: CannedFall.freezingRain,
+    temperature: -2,
+    temperatureSwing: 1,
+    humidity: 95,
+  ),
+
+  /// Dry and about 37 °C, at any time of the day so that the heat warning
+  /// always shows. The worst air quality.
+  heat(
+    sky: [0, 0, 1],
+    temperature: 29,
+    temperatureSwing: 8,
+    isHottestNow: true,
+    humidity: 28,
+    windSpeed: 9,
+    windGust: 21,
+    airQuality: (112, 31.0, 246.0),
+  ),
+
+  /// Gusts of 118 km/h and little rain.
+  storm(
+    nearRain: [(35, 60, 1.6)],
+    later: [(8, 4, 2.2)],
+    fallsAs: CannedFall.showers,
+    windSpeed: 74,
+    windGust: 118,
+    humidity: 78,
+  ),
+
+  /// Fog and frost, no wind, poor air.
+  fog(
+    sky: [45, 45, 48],
+    temperature: -1,
+    temperatureSwing: 2,
+    humidity: 100,
+    windSpeed: 3,
+    windGust: 7,
+    airQuality: (71, 47.0, 9.0),
+  ),
+
+  /// The radar sees a shower that Open-Meteo's model does not.
+  radarOnly(
+    nearRain: [(25, 55, 5)],
+    fallsAs: CannedFall.showers,
+    looseShowers: true,
+    modelSeesRain: false,
+    sky: [2, 3],
+  ),
+
+  /// Rain from Open-Meteo, but KNMI refuses every request: its limit is used up.
+  radarQuota(nearRain: [(20, 80, 4)], fault: CannedFault.radarQuota),
+
+  /// Rain from Open-Meteo, but KNMI's server only gives errors.
+  radarDown(nearRain: [(20, 80, 4)], fault: CannedFault.radarDown),
+
+  /// KNMI answers, but has made no new images for two hours.
+  radarOutdated(nearRain: [(20, 80, 4)], fault: CannedFault.radarOutdated),
+
+  /// Rain, no air quality, and no rain chance or amount for the last days.
+  gaps(nearRain: [(20, 80, 4)], fault: CannedFault.gaps),
 
   /// Nothing answers.
-  offline;
+  offline(fault: CannedFault.offline);
 
-  http.Client _client() => MockClient((request) async {
-    final url = request.url;
-    if (this == offline) throw http.ClientException('offline', url);
-    if (url.host.startsWith('geocoding-api')) return _places(url);
-    if (url.host.endsWith('open-meteo.com')) return _openMeteo(url);
-    if (url.host.endsWith('dataplatform.knmi.nl')) return _knmi(url);
-    return http.Response('No canned answer for $url', 404);
+  const CannedWeather({
+    this.nearRain = const [],
+    this.later = const [],
+    this.fallsAs = CannedFall.rain,
+    this.looseShowers = false,
+    this.modelSeesRain = true,
+    this.sky = const [3, 3, 2],
+    this.temperature = 8,
+    this.temperatureSwing = 3,
+    this.isHottestNow = false,
+    this.humidity = 81,
+    this.windSpeed = 18,
+    this.windGust = 34,
+    this.airQuality = (32, 8.4, 51.0),
+    this.fault = CannedFault.none,
   });
 
-  /// mm/h at [time].
-  double _rainAt(DateTime time) {
-    if (this == dry) return 0;
-    return _RainBand.overUtrecht(
-      time.difference(DateTime.now().toUtc()).inMinutes.toDouble(),
-    );
-  }
+  /// (from, to, peak): minutes from the start, and mm/h halfway. Within the
+  /// radar's reach.
+  final List<(int, int, double)> nearRain;
 
-  /// Any search finds one place of that name, where Groningen is.
-  http.Response _places(Uri url) => http.Response(
-    json.encode({
-      'results': [
-        {
-          'name': url.queryParameters['name'],
-          'admin1': 'Groningen',
-          'country': 'Netherlands',
-          'latitude': 53.21917,
-          'longitude': 6.56667,
-        },
-      ],
-    }),
-    200,
-  );
+  /// (from, length, peak): hours from the start, and mm/h halfway. At least four
+  /// hours ahead, so only Open-Meteo knows about it.
+  final List<(int, int, double)> later;
 
-  // Open-Meteo: answers with exactly the variables that were asked for.
+  final CannedFall fallsAs;
 
-  http.Response _openMeteo(Uri url) {
-    final query = url.queryParameters;
-    const offset = Duration(hours: 1);
-    final now = DateTime.now().toUtc();
-    final local = now.add(offset);
-    final hour = DateTime.utc(local.year, local.month, local.day);
-    final quarter = local.subtract(Duration(minutes: local.minute % 15));
-    final days = int.parse(query['forecast_days'] ?? '7');
+  /// Showers elsewhere on the map. None come over Utrecht.
+  final bool looseShowers;
+  final bool modelSeesRain;
 
-    String minute(DateTime t) => t.toIso8601String().substring(0, 16);
-    final series = <String, (List<DateTime>, String Function(DateTime))>{
-      'minutely_15': (
-        [
-          for (
-            var i = -int.parse(query['past_minutely_15'] ?? '0');
-            i < int.parse(query['forecast_minutely_15'] ?? '96');
-            i++
-          )
-            quarter.add(Duration(minutes: 15 * i)),
-        ],
-        minute,
-      ),
-      'hourly': (
-        [for (var i = 0; i < 24 * days; i++) hour.add(Duration(hours: i))],
-        minute,
-      ),
-      'daily': (
-        [for (var i = 0; i < days; i++) hour.add(Duration(days: i))],
-        (t) => t.toIso8601String().substring(0, 10),
-      ),
-    };
+  /// The weather codes of dry hours, in turn.
+  final List<int> sky;
 
-    final body = <String, dynamic>{
-      'latitude': double.parse(query['latitude']!),
-      'longitude': double.parse(query['longitude']!),
-      'utc_offset_seconds': offset.inSeconds,
-      'timezone': 'Europe/Amsterdam',
-    };
-    try {
-      if (query['current'] case final names?) {
-        body['current'] = {
-          'time': minute(quarter),
-          for (final name in names.split(',')) name: _value(name, now, 0),
-        };
-      }
-      for (final MapEntry(key: name, value: (times, format))
-          in series.entries) {
-        if (query[name] case final variables?) {
-          body[name] = {
-            'time': times.map(format).toList(),
-            for (final variable in variables.split(','))
-              variable: [
-                for (final (i, t) in times.indexed)
-                  _value(variable, t.subtract(offset), i),
-              ],
-          };
-        }
-      }
-    } on ArgumentError catch (e) {
-      debugPrint('$e'); // the app only reports the status
-      return http.Response('$e', 400);
-    }
-    return http.Response(json.encode(body), 200);
-  }
+  /// The day's average in °C, and how far the afternoon is above it.
+  final double temperature;
+  final double temperatureSwing;
 
-  num _value(String variable, DateTime utc, int i) => switch (variable) {
-    'temperature_2m' => 8 + 3 * math.sin((utc.hour - 8) * math.pi / 12),
-    'apparent_temperature' => 5,
-    'temperature_2m_max' => 11 - i % 4,
-    'temperature_2m_min' => 4 - i % 5,
-    'relative_humidity_2m' => 81,
-    'weather_code' => this == dry ? i % 4 : const [3, 61, 63, 2][i % 4],
-    'wind_speed_10m' => 18,
-    'wind_gusts_10m' => 34,
-    // Per 15 minutes.
-    'precipitation' => _rainAt(utc) / 4,
-    'precipitation_probability' ||
-    'precipitation_probability_max' => this == dry ? 0 : 70 - i % 6 * 10,
-    'precipitation_sum' => this == dry ? 0 : i % 4 * 1.7,
-    'snowfall' || 'snowfall_sum' => 0,
-    'is_day' => utc.hour >= 7 && utc.hour < 16 ? 1 : 0,
-    'european_aqi' => 32,
-    'pm2_5' => 8.4,
-    'ozone' => 51,
-    // Not a silent zero: the screen would look right with wrong data.
-    _ => throw ArgumentError('Add $variable to test/support/canned_weather.dart'),
+  /// Whether the start is the hottest moment, not 15:00.
+  final bool isHottestNow;
+  final int humidity;
+
+  /// km/h.
+  final double windSpeed;
+  final double windGust;
+
+  /// (European AQI, PM2.5, ozone).
+  final (int, double, double) airQuality;
+  final CannedFault fault;
+}
+
+/// What falls, with its WMO weather codes from light to heavy.
+enum CannedFall {
+  rain,
+  drizzle,
+  showers,
+  thunderstorm,
+  snow,
+  freezingRain;
+
+  /// Open-Meteo's code for [rate] in mm/h. It calls light rain drizzle.
+  int codeAt(double rate) => switch (this) {
+    rain when rate >= 1.3 => rate < 2.5 ? 61 : (rate < 7.6 ? 63 : 65),
+    rain || drizzle => rate < 0.5 ? 51 : (rate < 1 ? 53 : 55),
+    showers => rate < 2.5 ? 80 : (rate < 7.6 ? 81 : 82),
+    thunderstorm => rate < 7.6 ? 95 : 96,
+    snow => rate < 1 ? 71 : (rate < 2.5 ? 73 : 75),
+    freezingRain => rate < 2.5 ? 66 : 67,
   };
-
-  // KNMI's radar server.
-
-  static const _step = Duration(minutes: 5);
-
-  Future<http.Response> _knmi(Uri url) async {
-    if (this == radarQuota) {
-      return http.Response('{"error":"Quota exceeded"}', 403);
-    }
-    // The app sends WMS parameters in both upper and lower case.
-    final query = {
-      for (final MapEntry(:key, :value) in url.queryParameters.entries)
-        key.toLowerCase(): value,
-    };
-    switch (query['request']?.toLowerCase()) {
-      case 'getcapabilities':
-        final now = DateTime.now().toUtc();
-        final last = DateTime.fromMillisecondsSinceEpoch(
-          now.millisecondsSinceEpoch ~/
-              _step.inMilliseconds *
-              _step.inMilliseconds,
-          isUtc: true,
-        );
-        String time(Duration d) => _wmsTime(last.add(d));
-        return http.Response(
-          '<WMS_Capabilities><Capability><Layer>'
-          '<Name>precipitation_nowcast</Name><Dimension name="time">'
-          '${time(const Duration(hours: -3))}/${time(const Duration(hours: 2))}/PT5M'
-          '</Dimension></Layer></Capability></WMS_Capabilities>',
-          200,
-        );
-      case 'getfeatureinfo':
-        return http.Response(
-          json.encode([
-            {
-              'data': {
-                query['dim_reference_time']: {
-                  for (final time in query['time']!.split(','))
-                    time: _rainAt(DateTime.parse(time)).toStringAsFixed(6),
-                },
-              },
-            },
-          ]),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      case 'getmap':
-        return http.Response.bytes(await _tile(query), 200);
-    }
-    return http.Response('No canned answer for $url', 404);
-  }
-
-  /// The image of when it rains over Utrecht.
-  Future<Uint8List> radarImage() async => Uint8List.fromList(
-    await _tile({
-      'bbox': '400000,6600000,700000,7000000',
-      'width': '300',
-      'height': '400',
-      'time': _wmsTime(DateTime.now().toUtc().add(const Duration(minutes: 50))),
-    }),
-  );
-
-  static String _wmsTime(DateTime t) => '${t.toIso8601String().substring(0, 19)}Z';
-
-  /// A rain band that crosses the Netherlands from the west and is over Utrecht
-  /// when the rain series says so.
-  Future<List<int>> _tile(Map<String, String> query) async {
-    final [west, south, east, north] = query['bbox']!
-        .split(',')
-        .map(double.parse)
-        .toList();
-    final width = int.parse(query['width']!);
-    final height = int.parse(query['height']!);
-    // An image with a palette, like KNMI's, in KNMI's own colours: nothing and
-    // from 0.1, 0.3, 1, 3 and 10 mm/h.
-    const colors = [0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFF8080, 0xFF0000];
-    final pixels = Uint8List(height * (width + 1));
-    if (this != dry) {
-      final minutes = DateTime.parse(
-        query['time']!,
-      ).difference(DateTime.now().toUtc()).inMinutes;
-      for (var row = 0; row < height; row++) {
-        final y = north - (row + 0.5) * (north - south) / height;
-        for (var column = 0; column < width; column++) {
-          final x = west + (column + 0.5) * (east - west) / width;
-          pixels[row * (width + 1) + 1 + column] = _RainBand.levelAt(
-            x - minutes * _RainBand.metresPerMinute,
-            y,
-          );
-        }
-      }
-    }
-    return [
-      ...const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
-      ..._chunk('IHDR', [..._int32(width), ..._int32(height), 8, 3, 0, 0, 0]),
-      ..._chunk('PLTE', [
-        for (final c in colors) ...[c >> 16, c >> 8 & 0xFF, c & 0xFF],
-      ]),
-      ..._chunk('tRNS', [0, 255, 255, 255, 255, 255]),
-      ..._chunk('IDAT', zlib.encode(pixels)),
-      ..._chunk('IEND', []),
-    ];
-  }
-
-  static List<int> _int32(int value) =>
-      Uint8List(4)..buffer.asByteData().setUint32(0, value);
-
-  static List<int> _chunk(String type, List<int> content) {
-    final body = Uint8List.fromList([...type.codeUnits, ...content]);
-    return [..._int32(content.length), ...body, ..._int32(pngChecksum(body))];
-  }
 }
 
-/// The rain on the canned radar at this moment, with the ragged edges and heavy
-/// cores of a real rain band. Other moments show the same rain, moved.
-abstract final class _RainBand {
-  static const metresPerMinute = 1200.0;
-
-  // Web Mercator metres.
-  static const _utrechtX = 570000.0;
-  static const _utrechtY = 6816000.0;
-
-  /// The radar measures squares of 1 km.
-  static const _cell = 1600.0;
-
-  static final _levels = <(int, int), int>{};
-
-  /// mm/h over Utrecht, [minutes] from now.
-  static double overUtrecht(double minutes) => minutes < 20 || minutes > 80
-      ? 0
-      : 4 * math.sin(math.pi * (minutes - 20) / 60);
-
-  /// Which of KNMI's intensities it is at a point now. 0 is dry.
-  static int levelAt(double x, double y) {
-    final cell = ((x / _cell).floor(), (y / _cell).floor());
-    return _levels[cell] ??= const [0.1, 0.3, 1.0, 3.0, 10.0]
-        .where((from) => _rain(cell.$1 * _cell, cell.$2 * _cell) >= from)
-        .length;
-  }
-
-  static double _rain(double x, double y) {
-    final north = y - _utrechtY;
-    // On Utrecht's own latitude the rain is exactly what the series says.
-    final free = 1 - math.exp(-math.pow(north / 14000, 2));
-    // The band leans over, and its edges wander.
-    final edge = 45 * (_noise(x / 70000, y / 70000) - 0.5) * free;
-    final minutes = (_utrechtX - x - north * 0.35) / metresPerMinute + edge;
-    final cores = math.pow(2 * _noise(x / 22000 + 40, y / 22000), 2.6);
-    final band = overUtrecht(minutes) * (1 + (cores - 1) * free);
-    // Loose showers around the band.
-    final shower = 9 * (_noise(x / 42000 + 90, y / 42000 + 7) - 0.66) * free;
-    return math.max(band, shower);
-  }
-
-  /// Smooth noise from 0 to 1, in three octaves.
-  static double _noise(double x, double y) =>
-      (4 * _octave(x, y) + 2 * _octave(2 * x, 2 * y) + _octave(4 * x, 4 * y)) /
-      7;
-
-  static double _octave(double x, double y) {
-    final column = x.floor();
-    final row = y.floor();
-    double smooth(double t) => t * t * (3 - 2 * t);
-    final right = smooth(x - column);
-    final up = smooth(y - row);
-    double at(int i, int j) {
-      final n = math.sin(i * 127.1 + j * 311.7) * 43758.5453;
-      return n - n.floor();
-    }
-
-    return (at(column, row) * (1 - right) + at(column + 1, row) * right) *
-            (1 - up) +
-        (at(column, row + 1) * (1 - right) + at(column + 1, row + 1) * right) *
-            up;
-  }
-}
+enum CannedFault { none, radarQuota, radarDown, radarOutdated, gaps, offline }

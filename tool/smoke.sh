@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Runs the real app with live data on a simulator, emulator or phone
+# Runs the real app on the test dataset on a simulator, emulator or phone
 # (integration_test/app_test.dart). Screenshots: build/screenshots/, with those
 # of the run before in build/screenshots.previous/. Full log: build/smoke.log.
 #
 #   tool/smoke.sh ios [simulator name or id]
 #   tool/smoke.sh android [emulator name]
 #   tool/smoke.sh phone     Android phone over USB or wireless adb, real location
+#   SMOKE_WEATHER=snow tool/smoke.sh ios         other weather than rain, by a name
+#                                   from CannedWeather (test/support/canned_weather.dart)
+#   SMOKE_WEATHER=live tool/smoke.sh ios         the real Open-Meteo and KNMI
 #   SMOKE_LOCATION=53.2,6.5 tool/smoke.sh ios    (for example where it rains)
-#   SMOKE_WEATHER=rain tool/smoke.sh ios         canned weather, no live services
-#                         (rain, dry, radarQuota: test/support/canned_weather.dart)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -16,10 +17,14 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 IFS=, read -r lat lon <<<"${SMOKE_LOCATION:-52.0907,5.1214}"
 
 # Before the build: a typing error would only show after minutes.
-case "${SMOKE_WEATHER:-}" in
-  ''|rain|dry|radarQuota) ;;
-  *) echo "Unknown SMOKE_WEATHER: $SMOKE_WEATHER. Use rain, dry or radarQuota." >&2; exit 2 ;;
-esac
+weather="${SMOKE_WEATHER:-rain}"
+# Without `offline`: the test needs a dashboard.
+names=$(sed -nE '/^enum CannedWeather/,/const CannedWeather/s/^  ([a-zA-Z]+)\(.*/\1/p' \
+  test/support/canned_weather.dart | grep -vx offline)
+if [ "$weather" != live ] && ! grep -qx -- "$weather" <<<"$names"; then
+  echo "Unknown SMOKE_WEATHER: $weather. Use live or one of:" $names >&2
+  exit 2
+fi
 
 test=integration_test/app_test.dart
 log="$PWD/build/smoke.log"
@@ -31,9 +36,9 @@ quietly() { # command: to the log, and to the terminal only if it fails
 }
 
 build() { # flutter build arguments
-  echo "Building"
+  echo "Building, with weather: $weather"
   quietly tool/flutter build "$@" --debug --target="$test" \
-    --dart-define=SMOKE_WEATHER="${SMOKE_WEATHER:-}"
+    --dart-define=SMOKE_WEATHER="$weather"
   echo "Built. The test no longer reads the source, so you can edit it again."
 }
 
@@ -128,5 +133,5 @@ print(phones[0]["udid"] if phones else "")')
     "$adb" -s "$id" install -r -g "$app" >/dev/null
     drive "$id" "$app"
     ;;
-  *) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  *) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

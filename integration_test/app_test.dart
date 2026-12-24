@@ -12,8 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/support/canned_weather.dart';
 
-/// Runs the real app against the live services, or on [CannedWeather] if
-/// `SMOKE_WEATHER` names one. Start it with `tool/smoke.sh`, which picks the
+/// Runs the real app on the [CannedWeather] that `SMOKE_WEATHER` names, or
+/// against the live services if it is `live`. Start it with `tool/smoke.sh`, which picks the
 /// device and allows location access.
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -80,10 +80,13 @@ void main() {
     // The simulator is American, the weather is not.
     await SharedPreferencesAsync().setBool('use_imperial_units', false);
 
-    const weather = String.fromEnvironment('SMOKE_WEATHER');
+    const weather = String.fromEnvironment(
+      'SMOKE_WEATHER',
+      defaultValue: 'rain',
+    );
     final rainNotifications = RainNotificationService();
     await tester.pumpWidget(
-      weather.isEmpty
+      weather == 'live'
           ? MyApp(
               rainNotifications: rainNotifications,
               persistedKnmiApiKey: null,
