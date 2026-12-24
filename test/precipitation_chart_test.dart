@@ -148,6 +148,70 @@ void main() {
     controller.pause();
   });
 
+  testWidgets('advances chart window with time and drops past rain', (
+    tester,
+  ) async {
+    final controller = RadarController();
+    addTearDown(controller.dispose);
+    final start = DateTime.utc(2026, 12, 21, 19);
+    // Rain at 19:00 and 19:05, dry from 19:10 through 20:55.
+    final forecast = _forecast([4.0, 2.0, ...List.filled(22, 0.0)]);
+
+    Future<LineChartData> pumpAt(DateTime nowUtc) async {
+      await tester.pumpWidget(
+        _app(
+          PrecipitationChart(
+            forecast: forecast,
+            controller: controller,
+            localNow: nowUtc,
+          ),
+        ),
+      );
+      return tester.widget<LineChart>(find.byType(LineChart)).data;
+    }
+
+    // 2 minutes into the forecast: minX is nowUtc, first spot interpolated.
+    final t1 = start.add(const Duration(minutes: 2));
+    final data1 = await pumpAt(t1);
+    expect(data1.minX, t1.millisecondsSinceEpoch.toDouble());
+    expect(data1.maxX, forecast.times.last.millisecondsSinceEpoch.toDouble());
+    final spots1 = data1.lineBarsData.single.spots;
+    expect(spots1.first.x, t1.millisecondsSinceEpoch.toDouble());
+    expect(spots1[1].x, forecast.times[1].millisecondsSinceEpoch.toDouble());
+    expect(find.text('No rain expected'), findsNothing);
+
+    // Near the end of the last wet step (19:05..19:10): current step intensity
+    // still counts toward peak so the chart doesn't shrink mid-shower.
+    final t1b = start.add(const Duration(minutes: 9, seconds: 50));
+    final data1b = await pumpAt(t1b);
+    expect(data1b.minX, t1b.millisecondsSinceEpoch.toDouble());
+    expect(find.text('No rain expected'), findsNothing);
+    expect(
+      tester.getSize(find.byType(LineChart)).height,
+      greaterThan(100),
+    );
+
+    // 15 minutes later: past rain is dropped and dry state shows.
+    final t2 = start.add(const Duration(minutes: 15));
+    final data2 = await pumpAt(t2);
+    expect(data2.minX, t2.millisecondsSinceEpoch.toDouble());
+    expect(
+      data2.lineBarsData.single.spots.every((s) => s.x >= data2.minX),
+      isTrue,
+    );
+    expect(find.text('No rain expected'), findsOneWidget);
+
+    // After the forecast ends: future empty window, never falsely dry.
+    final t3 = start.add(const Duration(hours: 3));
+    final data3 = await pumpAt(t3);
+    expect(data3.minX, t3.millisecondsSinceEpoch.toDouble());
+    expect(
+      data3.maxX,
+      t3.add(const Duration(hours: 2)).millisecondsSinceEpoch.toDouble(),
+    );
+    expect(find.text('No rain expected'), findsNothing);
+  });
+
   testWidgets('renders without overflow on narrow width and 2x text scale', (
     tester,
   ) async {

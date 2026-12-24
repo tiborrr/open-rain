@@ -19,7 +19,6 @@ import 'section_header.dart';
 abstract final class _PrecipitationChartLayout {
   _PrecipitationChartLayout._();
 
-  static const Duration emptyStatePastExtent = Duration(hours: 1);
   static const Duration emptyStateFutureExtent = Duration(hours: 2);
 
   /// The width of a time on the bottom axis with some space around it, and the
@@ -69,9 +68,14 @@ class PrecipitationChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final nowUtc = localNow.subtract(utcOffset);
     // Only what is still ahead counts: an old forecast says nothing.
-    final outlook = RainOutlook.from(forecast, localNow.subtract(utcOffset));
-    final peak = forecast.precipitation.fold(0.0, math.max);
+    final outlook = RainOutlook.from(forecast, nowUtc);
+    final points = _upcomingPoints(forecast, nowUtc);
+    final peak = math.max(
+      points.fold(0.0, (best, point) => math.max(best, point.$2)),
+      forecast.intensityAt(nowUtc) ?? 0.0,
+    );
 
     return Container(
       decoration: AppTheme.card(
@@ -121,8 +125,9 @@ class PrecipitationChart extends StatelessWidget {
                 listenable: controller,
                 builder: (context, _) => _RainPlot(
                   forecast: forecast,
+                  points: points,
                   controller: controller,
-                  nowUtc: localNow.subtract(utcOffset),
+                  nowUtc: nowUtc,
                   utcOffset: utcOffset,
                   peak: peak,
                   units: units,
@@ -133,6 +138,43 @@ class PrecipitationChart extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// The part of [forecast] from [nowUtc] onward, as `(time, mm/h)` pairs.
+  ///
+  /// Drops steps that are over and starts the line at [nowUtc] so the chart
+  /// moves forward with the clock even between data refreshes.
+  static List<(DateTime, double)> _upcomingPoints(
+    MinutelyForecast forecast,
+    DateTime nowUtc,
+  ) {
+    final times = forecast.times;
+    final precip = forecast.precipitation;
+    if (times.isEmpty) return const [];
+    final end = forecast.end!;
+    if (!end.isAfter(nowUtc)) return const [];
+
+    final next = times.indexWhere((t) => t.isAfter(nowUtc));
+    if (next == 0) {
+      return [for (var i = 0; i < times.length; i++) (times[i], precip[i])];
+    }
+    if (next < 0) {
+      final last = precip.last;
+      return [(nowUtc, last), (end, last)];
+    }
+
+    final prevTime = times[next - 1];
+    final prevMm = precip[next - 1];
+    final startMm = prevTime.isAtSameMomentAs(nowUtc)
+        ? prevMm
+        : prevMm +
+              (precip[next] - prevMm) *
+                  (nowUtc.difference(prevTime).inMilliseconds /
+                      times[next].difference(prevTime).inMilliseconds);
+    return [
+      (nowUtc, startMm),
+      for (var i = next; i < times.length; i++) (times[i], precip[i]),
+    ];
   }
 }
 
@@ -257,6 +299,7 @@ class _ChartHeader extends StatelessWidget {
 class _RainPlot extends StatelessWidget {
   const _RainPlot({
     required this.forecast,
+    required this.points,
     required this.controller,
     required this.nowUtc,
     required this.utcOffset,
@@ -265,6 +308,7 @@ class _RainPlot extends StatelessWidget {
   });
 
   final MinutelyForecast forecast;
+  final List<(DateTime, double)> points;
   final RadarController controller;
   final DateTime nowUtc;
   final Duration utcOffset;
@@ -284,12 +328,12 @@ class _RainPlot extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final shown = [
-      ...forecast.times,
       nowUtc,
-      if (forecast.times.isEmpty) ...[
-        ?controller.frames.firstOrNull?.time,
-        ?controller.frames.lastOrNull?.time,
-        nowUtc.subtract(_PrecipitationChartLayout.emptyStatePastExtent),
+      for (final (time, _) in points) time,
+      if (points.isEmpty) ...[
+        if (controller.frames.lastOrNull?.time case final last?
+            when last.isAfter(nowUtc))
+          last,
         nowUtc.add(_PrecipitationChartLayout.emptyStateFutureExtent),
       ],
     ].map(_x);
@@ -314,16 +358,11 @@ class _RainPlot extends StatelessWidget {
           borderData: FlBorderData(show: false),
           lineBarsData: [
             LineChartBarData(
-              spots: forecast.times.isEmpty
+              spots: points.isEmpty
                   ? [FlSpot(minX, 0), FlSpot(maxX, 0)]
                   : [
-                      for (final (i, time) in forecast.times.indexed)
-                        FlSpot(
-                          _x(time),
-                          RainIntensityScale.toChartY(
-                            forecast.precipitation[i],
-                          ),
-                        ),
+                      for (final (time, mm) in points)
+                        FlSpot(_x(time), RainIntensityScale.toChartY(mm)),
                     ],
               isCurved: true,
               preventCurveOverShooting: true,
@@ -482,9 +521,11 @@ class _RainPlot extends StatelessWidget {
         final spot = response?.lineBarSpots?.firstOrNull;
         if (spot == null) return;
         // To a time in the series, so the radar follows the chart's points.
-        controller.seekTo(
-          forecast.nearestTimeUtcToMillis(spot.x.toInt()) ?? _timeAt(spot.x),
-        );
+        final target = points.isNotEmpty
+            ? (forecast.nearestTimeUtcToMillis(spot.x.toInt()) ??
+                  _timeAt(spot.x))
+            : _timeAt(spot.x);
+        controller.seekTo(target.isBefore(nowUtc) ? nowUtc : target);
       },
     );
   }
