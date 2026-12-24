@@ -10,4 +10,13 @@ tool/flutter pub get --enforce-lockfile
 if [ -n "${ANDROID_HOME:-}" ] || [ -d "$HOME/Library/Android/sdk" ] || [ -d "$HOME/Android/Sdk" ]; then
   [ -x android/gradlew ] || tool/flutter build apk --config-only >/dev/null
 fi
+
+# The test dataset replaces the live weather services. A branch where it is
+# broken still gets its worktree.
+if log=$(tool/flutter test test/canned_weather_test.dart 2>&1); then
+  echo "Test dataset works: tests and tool/smoke.sh need no live weather services."
+else
+  tail -40 <<<"$log" >&2
+  echo "WARNING: the test dataset fails here (test/canned_weather_test.dart, above)." >&2
+fi
 echo "Ready. Next: tool/check.sh, tool/smoke.sh ios, tool/smoke.sh android"

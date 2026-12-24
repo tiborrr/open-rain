@@ -50,7 +50,7 @@ void main() {
   });
 
   test('an image gets the colours of the legend', () async {
-    final png = await CannedWeather.rain.radarImage();
+    final png = CannedServer(CannedWeather.rain).radarImage();
     final codec = await ui.instantiateImageCodec(
       RadarPalette.light.apply(png),
     );
