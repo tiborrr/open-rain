@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/data/services/open_meteo_api_client.dart';
@@ -88,6 +89,8 @@ void main() {
         test('an error in offline', () => expect(load(weather), throwsA(anything)));
         continue;
       }
+      // Takes as long as the app waits; passing_time_test.dart has it.
+      if (weather == CannedWeather.radarSlow) continue;
       test('the right outlook in ${weather.name}', () async {
         final nowcast = await load(weather);
         final data = nowcast.weather;
@@ -101,6 +104,14 @@ void main() {
           data.minutely.isRadar,
         ), expected[weather]);
         expect(data.airQuality == null, weather == CannedWeather.gaps);
+        if (weather.modelSeesRain && weather.nearRain.isNotEmpty) {
+          // In mm/h, also from Open-Meteo, which gives mm per 15 minutes.
+          final peak = weather.nearRain.map((r) => r.$3).reduce(math.max);
+          expect(
+            data.minutely.precipitation.reduce(math.max),
+            inInclusiveRange(peak * 0.6, peak * 1.1),
+          );
+        }
       });
     }
   });

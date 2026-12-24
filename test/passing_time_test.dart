@@ -1,22 +1,34 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/domain/models/weather_models.dart';
+import 'package:flutter_weather/l10n/app_localizations_en.dart';
+import 'package:flutter_weather/screens/home_screen.dart';
 import 'package:flutter_weather/services/rain_notification_service.dart';
+import 'package:flutter_weather/utils/rain_intensity_scale.dart';
+import 'package:flutter_weather/view_models/home_view_model.dart';
+import 'package:flutter_weather/widgets/current_conditions_card.dart';
+import 'package:flutter_weather/widgets/rain_outlook_card.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import 'support/canned_weather.dart';
 import 'support/whole_app.dart';
 
-/// Leaves the whole app open for an hour, in every weather. Every other test
-/// and screenshot shows a single moment, so they cannot see that something
-/// stands still.
+/// Leaves the whole app open for an hour, in every weather, and checks every
+/// minute what must always be true. Every other test and screenshot shows a
+/// single moment, so they cannot see that something stands still.
+///
+/// A new rule goes in [_expectSoundPage]: it then holds for every weather.
 void main() {
   setUp(setUpWholeApp);
 
   for (final weather in CannedWeather.values) {
     if (weather == CannedWeather.offline) continue; // no page to look at
 
-    testWidgets('the page keeps up with the time in ${weather.name}', (
+    testWidgets('the page stays right for an hour in ${weather.name}', (
       tester,
     ) async {
       tester.view.devicePixelRatio = 1;
@@ -25,27 +37,106 @@ void main() {
       await tester.pumpWidget(
         CannedApp(weather, rainNotifications: RainNotificationService()),
       );
+      // Not longer: the page must not wait for KNMI.
       await runFor(tester, const Duration(seconds: 5));
+      expect(find.byType(RainOutlookCard), findsOne);
+
+      // Between two pumps too, so not by looking at the page.
+      final model = tester
+          .element(find.byType(HomeScreen))
+          .read<HomeViewModel>();
+      var wasEmptied = false;
+      model.addListener(() => wasEmptied |= model.weatherData == null);
 
       // Every minute: the data is new every five, which hides a page that
       // stands still in between.
       for (var minutes = 0; minutes <= 60; minutes++) {
-        final chart = tester.widget<LineChart>(find.byType(LineChart));
-        final start = DateTime.fromMillisecondsSinceEpoch(
-          chart.data.minX.toInt(),
-        );
-        expect(
-          clock.now().difference(start).inSeconds,
-          inInclusiveRange(-60, 120),
-          reason: 'the rain chart starts at now, $minutes minutes on',
-        );
+        _expectSoundPage(tester, weather, '$minutes minutes on');
+        if (minutes == 30) await tester.tap(find.byIcon(Icons.refresh));
+        if (minutes == 45) {
+          // The same place as a chosen city, which the app loads differently.
+          unawaited(model.setManualLocation(utrecht.lat, utrecht.lon, 'Utrecht'));
+        }
         await runFor(
           tester,
           const Duration(minutes: 1),
           step: const Duration(seconds: 15),
         );
       }
+      expect(wasEmptied, isFalse, reason: 'new data replaces the old at once');
       await closeWholeApp(tester);
     });
   }
+}
+
+void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
+  final l10n = AppLocalizationsEn();
+  final chart = tester.widget<LineChart>(find.byType(LineChart)).data;
+  final conditions = tester.widget<CurrentConditionsCard>(
+    find.byType(CurrentConditionsCard),
+  );
+  final texts = [
+    for (final text in tester.widgetList<Text>(find.byType(Text))) ?text.data,
+    for (final icon in tester.widgetList<Icon>(find.byType(Icon)))
+      ?icon.semanticLabel,
+  ];
+  final headline = tester
+      .widget<Text>(
+        find
+            .descendant(
+              of: find.byType(RainOutlookCard),
+              matching: find.byType(Text),
+            )
+            .first,
+      )
+      .data!;
+
+  expect(
+    clock
+        .now()
+        .difference(
+          DateTime.fromMillisecondsSinceEpoch(chart.minX.toInt()),
+        )
+        .inSeconds,
+    inInclusiveRange(-60, 120),
+    reason: 'the rain chart starts at now, $when',
+  );
+
+  // Labels that say rain for everything that falls.
+  final general = {l10n.currentRainLabel, l10n.rainAlertsOffer};
+  final wrong = weather.fallsAs == CannedFall.snow ? 'rain' : 'snow';
+  expect(
+    texts.where(
+      (t) => t.toLowerCase().contains(wrong) && !general.contains(t),
+    ),
+    isEmpty,
+    reason: 'no $wrong in ${weather.name}, $when',
+  );
+
+  if (texts.contains(l10n.noRainExpected)) {
+    expect(headline, startsWith('Dry'), reason: 'as the chart says, $when');
+  }
+  // Without the radar, "Currently" is about the last 15 minutes.
+  if (conditions.radarMmPerHour case final mmPerHour?) {
+    final isRainNow =
+        headline.endsWith(' now') && !headline.contains('drops');
+    expect(
+      isRainNow,
+      RainIntensity.isRain(mmPerHour),
+      reason: '"$headline" with $mmPerHour mm/h now, $when',
+    );
+    if (isRainNow) {
+      expect(
+        PrecipitationType.ofCode(conditions.weatherCode!),
+        switch (weather.fallsAs) {
+          CannedFall.snow => PrecipitationType.snow,
+          CannedFall.freezingRain => PrecipitationType.ice,
+          _ => PrecipitationType.rain,
+        },
+        reason: '"Currently" says what falls, $when',
+      );
+    }
+  }
+
+  expectNoOverlap(tester, reason: when);
 }

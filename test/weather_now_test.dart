@@ -54,6 +54,17 @@ void main() {
     );
     expect(cold.codeNow(now), 71);
     expect(cold.typeAt(now), PrecipitationType.snow);
+
+    // The model can have freezing rain just after the radar sees the first.
+    cold.hourly.weatherCodes[1] = 66;
+    expect(cold.codeNow(now), 66);
+    expect(cold.typeAt(now), PrecipitationType.ice);
+    expect(cold.hourlyFrom(now).weatherCodes.first, 66);
+
+    // Snow that turns into freezing rain is still snow in its own hour.
+    cold.hourly.weatherCodes[0] = 71;
+    expect(cold.codeNow(now), 71);
+    expect(cold.typeAt(now), PrecipitationType.snow);
   });
 
   test('the model keeps what the radar cannot tell', () {

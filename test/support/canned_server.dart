@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show ZLibCodec;
 import 'dart:math' as math;
@@ -171,8 +172,9 @@ class CannedServer {
   );
 
   Map<String, dynamic> _body(_Place place, Duration offset) => {
-    'latitude': place.lat,
-    'longitude': place.lon,
+    // The middle of the model's grid cell, never the place that was asked for.
+    'latitude': _round((place.lat / 0.02).round() * 0.02 + 0.003, 3),
+    'longitude': _round((place.lon / 0.03).round() * 0.03 + 0.003, 3),
     'generationtime_ms': 0.18,
     'utc_offset_seconds': offset.inSeconds,
     'timezone': place.timezone,
@@ -482,6 +484,9 @@ class CannedServer {
 
   Future<http.Response> _knmi(http.Request request) async {
     final url = request.url;
+    if (weather.fault == CannedFault.radarSlow) {
+      return Completer<http.Response>().future;
+    }
     if (weather.fault == CannedFault.radarDown) {
       return http.Response('Service Unavailable', 503);
     }

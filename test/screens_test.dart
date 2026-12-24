@@ -83,6 +83,7 @@ void main() {
         await file.writeAsBytes(png!.buffer.asUint8List());
       });
 
+      if (weather != CannedWeather.offline) expectNoOverlap(tester);
       await closeWholeApp(tester);
     });
   }
