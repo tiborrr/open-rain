@@ -113,7 +113,7 @@ void main() {
   });
 
   test('a place gets the rain that the map shows there', () async {
-    // The rain comes from the west: The Hague has it before Utrecht.
+    // The rain comes from the west: a place in the east has it later.
     DateTime start(PrecipitationNowcast n) =>
         RainOutlook.from(n.weather.minutely, DateTime.now().toUtc()).start!;
     final utrecht = await load(CannedWeather.radarOnly);

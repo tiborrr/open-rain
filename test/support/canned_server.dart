@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter_weather/constants/knmi_radar_constants.dart';
 import 'package:flutter_weather/utils/png_palette.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -227,6 +228,10 @@ class CannedServer {
         name: [for (final t in times) value(name, t)],
     };
     if (query['minutely_15'] case final variables?) {
+      if (!query.containsKey('past_minutely_15') &&
+          !query.containsKey('forecast_minutely_15')) {
+        throw _BadRequest('Without a count, minutely_15 starts at midnight');
+      }
       final past = _count(query, 'past_minutely_15', 0);
       final next = _count(query, 'forecast_minutely_15', 96 * days);
       body['minutely_15'] = block(
@@ -672,7 +677,7 @@ class _Place {
   double get y =>
       _radius * math.log(math.tan(math.pi / 4 + lat * math.pi / 360));
 
-  bool get onRadar => lat >= 49 && lat <= 55.9 && lon >= 0.1 && lon <= 10.8;
+  bool get onRadar => KnmiRadarConstants.covers(lat, lon);
 }
 
 /// The part of the map that a WMS request is about.

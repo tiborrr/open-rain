@@ -150,10 +150,7 @@ void main() {
       continue;
     }
     screen(
-      weather.name.replaceAllMapped(
-        RegExp('[A-Z]'),
-        (m) => '_${m[0]!.toLowerCase()}',
-      ),
+      weather.name,
       weather,
       until: switch (weather.fault) {
         CannedFault.none || CannedFault.gaps => radar,

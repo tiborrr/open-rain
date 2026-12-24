@@ -50,6 +50,11 @@ drive() { # device, built app
     --target="$test" --use-application-binary="$2" -d "$1"
   # KNMI's trouble does not fail the test, but explains a missing radar.
   grep -oE 'KNMI [^:]*: [0-9]{3} |KNMI radar tiles that failed: [1-9][0-9]*' "$log" | sort | uniq -c || true
+  # The app hides a refused request, as it does a failing server.
+  if grep 'CannedServer: ' "$log" | sort -u >&2; then
+    echo "Failed: the dataset does not know these requests. Full log: $log" >&2
+    exit 1
+  fi
   echo "Passed. Full log: $log"
   echo "Screenshots:"; ls "$PWD"/build/screenshots/*.png
 }

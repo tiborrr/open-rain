@@ -3,6 +3,8 @@ import 'dart:io';
 
 /// `flutter test` runs every test in here with this. No test may use the real
 /// services: they are slow, and all developers share KNMI's small limit.
+///
+/// In `testWidgets`, Flutter's own block goes first: every request gets a 400.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   HttpOverrides.global = _NoNetwork();
   await testMain();
