@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 import '../constants/knmi_radar_constants.dart';
@@ -243,7 +244,7 @@ class HomeViewModel extends ChangeNotifier {
     if (!lacksRadar ||
         _isRadarLoading ||
         (lastLoad != null &&
-            DateTime.now().difference(lastLoad) < _radarRetryInterval)) {
+            clock.now().difference(lastLoad) < _radarRetryInterval)) {
       return;
     }
     await poll();
@@ -402,7 +403,7 @@ class HomeViewModel extends ChangeNotifier {
 
   Future<Result<void>> _loadDashboard(LocationSelection? selection) async {
     final loadId = ++_loadId;
-    _lastLoadAt = DateTime.now();
+    _lastLoadAt = clock.now();
     bool isReplaced() => loadId != _loadId;
     // Release whoever waits for the load this one replaces.
     if (_pendingLoad case final pending? when !pending.isCompleted) {

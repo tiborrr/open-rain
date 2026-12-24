@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -324,8 +325,8 @@ class _RainAlertsSection extends StatelessWidget {
       final checked? => l10n.rainAlertsChecked(
         ClockFormat.of(context).at(
           checked,
-          utcOffset: DateTime.now().timeZoneOffset,
-          nowUtc: DateTime.now().toUtc(),
+          utcOffset: clock.now().timeZoneOffset,
+          nowUtc: clock.now().toUtc(),
         ),
       ),
       null => null,

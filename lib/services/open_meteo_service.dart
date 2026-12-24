@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -155,7 +156,7 @@ class OpenMeteoService implements WeatherRepository {
       minutely: minutelyForecast,
       hourly: hourlyForecast,
       currentAt: minutely.savedAt.toUtc(),
-      nowUtc: DateTime.now().toUtc(),
+      nowUtc: clock.now().toUtc(),
     );
 
     return WeatherData(
@@ -248,7 +249,7 @@ class OpenMeteoService implements WeatherRepository {
     const fallback = 12; // 3 hours
     if (end == null) return fallback;
     final minutesAhead =
-        end.toUtc().difference(DateTime.now().toUtc()).inMinutes;
+        end.toUtc().difference(clock.now().toUtc()).inMinutes;
     if (minutesAhead <= 0) return 2;
     final steps = ((minutesAhead + 14) ~/ 15) + 2;
     if (steps > _maxMinutelyForecastSteps) return _maxMinutelyForecastSteps;

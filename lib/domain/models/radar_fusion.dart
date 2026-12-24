@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
+
 import '../../utils/rain_intensity_scale.dart';
 import 'weather_models.dart';
 
@@ -10,7 +12,7 @@ extension RadarFusion on WeatherData {
   /// What falls at [utc]. The radar does not tell.
   PrecipitationType typeAt(DateTime utc) {
     final hour = hourly.indexAt(utc);
-    final isNow = utc.difference(DateTime.now()).inMinutes < 5;
+    final isNow = utc.difference(clock.now()).inMinutes < 5;
     final (code, temperature) = isNow || hour == null
         ? (current.weatherCode, current.temperature)
         : (hourly.weatherCodes[hour], hourly.temperatures[hour]);

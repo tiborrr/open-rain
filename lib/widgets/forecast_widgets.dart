@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -197,7 +198,7 @@ class _DailyForecastListState extends State<DailyForecastList> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final localNow = (widget.nowUtc ?? DateTime.now().toUtc()).add(
+    final localNow = (widget.nowUtc ?? clock.now().toUtc()).add(
       widget.utcOffset,
     );
     final today = DateTime.utc(localNow.year, localNow.month, localNow.day);

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../constants/knmi_radar_constants.dart';
@@ -55,7 +56,7 @@ class KnmiApiClient {
 
   // Quota tracking
   int _requestsInWindow = 0;
-  DateTime _windowStart = DateTime.now();
+  DateTime _windowStart = clock.now();
 
   // Circuit breaker
   DateTime? _blockedUntil;
@@ -68,7 +69,7 @@ class KnmiApiClient {
   static const Duration _keyPause = Duration(minutes: 10);
 
   bool get isBlocked =>
-      _blockedUntil != null && DateTime.now().isBefore(_blockedUntil!);
+      _blockedUntil != null && clock.now().isBefore(_blockedUntil!);
 
   /// True when KNMI's last answer was that the limit is used up.
   bool get isOverQuota => _isOverQuota;
@@ -128,7 +129,7 @@ class KnmiApiClient {
 
     // Wait for a rate-limit slot
     await _acquireSlot();
-    if (_retryKeyAt?.isBefore(DateTime.now()) ?? false) resetFallback();
+    if (_retryKeyAt?.isBefore(clock.now()) ?? false) resetFallback();
 
     // Double-check after waiting in queue — may have been blocked while waiting
     if (isBlocked) {
@@ -231,7 +232,7 @@ class KnmiApiClient {
   void _processQueue() {
     if (_throttleTimer != null || _queue.isEmpty) return;
 
-    final now = DateTime.now();
+    final now = clock.now();
     final elapsed = now.difference(_lastDispatched);
 
     if (elapsed >= _minInterval) {
@@ -246,7 +247,7 @@ class KnmiApiClient {
 
   void _releaseNext() {
     if (_queue.isEmpty) return;
-    _lastDispatched = DateTime.now();
+    _lastDispatched = clock.now();
     _queue.removeFirst().complete();
     if (_queue.isNotEmpty) {
       _processQueue();
@@ -254,7 +255,7 @@ class KnmiApiClient {
   }
 
   void _refreshQuotaWindow() {
-    final now = DateTime.now();
+    final now = clock.now();
     if (now.difference(_windowStart) >= _quotaWindow) {
       _requestsInWindow = 0;
       _windowStart = now;
@@ -289,7 +290,7 @@ class KnmiApiClient {
 
       // Rate-limited or throttled on anonymous endpoint: back off briefly (20 seconds).
       // Never block until the next hour, which would lock the user out for up to 60 minutes.
-      final resumeTime = DateTime.now().add(const Duration(seconds: 20));
+      final resumeTime = clock.now().add(const Duration(seconds: 20));
       _blockedUntil = resumeTime;
 
       debugPrint(
@@ -298,7 +299,7 @@ class KnmiApiClient {
       );
     } else {
       _useAnonymousFallback = true;
-      _retryKeyAt = keyRefused ? null : DateTime.now().add(_keyPause);
+      _retryKeyAt = keyRefused ? null : clock.now().add(_keyPause);
       _requestsInWindow = 0; // Reset local quota tracking for fallback
 
       debugPrint(

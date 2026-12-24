@@ -3,6 +3,7 @@ import 'dart:io' show ZLibCodec;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_weather/constants/knmi_radar_constants.dart';
 import 'package:flutter_weather/utils/png_palette.dart';
@@ -19,8 +20,8 @@ import 'canned_weather.dart';
 /// not know fails with what to add, so a wrong request never looks like good
 /// weather.
 class CannedServer {
-  CannedServer(this.weather, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now {
+  CannedServer(this.weather, {DateTime Function()? now})
+    : _clock = now ?? (() => clock.now()) {
     _start = _now;
   }
 

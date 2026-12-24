@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
+
 /// What falls from the sky, as far as it changes what to expect outside.
 enum PrecipitationType {
   rain,
@@ -78,7 +80,7 @@ class WeatherData {
   }
 
   /// The current time at the weather location.
-  DateTime get localNow => DateTime.now().toUtc().add(utcOffset);
+  DateTime get localNow => clock.now().toUtc().add(utcOffset);
 
   /// Parses a time string from the API.
   /// If [offsetSeconds] is provided, it assumes the input is local time and converts it to UTC.

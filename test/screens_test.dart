@@ -5,20 +5,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_weather/providers/radar_provider.dart';
-import 'package:flutter_weather/screens/home_screen.dart';
-import 'package:flutter_weather/services/knmi_service.dart';
 import 'package:flutter_weather/services/rain_notification_service.dart';
-import 'package:flutter_weather/utils/radar_image.dart';
 import 'package:flutter_weather/widgets/radar_map.dart';
-import 'package:maplibre_platform_interface/maplibre_platform_interface.dart'
-    show MapLibreMapState, MapLibrePlatform;
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
-import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
-import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'support/canned_weather.dart';
+import 'support/whole_app.dart';
 
 /// Runs the whole app on canned weather and saves what it looks like to
 /// `build/screens/`, in seconds and without a device:
@@ -29,32 +21,7 @@ import 'support/canned_weather.dart';
 void main() {
   setUpAll(_loadFonts);
 
-  setUp(() {
-    SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.withData({
-          'location_last_place': json.encode({
-            'lat': _utrecht['latitude'],
-            'lon': _utrecht['longitude'],
-            'name': 'Utrecht',
-          }),
-          // The test device is American.
-          'use_imperial_units': false,
-        });
-    MapLibrePlatform.instance = _NoBasemap();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      ..setMockStreamHandler(
-        const EventChannel('flutter.baseflow.com/geolocator_updates'),
-        MockStreamHandler.inline(onListen: (_, _) {}),
-      )
-      ..setMockMethodCallHandler(
-          const MethodChannel('flutter.baseflow.com/geolocator'),
-          (call) async => switch (call.method) {
-            'isLocationServiceEnabled' => true,
-            'checkPermission' || 'requestPermission' => 2, // while in use
-            _ => _utrecht,
-          },
-        );
-  });
+  setUp(setUpWholeApp);
 
   /// The radar is there: it can be played.
   Finder radar() => find.byIcon(Icons.play_arrow);
@@ -78,15 +45,6 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
 
-      // Radar requests are spaced by the real clock, timers use the test's.
-      Future<void> run(Duration time) async {
-        const step = Duration(milliseconds: 50);
-        for (var t = Duration.zero; t < time; t += step) {
-          await tester.runAsync(() => Future<void>.delayed(step));
-          await tester.pump(step);
-        }
-      }
-
       final boundary = GlobalKey();
       await tester.pumpWidget(
         RepaintBoundary(
@@ -98,7 +56,7 @@ void main() {
         ),
       );
       for (var i = 0; i < 100 && until().evaluate().isEmpty; i++) {
-        await run(const Duration(milliseconds: 100));
+        await runFor(tester, const Duration(milliseconds: 100));
       }
       expect(until(), findsWidgets);
 
@@ -113,7 +71,7 @@ void main() {
         );
       }
       await tester.pump();
-      await run(const Duration(milliseconds: 1500)); // the radar image
+      await runFor(tester, const Duration(milliseconds: 1500)); // the radar image
 
       await tester.runAsync(() async {
         final image = await (boundary.currentContext!.findRenderObject()!
@@ -125,14 +83,7 @@ void main() {
         await file.writeAsBytes(png!.buffer.asUint8List());
       });
 
-      // The radar images and the queue of requests outlive the page.
-      final provider = tester
-          .element(find.byType(HomeScreen))
-          .read<RadarProvider>();
-      (provider as KNMIService).close();
-      RadarImageCache.instance.clear();
-      await tester.pumpWidget(const SizedBox());
-      await run(const Duration(milliseconds: 200));
+      await closeWholeApp(tester);
     });
   }
 
@@ -171,28 +122,6 @@ void main() {
     textScale: 2,
   );
 }
-
-/// Grey where a device shows the map.
-class _NoBasemap extends MapLibrePlatform {
-  @override
-  MapLibreMapState createWidgetState() => _NoBasemapState();
-}
-
-class _NoBasemapState extends MapLibreMapState {
-  @override
-  Widget build(BuildContext context) =>
-      const ColoredBox(color: Color(0xFFE4E7EA), child: SizedBox.expand());
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => null;
-}
-
-const _utrecht = {
-  'latitude': 52.0907,
-  'longitude': 5.1214,
-  'timestamp': 0,
-  'accuracy': 100.0,
-};
 
 /// Tests draw text as boxes unless the real fonts are loaded.
 Future<void> _loadFonts() async {

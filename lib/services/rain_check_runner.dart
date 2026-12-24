@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -178,7 +179,7 @@ abstract final class RainCheckRunner {
     final location = await readLocation();
     if (location == null) return null;
 
-    final now = nowUtcOverride ?? DateTime.now().toUtc();
+    final now = nowUtcOverride ?? clock.now().toUtc();
     if (_isNight(now) && await isQuietAtNight()) return null;
     final provider = weatherProvider ?? OpenMeteoService();
 

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 import '../domain/models/radar_fusion.dart';
@@ -29,7 +30,7 @@ String rainOutlookTitle(
       formatTime(horizon!),
     ),
     RainOutlook(kind: RainOutlookKind.drops, :final start) =>
-      start!.isAfter(nowUtc ?? DateTime.now())
+      start!.isAfter(nowUtc ?? clock.now())
           ? l10n.dropsFrom(formatTime(start))
           : (isRadar ? l10n.dropsOnRadar : l10n.dropsNow),
     RainOutlook(kind: RainOutlookKind.rainLater, :final start) =>

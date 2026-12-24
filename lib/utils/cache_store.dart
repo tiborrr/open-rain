@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Lightweight JSON cache backed by [SharedPreferencesAsync].
@@ -50,7 +51,7 @@ class CacheStore {
         _CacheEntry(
           data: value,
           expiresAt: expiresAt,
-          savedAt: DateTime.now(),
+          savedAt: clock.now(),
         ).toJson(),
       ),
     );
@@ -101,7 +102,7 @@ class CacheStore {
       );
     }
     if (value != null) await write(key, value, expiresAt);
-    return CachedValue(value, savedAt: DateTime.now());
+    return CachedValue(value, savedAt: clock.now());
   }
 
   /// Drop the entry at [key]. Used when a caller decides the cached payload
@@ -119,7 +120,7 @@ class CacheStore {
   /// Removes entries that are older than [maxAge], such as for places the
   /// user no longer looks at. Leaves everything that is no cache entry alone.
   Future<void> prune({Duration maxAge = const Duration(days: 7)}) async {
-    final oldest = DateTime.now().subtract(maxAge);
+    final oldest = clock.now().subtract(maxAge);
     for (final MapEntry(:key, :value) in (await _prefs.getAll()).entries) {
       if (value is! String) continue;
       final entry = _CacheEntry.tryDecode(value);
@@ -158,7 +159,7 @@ abstract final class CacheExpiration {
   ///
   /// Used to align multiple clients with an upstream API's refresh cadence.
   static DateTime alignedNext(int intervalMinutes, int delayMinutes) {
-    final now = DateTime.now();
+    final now = clock.now();
     final totalMinutes =
         now.millisecondsSinceEpoch ~/ Duration.millisecondsPerMinute;
     final shifted = totalMinutes - delayMinutes;
@@ -182,7 +183,7 @@ class _CacheEntry {
   final DateTime expiresAt;
   final DateTime savedAt;
 
-  bool get isFresh => DateTime.now().isBefore(expiresAt);
+  bool get isFresh => clock.now().isBefore(expiresAt);
 
   Map<String, dynamic> toJson() => {
         'data': data,

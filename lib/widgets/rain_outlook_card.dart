@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,7 +19,7 @@ String weatherOutlookTitle(
   context.l10n,
   ClockFormat.of(context),
   weather,
-  nowUtc: nowUtc ?? DateTime.now().toUtc(),
+  nowUtc: nowUtc ?? clock.now().toUtc(),
 ).title;
 
 /// The first thing on the dashboard: will I get wet, and when?
@@ -45,16 +46,16 @@ class RainOutlookCard extends StatelessWidget {
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final now = nowUtc ?? DateTime.now().toUtc();
-    final clock = ClockFormat.of(context);
+    final now = nowUtc ?? clock.now().toUtc();
+    final format = ClockFormat.of(context);
     final RainOutlookText(:outlook, :title, :detail) = RainOutlookText.of(
       l10n,
-      clock,
+      format,
       weather,
       nowUtc: now,
     );
     String formatTime(DateTime utc) =>
-        clock.at(utc, utcOffset: weather.utcOffset, nowUtc: now);
+        format.at(utc, utcOffset: weather.utcOffset, nowUtc: now);
 
     // Old weather says nothing about the temperature now.
     final isCurrent =
