@@ -74,6 +74,43 @@ void main() {
     }
   });
 
+  test('snow that comes later is not called rain', () {
+    // Not in the past: the type of what fell then is that of the current weather.
+    final now = DateTime.utc(2100, 12, 23, 14);
+    String detail({required int code, required int chance, int hour = 1}) =>
+        RainOutlookText.of(
+          l10n,
+          clock,
+          fakeWeather().copyWith(
+            minutely: MinutelyForecast(
+              times: [
+                for (var i = 0; i < 12; i++) now.add(Duration(minutes: 5 * i)),
+              ],
+              precipitation: List.filled(12, 0),
+              isRadar: true,
+            ),
+            hourly: HourlyForecast(
+              times: [for (var h = 0; h < 4; h++) now.add(Duration(hours: h))],
+              temperatures: List.filled(4, 1),
+              weatherCodes: List.filled(4, code),
+              rainChances: [for (var h = 0; h < 4; h++) h < hour ? 0 : chance],
+            ),
+          ),
+          nowUtc: now,
+        ).detail;
+
+    expect(detail(code: 73, chance: 80), 'Snow likely after 15:00 (80%)');
+    expect(
+      detail(code: 73, chance: 80, hour: 2),
+      'Snow likely from 16:00 (80%)',
+    );
+    expect(
+      detail(code: 73, chance: 30, hour: 2),
+      'Next chance of snow: 16:00 (30%)',
+    );
+    expect(detail(code: 63, chance: 80), 'Rain likely after 15:00 (80%)');
+  });
+
   test('an old forecast is never dry', () {
     final texts = list(content(weather([0, 0]), now: at(60)), 'texts');
     expect(texts.single['kind'], 'unknown');

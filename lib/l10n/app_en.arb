@@ -430,10 +430,14 @@
       }
     }
   },
-  "nextRainChance": "Next chance of rain: {time} ({chance}%)",
+  "nextRainChance": "{type, select, snow{Next chance of snow: {time} ({chance}%)} other{Next chance of rain: {time} ({chance}%)}}",
   "@nextRainChance": {
     "description": "Below a dry headline: the first later hour with a real chance of rain.",
     "placeholders": {
+      "type": {
+        "type": "String",
+        "description": "rain, snow or ice. Only snow changes the text."
+      },
       "time": {
         "type": "String"
       },
@@ -869,10 +873,14 @@
   "@shrinkMap": {
     "description": "Map button that makes the map as high as before"
   },
-  "rainLikelyFrom": "Rain likely from {time} ({chance}%)",
+  "rainLikelyFrom": "{type, select, snow{Snow likely from {time} ({chance}%)} other{Rain likely from {time} ({chance}%)}}",
   "@rainLikelyFrom": {
     "description": "Under the headline \"Dry until …\": the next hour in which rain is likely.",
     "placeholders": {
+      "type": {
+        "type": "String",
+        "description": "rain, snow or ice. Only snow changes the text."
+      },
       "time": {
         "type": "String"
       },
@@ -952,10 +960,14 @@
   "@dropsOnRadar": {
     "description": "Headline: the radar sees a few drops now, too little to call it rain."
   },
-  "rainLikelyAfter": "Rain likely after {time} ({chance}%)",
+  "rainLikelyAfter": "{type, select, snow{Snow likely after {time} ({chance}%)} other{Rain likely after {time} ({chance}%)}}",
   "@rainLikelyAfter": {
     "description": "Like rainLikelyFrom, for rain that is likely in the hour in which the forecast above ends.",
     "placeholders": {
+      "type": {
+        "type": "String",
+        "description": "rain, snow or ice. Only snow changes the text."
+      },
       "time": {
         "type": "String"
       },

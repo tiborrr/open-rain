@@ -95,7 +95,11 @@ class RainOutlookText {
     String likelyFrom(({DateTime time, int chance}) rain) =>
         (rain.time == outlook.horizon
         ? l10n.rainLikelyAfter
-        : l10n.rainLikelyFrom)(formatTime(rain.time), rain.chance);
+        : l10n.rainLikelyFrom)(
+          weather.typeAt(rain.time).name,
+          formatTime(rain.time),
+          rain.chance,
+        );
 
     /// Rain that is likely after the series ends.
     String? likelyRain() {
@@ -112,7 +116,11 @@ class RainOutlookText {
           ? otherwise
           : next.chance >= likelyRainChance
           ? likelyFrom(next)
-          : l10n.nextRainChance(formatTime(next.time), next.chance);
+          : l10n.nextRainChance(
+              weather.typeAt(next.time).name,
+              formatTime(next.time),
+              next.chance,
+            );
     }
 
     /// Such as "light rain until 14:35".
