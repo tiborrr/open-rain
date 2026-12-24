@@ -435,7 +435,8 @@
     "description": "Below a dry headline: the first later hour with a real chance of rain.",
     "placeholders": {
       "type": {
-        "type": "String"
+        "type": "String",
+        "description": "rain, snow or ice. Only snow changes the text."
       },
       "time": {
         "type": "String"
@@ -877,7 +878,8 @@
     "description": "Under the headline \"Dry until …\": the next hour in which rain is likely.",
     "placeholders": {
       "type": {
-        "type": "String"
+        "type": "String",
+        "description": "rain, snow or ice. Only snow changes the text."
       },
       "time": {
         "type": "String"
@@ -963,7 +965,8 @@
     "description": "Like rainLikelyFrom, for rain that is likely in the hour in which the forecast above ends.",
     "placeholders": {
       "type": {
-        "type": "String"
+        "type": "String",
+        "description": "rain, snow or ice. Only snow changes the text."
       },
       "time": {
         "type": "String"
