@@ -16,7 +16,7 @@ rsync -a --inplace website/nginx.conf "$host:deployments/open-rain/"
 rsync -a --delete --delay-updates build/website/ "$host:deployments/open-rain/public/"
 ssh -o BatchMode=yes "$host" 'cd ~/deployments/open-rain && docker compose up -d && docker exec open-rain-web nginx -t && docker exec open-rain-web nginx -s reload'
 
-for path in / /en/ /de/ /fr/ /privacy/ /sitemap.xml /robots.txt; do
+for path in / /en/ /de/ /fr/ /privacy/ /en/privacy/ /sitemap.xml /robots.txt; do
   curl -fsS -o /dev/null -w "%{http_code} $path\n" --retry 3 --retry-delay 2 --retry-all-errors "$site$path"
 done
 
@@ -29,6 +29,7 @@ import datetime, json, re, sys
 site, key = sys.argv[1:]
 pages = re.findall(r"<loc>(.*?)</loc><lastmod>(.*?)</lastmod>", open("build/website/sitemap.xml").read())
 today = datetime.date.today().isoformat()
+urls = [url for url, changed in pages if changed == today]
 print(json.dumps({"host": site.removeprefix("https://"), "key": key, "keyLocation": f"{site}/{key}.txt",
-                  "urlList": [url for url, changed in pages if changed == today]}))
+                  "urlList": urls or [site + "/"]}))
 EOF

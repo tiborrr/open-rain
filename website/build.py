@@ -325,7 +325,7 @@ def main():
     entries = "".join(
         f"<url><loc>{SITE}{p}</loc><lastmod>{updated}</lastmod>"
         + "".join(f'<xhtml:link rel="alternate" hreflang="{l}" href="{SITE}{q}"/>' for l, q in alt.items())
-        + (f'<xhtml:link rel="alternate" hreflang="x-default" href="{SITE}{alt["en"]}"/>')
+        + (f'<xhtml:link rel="alternate" hreflang="x-default" href="{SITE}{alt["en"]}"/>' if "en" in alt else "")
         + "</url>\n" for p, alt, updated in urls)
     write("/sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
           f'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n{entries}</urlset>\n')
