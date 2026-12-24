@@ -70,8 +70,8 @@ Map<String, Object?> rainWidgetContent({
           ),
     'texts': texts,
     'stepMs': step.inMilliseconds,
-    // How high each bar of the chart is, from 0 to 1. What is less than a few
-    // drops is dry, as in the texts.
+    // How high the chart is at each step, from 0 to 1. What is less than a few
+    // drops is dry, as in the texts. Kept as 'bars' for existing widget data.
     'bars': [
       for (final i in ahead)
         {

@@ -29,7 +29,7 @@
     },
     {
       "shot": "widget",
-      "alt": "The Open Rain widget: “Moderate rain from 15:35” with a bar chart of the rain",
+      "alt": "The Open Rain widget: “Moderate rain from 15:35” with a rain chart",
       "title": "The answer on your home screen",
       "text": "Add the widget and you don’t even have to open the app. Its text changes by itself when the rain starts or stops.",
       "link": ["/en/rain-widget-android/", "How to set up the widget"]
