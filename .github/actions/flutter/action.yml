@@ -1,0 +1,20 @@
+name: Set up Flutter
+description: >
+  Installs exactly the Flutter version in pubspec.yaml, so that a new Flutter
+  release cannot break main or change what ships. To upgrade, raise it there.
+
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: |
+        version=$(sed -nE 's/^  flutter: *">=([0-9.]+)".*/\1/p' pubspec.yaml)
+        [ -n "$version" ] || { echo "::error::No Flutter version in pubspec.yaml"; exit 1; }
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+        flutter-version: ${{ steps.version.outputs.version }}
+        cache: true
