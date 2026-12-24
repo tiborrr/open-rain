@@ -5,7 +5,8 @@ version: 1.16.0+17
 
 environment:
   sdk: ^3.11.3
-  # tool/flutter uses this version when the installed Flutter is older.
+  # CI uses exactly this version, and tool/flutter does when the installed one is
+  # older.
   flutter: ">=3.50.3"
 
 dependencies:
