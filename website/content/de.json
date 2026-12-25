@@ -13,6 +13,7 @@
   "heroAlt": "Open Rain auf einem Android-Handy: „Mäßiger Regen ab 15:35“, mit dem Regenradar über Utrecht und einem Niederschlagsdiagramm",
   "chartNow": "jetzt",
   "chartNote": "Beispiel: Regen über Utrecht, so wie ihn die App zeichnet",
+  "umbrella": {"drag": "Zieh den Regenschirm durch den Schauer", "before": "Noch trocken", "after": "Wieder trocken", "play": "Durch den Schauer laufen", "pause": "Regen anhalten"},
   "featuresTitle": "Vom Schauer auf der Karte zum Hinweis auf dem Handy",
   "features": [
     {
