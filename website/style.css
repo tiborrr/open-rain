@@ -65,8 +65,6 @@ section { scroll-margin-top: 16px }
 /* static/rain.js: an umbrella walks through the shower, and it really rains. */
 .drops { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 .hero::before { content: ""; position: absolute; inset: 0; background: var(--rain); opacity: calc(var(--wet, 0) * .13) }
-.say, .phone { pointer-events: none } /* they lie over the chart */
-.say > * { pointer-events: auto }
 .umbrella { position: absolute; left: -36px; bottom: 32px; z-index: 3; overflow: visible }
 .rain .umbrella { width: 72px; height: 78px }
 .umbrella path { stroke: #123153; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round }
@@ -172,6 +170,10 @@ footer [aria-current] { font-weight: 700; text-decoration: none }
 
 @media (max-width: 860px) {
   .top nav { display: none }
+  .now { flex-wrap: wrap }
+  .now p { flex: 1 }
+  .now span { display: block; margin-top: 4px } /* a line of its own, so that the page never jumps */
+  .now .hint { flex: 0 0 100%; margin: 0 }
   .three { grid-template-columns: 1fr; gap: 28px }
   .faq { grid-template-columns: 1fr }
   .levels { grid-template-columns: 1fr }
@@ -184,10 +186,7 @@ footer [aria-current] { font-weight: 700; text-decoration: none }
   .levels li:has([aria-pressed=true])::before { transform: scaleX(1.35) }
 }
 @media (max-width: 760px) {
-  .now { flex-wrap: wrap }
-  .now p { flex: 1 }
-  .now span { display: block; margin-top: 4px } /* a line of its own, so that the page never jumps */
-  .now .hint { flex: 0 0 100%; margin: 0 }
+
   .hero { padding-top: 96px }
   .hero .wrap { grid-template-columns: 1fr; gap: 36px }
   .say { padding: 0; gap: 20px }
@@ -204,4 +203,5 @@ footer [aria-current] { font-weight: 700; text-decoration: none }
   .platforms .more { text-align: left }
   .ticks span:nth-child(2) { display: none }
 }
+@media (max-width: 400px) { .now span { min-height: 2lh } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } .umbrella g, .levels li::before { transition: none } }

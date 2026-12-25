@@ -143,9 +143,8 @@
     let base = 0, phoneBox = null, x = 0, top = 0, open = false;
 
     const rain = new Rain(box, (at) => {
-      const from = at - x;
-      if (open && Math.abs(from) < RADIUS) return top + RADIUS - Math.sqrt(RADIUS * RADIUS - from * from);
-      return phoneBox && at > phoneBox.left && at < phoneBox.right ? phoneBox.top : base;
+      const from = at - x, ground = phoneBox && at > phoneBox.left && at < phoneBox.right ? phoneBox.top : base;
+      return open && Math.abs(from) < RADIUS ? Math.min(ground, top + RADIUS - Math.sqrt(RADIUS * RADIUS - from * from)) : ground;
     }, (dt) => {
       if (!walking) return;
       minute = (minute + dt * 6.5) % end;
@@ -173,30 +172,32 @@
 
       const clock = startHour * 60 + startMinute + Math.round(minute);
       const at = `${Math.floor(clock / 60)}:${String(clock % 60).padStart(2, "0")}`;
-      if (time.textContent === at) return;
+      const text = level ? level.name : minute < peak ? words.dataset.before : words.dataset.after;
+      if (time.textContent === at && words.textContent === text) return;
       time.textContent = at;
-      words.textContent = level ? level.name : minute < peak ? words.dataset.before : words.dataset.after;
+      words.textContent = text;
       words.style.setProperty("--c", level ? level.color : "transparent");
       slider.value = minute;
       slider.setAttribute("aria-valuetext", `${at}, ${words.textContent}`);
     }
 
     function label() {
-      button.classList.toggle("paused", !rain.moving);
-      button.setAttribute("aria-label", rain.moving ? button.dataset.pause : button.dataset.play);
+      button.classList.toggle("paused", !walking);
+      button.setAttribute("aria-label", walking ? button.dataset.pause : button.dataset.play);
     }
 
     // Who takes the umbrella keeps it: it walks on only with the button.
-    slider.addEventListener("focus", () => { walking = false; });
-    slider.addEventListener("pointerdown", () => { walking = false; });
+    const take = () => { walking = false; label(); };
+    slider.addEventListener("focus", take);
+    slider.addEventListener("pointerdown", take);
     slider.addEventListener("input", () => {
-      walking = false;
+      take();
       minute = Number(slider.value);
       show();
       rain.refresh();
     });
     button.addEventListener("click", () => {
-      walking = !rain.moving;
+      walking = !walking;
       rain.setMoving(walking);
       label();
     });
