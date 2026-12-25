@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Builds the website https://open-rain.casteleijn.com into build/website.
 
-    python3 website/build.py            # needs pandoc, for the privacy policy
+    python3 website/build.py            # needs pandoc, for the privacy policy and Markdown
 
 The texts are in content/<language>.json (home pages) and pages/<language>/
 (articles). The privacy policy comes from docs/privacy-policy/index.md, the
 same file the app's own policy page is made from.
+
+AI agents get every page as Markdown too, from the same texts: at index.md, or
+at the page itself if they ask for text/markdown (nginx.conf). /llms.txt lists
+those pages.
 """
 import hashlib
 import html
@@ -99,12 +103,24 @@ def app_ld(lang):
     }
 
 
+def pandoc(text, *options):
+    return subprocess.run(["pandoc", *options], input=text, check=True, capture_output=True, text=True).stdout
+
+
+def markdown(body):
+    """[body], simple HTML, as Markdown with full links."""
+    body = re.sub(r'<b class="sw"[^>]*></b>', "", body).replace('href="/', f'href="{SITE}/')
+    return pandoc(body, "--from=html", "--to=gfm-raw_html", "--wrap=none")
+
+
 def page(lang, path, title, description, body, alternates, structured, article=False):
     """[alternates]: language -> path of the same page in that language."""
     t = T[lang]
     links = "".join(f'<link rel="alternate" hreflang="{l}" href="{SITE}{p}">' for l, p in alternates.items())
     if len(alternates) > 1:
         links += f'<link rel="alternate" hreflang="x-default" href="{SITE}{alternates.get("en", path)}">'
+    if path.endswith("/"):  # not the 404 page
+        links += f'<link rel="alternate" type="text/markdown" href="{SITE}{path}index.md">'
     og_locales = "".join(f'<meta property="og:locale:alternate" content="{T[l]["locale"]}">'
                          for l in alternates if l != lang)
     home = HOME[lang]
@@ -227,6 +243,60 @@ def home_page(lang):
     return page(lang, HOME[lang], t["title"], t["description"], body, HOME, structured)
 
 
+def home_markdown(lang):
+    t = T[lang]
+    target = {"play": PLAY, "web": WEB, "releases": RELEASES}
+
+    def bullets(items):
+        return "<ul>" + "".join(f"<li><strong>{esc(a)}</strong>: {b}</li>" for a, b in items) + "</ul>"
+
+    def link(to):
+        return f' <a href="{to[0]}">{esc(to[1])}</a>' if to else ""
+
+    return markdown(
+        f'<h1>Open Rain: {esc(t["h1"])}</h1><p>{esc(t["lead"])}</p><p>{esc(t["facts"])}</p>'
+        f'<h2>{esc(t["featuresTitle"])}</h2>' + bullets((f["title"], esc(f["text"]) + link(f.get("link"))) for f in t["features"])
+        + f'<h2>{esc(t["scaleTitle"])}</h2><p>{esc(t["scaleText"])}{link(t["scaleLink"])}</p>'
+        + bullets((f"{n} mm/h", esc(x)) for n, x in t["scale"])
+        + f'<h2>{esc(t["privacyTitle"])}</h2>' + bullets((a, esc(b)) for a, b in t["privacy"])
+        + f'<p>{link((PRIVACY.get(lang, PRIVACY["en"]), t["privacyLink"]))} · {link((REPO, t["sourceLink"]))}</p>'
+        + f'<h2>{esc(t["platformsTitle"])}</h2>' + bullets((a, esc(b) + link((target[k], x))) for a, b, k, x in t["platforms"])
+        + f'<h2>{esc(t["faqTitle"])}</h2>' + "".join(f"<h3>{esc(q)}</h3><p>{a}</p>" for q, a in t["faq"])
+        + f'<hr><p>{t["footer"]["sources"]}</p>')
+
+
+def llms_txt():
+    """The index for AI agents (https://llmstxt.org)."""
+    def item(name, path, about):
+        return f"- [{name}]({SITE}{path}index.md): {about}\n"
+
+    def articles(lang):
+        return "".join(item(a["nav"], a["path"], a["description"]) for a in ARTICLES if a["lang"] == lang)
+
+    en = T["en"]
+    others = "".join(f"\n## {T[l]['name']}\n\n" + item("Open Rain", HOME[l], T[l]["description"]) + articles(l)
+                     + (item("Privacybeleid", PRIVACY[l], "Welke gegevens de app gebruikt en waar ze naartoe gaan.") if l == "nl" else "")
+                     for l in LANGS if l != "en")
+    platforms = "".join(f"- {name}: {about}\n" for name, about, *_ in en["platforms"])
+    return f"""# Open Rain
+
+> {en["description"]}
+
+{en["lead"]}
+
+{platforms}
+## English
+
+{item("Open Rain", HOME["en"], "Features, platforms, privacy and frequently asked questions.")}{articles("en")}{item("Privacy policy", PRIVACY["en"], "What data the app uses and where it goes.")}
+## Get the app
+
+- [Google Play]({PLAY}): Android, with rain alerts and the widget
+- [Web version]({WEB}): for iPhone, iPad and any browser
+- [Downloads]({RELEASES}): macOS and Linux
+- [Source code]({REPO}): MIT licence
+{others}"""
+
+
 def read_article(file):
     head, body = file.read_text().removeprefix("<!--\n").split("-->\n", 1)
     meta = dict(line.split(": ", 1) for line in head.strip().splitlines())
@@ -241,6 +311,12 @@ def article_image(lang, shot):
     t = T[lang]
     alt = t["heroAlt"] if shot == "main" else next(f["alt"] for f in t["features"] if f["shot"] == shot)
     return f'<figure class="{shot}">{image(f"{lang}-{shot}", alt, "(max-width: 760px) 86vw, 440px" if shot == "widget" else "300px")}</figure>'
+
+
+def article_markdown(a):
+    body = re.sub(r"{image:\w+}", "", a["body"]).replace("{web}", WEB).replace("{play}", PLAY)
+    # The date below the title: agents judge by it whether a text is still true.
+    return markdown(body.replace("</h1>", f"</h1><p>Open Rain, {a['updated']}</p>", 1))
 
 
 def article_page(a):
@@ -265,19 +341,21 @@ def article_page(a):
 
 
 def privacy_page(lang):
+    """When the policy last changed, the page, and its Markdown."""
     # The policy has a title with its date, then "## Nederlands" and "## English".
     head, *parts = re.split(r"^## (?:Nederlands|English)$", (ROOT.parent / "docs/privacy-policy/index.md").read_text(), flags=re.M)
     updated = re.search(r"\d{4}-\d\d-\d\d", head)[0]
     text = dict(zip(("nl", "en"), parts, strict=True))[lang].strip().removesuffix("---")
-    text = subprocess.run(["pandoc", "--from=gfm", "--to=html", "--shift-heading-level-by=-1"], input=text,
-                          check=True, capture_output=True, text=True).stdout
+    source = pandoc(text, "--from=gfm", "--to=gfm", "--shift-heading-level-by=-1", "--wrap=none")
+    text = pandoc(text, "--from=gfm", "--to=html", "--shift-heading-level-by=-1")
     text = text.replace("<table>", '<div class="table"><table>').replace("</table>", "</table></div>")
     title, date, description = {
         "nl": ("Privacybeleid", "Laatst bijgewerkt", "Welke gegevens Open Rain gebruikt, waar ze naartoe gaan en wat je rechten zijn. Geen account, geen advertenties en geen tracking."),
         "en": ("Privacy policy", "Last updated", "What data Open Rain uses, where it goes and what your rights are. No account, no advertising and no tracking."),
     }[lang]
     return updated, page(lang, PRIVACY[lang], f"{title} | Open Rain", description,
-                         f'<article class="wrap prose"><h1>{title}</h1><p>{date}: {updated}</p>{text}</article>', PRIVACY, ld(ORG))
+                         f'<article class="wrap prose"><h1>{title}</h1><p>{date}: {updated}</p>{text}</article>', PRIVACY, ld(ORG)), \
+        f"# {title} | Open Rain\n\n{date}: {updated}\n\n{source}"
 
 
 def not_found():
@@ -312,15 +390,19 @@ def main():
     urls = []  # (path, alternates, when it last changed)
     for lang in LANGS:
         write(HOME[lang], home_page(lang))
+        write(HOME[lang] + "index.md", home_markdown(lang))
         urls.append((HOME[lang], HOME, UPDATED))
     for a in ARTICLES:
         write(a["path"], article_page(a))
+        write(a["path"] + "index.md", article_markdown(a))
         urls.append((a["path"], {x["lang"]: x["path"] for x in ARTICLES if x["pair"] == a["pair"]}, a["updated"]))
     for lang, path in PRIVACY.items():
-        updated, text = privacy_page(lang)
+        updated, text, source = privacy_page(lang)
         write(path, text)
+        write(path + "index.md", source)
         urls.append((path, PRIVACY, updated))
     write("/404.html", not_found())
+    write("/llms.txt", llms_txt())
     write("/robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
     entries = "".join(
         f"<url><loc>{SITE}{p}</loc><lastmod>{updated}</lastmod>"

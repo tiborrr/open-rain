@@ -16,7 +16,7 @@ rsync -a --inplace website/nginx.conf "$host:deployments/open-rain/"
 rsync -a --delete --delay-updates build/website/ "$host:deployments/open-rain/public/"
 ssh -o BatchMode=yes "$host" 'cd ~/deployments/open-rain && docker compose up -d && docker exec open-rain-web nginx -t && docker exec open-rain-web nginx -s reload'
 
-for path in / /en/ /de/ /fr/ /privacy/ /en/privacy/ /sitemap.xml /robots.txt; do
+for path in / /en/ /de/ /fr/ /privacy/ /en/privacy/ /sitemap.xml /robots.txt /llms.txt /en/index.md; do
   curl -fsS -o /dev/null -w "%{http_code} $path\n" --retry 3 --retry-delay 2 --retry-all-errors "$site$path"
 done
 
