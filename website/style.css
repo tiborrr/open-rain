@@ -47,7 +47,7 @@ section { scroll-margin-top: 16px }
 /* The app's own rain chart carries the phone. */
 .hero { background: var(--sky); position: relative; overflow: hidden; padding-top: 112px }
 .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: clamp(32px, 7vw, 96px); position: relative; z-index: 1 }
-.say { padding: clamp(24px, 6vw, 88px) 0 220px; display: grid; gap: 24px; align-content: start }
+.say { padding: clamp(16px, 2.5vw, 36px) 0 210px; display: grid; gap: 24px; align-content: start }
 .say .lead { max-width: 34em }
 .facts { font-weight: 600; color: var(--ink) }
 .phone { align-self: end; margin-bottom: -150px }
@@ -61,6 +61,36 @@ section { scroll-margin-top: 16px }
 .ticks span:first-child { transform: none; padding-left: var(--gutter); font-weight: 700; color: var(--ink) }
 .ticks { z-index: 2 } /* over the phone; the curve is behind it */
 .rain { pointer-events: none }
+
+/* static/rain.js: an umbrella walks through the shower, and it really rains. */
+.drops { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.hero::before { content: ""; position: absolute; inset: 0; background: var(--rain); opacity: calc(var(--wet, 0) * .13) }
+.umbrella { position: absolute; left: -36px; bottom: 32px; z-index: 3; overflow: visible }
+.rain .umbrella { width: 72px; height: 78px }
+.umbrella path { stroke: #123153; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round }
+.umbrella .stick { fill: none; stroke: var(--ink); stroke-width: 4 }
+.umbrella .cloth { fill: #FFC93C }
+.umbrella .fold { fill: #FFDD7D }
+.umbrella g { transform-origin: 36px 4px; transform: scale(.2, 1.35); transition: transform .45s cubic-bezier(.3, 1.7, .5, 1) }
+.umbrella.open g { transform: none }
+#moment { position: absolute; left: -36px; bottom: 0; z-index: 4; width: calc(100% + 72px); height: 212px; margin: 0; opacity: 0; appearance: none; background: none; cursor: grab; pointer-events: auto; touch-action: pan-y }
+#moment:active { cursor: grabbing }
+#moment::-webkit-slider-runnable-track { height: 100% }
+#moment::-webkit-slider-thumb { appearance: none; width: 72px; height: 100% }
+#moment::-moz-range-track { height: 100% }
+#moment::-moz-range-thumb { width: 72px; height: 100%; border: 0 }
+.umbrella:has(+ :focus-visible) { outline: 3px solid var(--ink); outline-offset: 6px; border-radius: 10px }
+.now { display: flex; align-items: center; gap: 6px 16px; padding-top: 20px }
+.now p { color: var(--ink) }
+.now time { font: 700 1.5rem/1 Bricolage, system-ui, sans-serif; font-variant-numeric: tabular-nums; margin-right: 10px }
+.now span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1.5px var(--line); margin-right: 8px }
+.now .hint { margin-left: auto; color: var(--text); font-size: .9375rem }
+.play { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--blue); color: var(--on-blue); cursor: pointer; display: grid; place-items: center }
+.play:hover { filter: brightness(1.1) }
+.play svg { width: 24px; fill: currentColor }
+.play .go, .play.paused .bars { display: none }
+.play.paused .go { display: inline }
+@media (scripting: none) { .now, .umbrella, #moment { display: none } }
 
 .features { padding-block: clamp(64px, 10vw, 120px) 40px }
 .features > h2 { max-width: 16em; margin-bottom: 24px }
@@ -82,6 +112,16 @@ section { scroll-margin-top: 16px }
 .levels b { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; line-height: 1.2 }
 .levels span { display: block; font-size: .9375rem; line-height: 1.4; margin-top: 4px }
 .intensity .unit { font-size: .875rem }
+.intensity { position: relative }
+.intensity .wrap { position: relative }
+.levels li { position: relative }
+.levels button { all: unset; display: block; box-sizing: border-box; width: 100%; cursor: pointer }
+.levels button::before { content: ""; position: absolute; inset: -22px 0 0 } /* the colour is part of the button */
+.levels button:focus-visible { outline: 3px solid var(--rain); outline-offset: 4px; border-radius: 6px }
+.levels li::before { content: ""; position: absolute; inset: -22px 0 auto; height: 22px; background: var(--c); border-radius: inherit; transform-origin: bottom; transition: transform .35s cubic-bezier(.3, 1.7, .5, 1) }
+.levels li:hover:has(button)::before { transform: scaleY(1.3) }
+.levels li:has([aria-pressed=true])::before { transform: scaleY(1.9) }
+.levels [aria-pressed=true] span { color: var(--ink); font-weight: 600 }
 
 .private { background: var(--deep); color: var(--on-deep-soft); padding-block: clamp(64px, 9vw, 112px) }
 .private h2, .private h3, .private a { color: var(--on-deep) }
@@ -130,12 +170,23 @@ footer [aria-current] { font-weight: 700; text-decoration: none }
 
 @media (max-width: 860px) {
   .top nav { display: none }
+  .now { flex-wrap: wrap }
+  .now p { flex: 1 }
+  .now span { display: block; margin-top: 4px } /* a line of its own, so that the page never jumps */
+  .now .hint { flex: 0 0 100%; margin: 0 }
   .three { grid-template-columns: 1fr; gap: 28px }
   .faq { grid-template-columns: 1fr }
   .levels { grid-template-columns: 1fr }
   .levels li, .levels li:first-child, .levels li:last-child { border: 0; border-left: 22px solid var(--c); border-radius: 0; padding: 10px 0 10px 16px; display: grid; grid-template-columns: 3.4em 1fr; align-items: baseline }
+  .levels li:has(button):nth-child(n) { display: block }
+  .levels button { display: grid; grid-template-columns: 3.4em 1fr; align-items: baseline }
+  .levels button::before { inset: 0 0 0 -22px }
+  .levels li::before { inset: 0 auto 0 -22px; width: 22px; height: auto; transform-origin: left }
+  .levels li:hover:has(button)::before { transform: none }
+  .levels li:has([aria-pressed=true])::before { transform: scaleX(1.35) }
 }
 @media (max-width: 760px) {
+
   .hero { padding-top: 96px }
   .hero .wrap { grid-template-columns: 1fr; gap: 36px }
   .say { padding: 0; gap: 20px }
@@ -152,4 +203,5 @@ footer [aria-current] { font-weight: 700; text-decoration: none }
   .platforms .more { text-align: left }
   .ticks span:nth-child(2) { display: none }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+@media (max-width: 400px) { .now span { min-height: 2lh } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } .umbrella g, .levels li::before { transition: none } }

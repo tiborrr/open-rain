@@ -61,7 +61,7 @@ The source SVGs for reuse elsewhere are in `branding/`.
 
 ## Website and store listing
 
-The website <https://open-rain.casteleijn.com> is in `website/`: texts per language in `content/`, articles in `pages/`, one Python script that builds plain HTML, and the same pages as Markdown for AI agents (`/llms.txt`, `index.md`). The Google Play texts are in `fastlane/metadata/android/`.
+The website <https://open-rain.casteleijn.com> is in `website/`: texts per language in `content/`, articles in `pages/`, one Python script that builds plain HTML, and the same pages as Markdown for AI agents (`/llms.txt`, `index.md`). The only JavaScript is `static/rain.js`, the rain and the umbrella on the home pages; `nginx.conf` allows no other script. The Google Play texts are in `fastlane/metadata/android/`.
 
 ```bash
 tool/store_screenshots.sh     # screenshots of the app on canned rain, in all four languages

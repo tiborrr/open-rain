@@ -13,6 +13,7 @@
   "heroAlt": "Open Rain sur un téléphone Android : l’heure de la pluie, le radar au-dessus d’Utrecht et un graphique des précipitations",
   "chartNow": "maintenant",
   "chartNote": "Exemple : la pluie sur Utrecht, telle que l’application la dessine",
+  "umbrella": {"drag": "Faites glisser le parapluie à travers l’averse", "before": "Encore sec", "after": "De nouveau sec", "play": "Traverser l’averse", "pause": "Mettre la pluie en pause"},
   "featuresTitle": "De l’averse sur la carte à l’alerte sur votre téléphone",
   "features": [
     {

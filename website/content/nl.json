@@ -13,6 +13,7 @@
   "heroAlt": "Open Rain op een Android-telefoon: ‘Matige regen vanaf 15:35’, met de regenradar boven Utrecht en een grafiek van de neerslag",
   "chartNow": "nu",
   "chartNote": "Voorbeeld: regen boven Utrecht, zoals de app die tekent",
+  "umbrella": {"drag": "Sleep de paraplu door de bui", "before": "Nog droog", "after": "Weer droog", "play": "Door de bui lopen", "pause": "Regen pauzeren"},
   "featuresTitle": "Van bui op de kaart tot seintje op je telefoon",
   "features": [
     {

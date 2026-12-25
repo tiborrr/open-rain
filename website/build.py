@@ -14,6 +14,7 @@ those pages.
 import hashlib
 import html
 import json
+import math
 import re
 import shutil
 import struct
@@ -25,7 +26,7 @@ PLAY = "https://play.google.com/store/apps/details?id=com.casteleijn.openrain"
 REPO = "https://github.com/tiborrr/open-rain"
 WEB = "https://tiborrr.github.io/open-rain/"
 RELEASES = REPO + "/releases/latest"
-UPDATED = "2026-12-24"  # for the sitemap: when the home pages' texts last changed
+UPDATED = "2026-12-25"  # for the sitemap: when the home pages' texts last changed
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT.parent / "build" / "website"
@@ -113,7 +114,7 @@ def markdown(body):
     return pandoc(body, "--from=html", "--to=gfm-raw_html", "--wrap=none")
 
 
-def page(lang, path, title, description, body, alternates, structured, article=False):
+def page(lang, path, title, description, body, alternates, structured, article=False, script=None):
     """[alternates]: language -> path of the same page in that language."""
     t = T[lang]
     links = "".join(f'<link rel="alternate" hreflang="{l}" href="{SITE}{p}">' for l, p in alternates.items())
@@ -158,7 +159,7 @@ def page(lang, path, title, description, body, alternates, structured, article=F
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="{FONT}" as="font" type="font/woff2" crossorigin>
 <style>{CSS}</style>
-{structured}
+{structured}{f'<script src="{asset(script)}" defer></script>' if script else ""}
 </head>
 <body>
 <a class="skip" href="#main">{esc(t["skip"])}</a>
@@ -183,12 +184,15 @@ def page(lang, path, title, description, body, alternates, structured, article=F
 
 
 # The rain over Utrecht as the app's chart shows it, in the hero.
+# mm/h for each minute from 15:10; static/rain.js lets it rain by these numbers.
+RATES = [round(4 * math.sin(math.pi * (i - 20) / 60), 2) if 20 <= i <= 80 else 0 for i in range(121)]
+UMBRELLA = ('<svg class="umbrella" viewBox="0 0 72 78" aria-hidden="true"><path class="stick" d="M36 4V68a6 6 0 0 0 12 0"/>'
+            '<g><path class="cloth" d="M2 38A34 34 0 0 1 70 38Q64.300 31 58.700 38Q53 31 47.300 38Q41.700 31 36 38Q30.300 31 24.700 38Q19 31 13.300 38Q7.700 31 2 38Z"/>'
+            '<path class="fold" d="M36 4Q22 16 24.700 38Q30.300 31 36 38Q41.700 31 47.300 38Q50 16 36 4Z"/></g></svg>')
+
+
 def rain_curve():
-    import math
-    points = []
-    for i in range(0, 121):
-        rain = 4 * math.sin(math.pi * (i - 20) / 60) if 20 <= i <= 80 else 0
-        points.append((i * 10, 200 - 215 * math.log10(1 + rain)))
+    points = [(i * 10, 200 - 215 * math.log10(1 + rain)) for i, rain in enumerate(RATES)]
     return "M0 200" + "".join(f"L{x:g} {y:.1f}" for x, y in points)
 
 
@@ -221,9 +225,12 @@ def home_page(lang):
 {cta.format(esc(play_link(lang, "hero")))}<p class="facts">{esc(t["facts"])}</p></div>
 <div class="phone">{image(lang + "-main", t["heroAlt"], "(max-width: 760px) 74vw, 340px", eager=True)}</div>
 </div>
-<div class="rain" role="img" aria-label="{esc(t["chartNote"])}">
-<svg viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="{curve}L1200 200Z"/><path class="line" d="{curve}"/></svg>
-<div class="ticks" aria-hidden="true">{ticks}</div></div></section>
+<div class="rain" data-start="15:10" data-rates="{",".join(f"{x:g}" for x in RATES)}">
+<svg viewBox="0 0 1200 200" preserveAspectRatio="none" role="img" aria-label="{esc(t["chartNote"])}"><path class="area" d="{curve}L1200 200Z"/><path class="line" d="{curve}"/></svg>
+<div class="ticks" aria-hidden="true">{ticks}</div>
+{UMBRELLA}<input id="moment" type="range" min="0" max="120" value="32" aria-label="{esc(t["umbrella"]["drag"])}"></div></section>
+<div class="now wrap"><button class="play" type="button" data-play="{esc(t["umbrella"]["play"])}" data-pause="{esc(t["umbrella"]["pause"])}" aria-label="{esc(t["umbrella"]["pause"])}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/><path class="go" d="M8 4.500v15l12-7.500z"/></svg></button>
+<p><time></time> <span data-before="{esc(t["umbrella"]["before"])}" data-after="{esc(t["umbrella"]["after"])}"></span></p><p class="hint">{esc(t["umbrella"]["drag"])}</p></div>
 <section id="{features_id}" class="wrap features"><h2>{esc(t["featuresTitle"])}</h2>{features}</section>
 <section class="intensity"><div class="wrap"><h2>{esc(t["scaleTitle"])}</h2><p>{esc(t["scaleText"])}</p>
 <ol class="levels">{scale}</ol><p class="unit">mm/h</p>{more_link(t["scaleLink"])}</div></section>
@@ -240,7 +247,7 @@ def home_page(lang):
         {"@type": "FAQPage", "inLanguage": lang, "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a.replace('href="/', f'href="{SITE}/')}}
             for q, a in t["faq"]]})
-    return page(lang, HOME[lang], t["title"], t["description"], body, HOME, structured)
+    return page(lang, HOME[lang], t["title"], t["description"], body, HOME, structured, script="rain.js")
 
 
 def home_markdown(lang):

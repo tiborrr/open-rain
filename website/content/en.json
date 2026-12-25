@@ -13,6 +13,7 @@
   "heroAlt": "Open Rain on an Android phone: “Moderate rain from 15:35”, with the rain radar over Utrecht and a precipitation chart",
   "chartNow": "now",
   "chartNote": "Example: rain over Utrecht, the way the app draws it",
+  "umbrella": {"drag": "Drag the umbrella through the shower", "before": "Still dry", "after": "Dry again", "play": "Walk through the shower", "pause": "Pause the rain"},
   "featuresTitle": "From a shower on the map to a nudge on your phone",
   "features": [
     {
