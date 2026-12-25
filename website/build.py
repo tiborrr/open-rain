@@ -228,9 +228,9 @@ def home_page(lang):
 <div class="rain" data-start="15:10" data-rates="{",".join(f"{x:g}" for x in RATES)}">
 <svg viewBox="0 0 1200 200" preserveAspectRatio="none" role="img" aria-label="{esc(t["chartNote"])}"><path class="area" d="{curve}L1200 200Z"/><path class="line" d="{curve}"/></svg>
 <div class="ticks" aria-hidden="true">{ticks}</div>
-{UMBRELLA}<input id="moment" type="range" min="0" max="120" value="32" aria-label="{esc(t["umbrella"]["drag"])}"></div></section>
-<div class="now wrap"><button class="play" type="button" data-play="{esc(t["umbrella"]["play"])}" data-pause="{esc(t["umbrella"]["pause"])}" aria-label="{esc(t["umbrella"]["pause"])}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/><path class="go" d="M8 4.500v15l12-7.500z"/></svg></button>
-<p><time></time> <span data-before="{esc(t["umbrella"]["before"])}" data-after="{esc(t["umbrella"]["after"])}"></span></p><p class="hint">{esc(t["umbrella"]["drag"])}</p></div>
+{UMBRELLA}<div class="grab"><input id="moment" type="range" min="0" max="120" value="32" aria-label="{esc(t["umbrella"]["drag"])}"></div></div>
+<div class="now"><div class="wrap"><button class="play" type="button" data-play="{esc(t["umbrella"]["play"])}" data-pause="{esc(t["umbrella"]["pause"])}" aria-label="{esc(t["umbrella"]["pause"])}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/><path class="go" d="M8 4.500v15l12-7.500z"/></svg></button>
+<p><time></time> <span data-before="{esc(t["umbrella"]["before"])}" data-after="{esc(t["umbrella"]["after"])}"></span></p><p class="hint">{esc(t["umbrella"]["drag"])}</p></div></div></section>
 <section id="{features_id}" class="wrap features"><h2>{esc(t["featuresTitle"])}</h2>{features}</section>
 <section class="intensity"><div class="wrap"><h2>{esc(t["scaleTitle"])}</h2><p>{esc(t["scaleText"])}</p>
 <ol class="levels">{scale}</ol><p class="unit">mm/h</p>{more_link(t["scaleLink"])}</div></section>

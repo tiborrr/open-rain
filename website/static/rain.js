@@ -18,7 +18,7 @@
       this.setColor();
       matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { this.setColor(); this.draw(); });
       new ResizeObserver(() => this.resize()).observe(box);
-      new IntersectionObserver(([entry]) => { this.seen = entry.isIntersecting; this.wake(); }).observe(box);
+      new IntersectionObserver((entries) => { this.seen = entries.at(-1).isIntersecting; this.wake(); }).observe(this.canvas);
     }
 
     setColor() { this.color = getComputedStyle(this.box).getPropertyValue("--rain"); }
@@ -26,12 +26,12 @@
     resize() {
       const scale = Math.min(devicePixelRatio || 1, 2);
       this.width = this.box.clientWidth;
-      this.height = this.box.clientHeight;
+      this.height = this.onresize(); // down to the lowest ground: a phone need not draw more
+      this.canvas.style.height = `${this.height}px`;
       this.canvas.width = this.width * scale;
       this.canvas.height = this.height * scale;
       this.pen.setTransform(scale, 0, 0, scale, 0, 0);
       this.drops = [];
-      this.onresize?.();
       this.refresh();
     }
 
@@ -140,7 +140,7 @@
     const [startHour, startMinute] = chart.dataset.start.split(":").map(Number);
     const RADIUS = 34;
     let minute = calm ? 32 : 8, walking = !calm;
-    let base = 0, phoneBox = null, x = 0, top = 0, open = false;
+    let base = 0, tall = 0, phoneBox = null, x = 0, top = 0, open = false, wet = "";
 
     const rain = new Rain(box, (at) => {
       const from = at - x, ground = phoneBox && at > phoneBox.left && at < phoneBox.right ? phoneBox.top : base;
@@ -153,21 +153,25 @@
 
     rain.onresize = () => {
       const from = box.getBoundingClientRect(), to = phone.getBoundingClientRect();
-      base = chart.offsetTop + 180;
+      tall = chart.querySelector("svg").clientHeight;
+      base = chart.offsetTop + tall;
       phoneBox = { left: to.left - from.left + 12, right: to.right - from.left - 12, top: to.top - from.top };
+      if (phoneBox.top > base) phoneBox = null; // on a narrow screen it stands below the chart
       show();
+      return base;
     };
 
     function show() {
       const i = Math.floor(minute), rate = rates[i] + (rates[Math.min(i + 1, end)] - rates[i]) * (minute - i);
-      const height = 215 * Math.log10(1 + rate) * 0.9; // as rain_curve() in build.py, on 180 px
+      const height = 215 * Math.log10(1 + rate) * tall / 200; // as rain_curve() in build.py
       const level = levels.findLast((l) => rate >= l.from);
       x = minute / end * box.clientWidth;
       top = base - height - 74;
       open = Boolean(level);
       umbrella.style.transform = `translate(${x}px, ${-height}px)`;
       umbrella.classList.toggle("open", open);
-      box.style.setProperty("--wet", (rate / rates[peak]).toFixed(2));
+      const wetter = (Math.round(rate / rates[peak] * 20) / 20).toString(); // not every frame: it restyles the whole hero
+      if (wetter !== wet) box.style.setProperty("--wet", wet = wetter);
       rain.rate = rate;
 
       const clock = startHour * 60 + startMinute + Math.round(minute);
@@ -189,13 +193,32 @@
     // Who takes the umbrella keeps it: it walks on only with the button.
     const take = () => { walking = false; label(); };
     slider.addEventListener("focus", take);
-    slider.addEventListener("pointerdown", take);
-    slider.addEventListener("input", () => {
+    const move = (to) => {
       take();
-      minute = Number(slider.value);
+      minute = Math.max(0, Math.min(end, to));
       show();
       rain.refresh();
+    };
+    slider.addEventListener("input", () => move(Number(slider.value))); // the keyboard
+
+    // Not the slider's own dragging: browsers differ in it, and it would take
+    // the umbrella from who only scrolls past. A finger that goes up or down
+    // scrolls the page (touch-action), and the browser then ends the drag.
+    const grab = $(".grab");
+    let from = null;
+    const follow = (event) => move((event.clientX - box.getBoundingClientRect().left) / box.clientWidth * end);
+    grab.addEventListener("pointerdown", (event) => {
+      if (!event.isPrimary || event.button) return;
+      from = event.clientX;
+      grab.setPointerCapture(event.pointerId);
     });
+    grab.addEventListener("pointermove", (event) => {
+      if (!event.buttons) from = null; // let go outside the window
+      if (from === null || (Math.abs(event.clientX - from) < 6 && walking)) return;
+      follow(event);
+    });
+    grab.addEventListener("click", follow);
+    for (const done of ["pointerup", "pointercancel"]) grab.addEventListener(done, () => { from = null; });
     button.addEventListener("click", () => {
       walking = !walking;
       rain.setMoving(walking);
@@ -208,7 +231,10 @@
     const box = $(".intensity"), list = $(".levels");
     let ground = 0;
     const rain = new Rain(box, () => ground);
-    rain.onresize = () => { ground = list.getBoundingClientRect().top - box.getBoundingClientRect().top; };
+    // Onto the colours; on a narrow screen, where they are a list, past them, or
+    // whoever taps one would not see the rain.
+    rain.onresize = () => ground = matchMedia("(max-width: 860px)").matches ? box.clientHeight
+      : list.getBoundingClientRect().top - box.getBoundingClientRect().top;
     const buttons = levels.map(({ item, from }) => {
       const button = document.createElement("button");
       button.type = "button";
