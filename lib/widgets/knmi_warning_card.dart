@@ -48,15 +48,22 @@ class _KnmiWarningCardState extends State<KnmiWarningCard> {
 
     final nowUtc = clock.now().toUtc();
     final timeLabel = _formatWindow(context, nowUtc);
+    final issuer = widget.warning.displayIssuer;
     final sourceLabel = switch (text?.areaName?.trim()) {
-      final area? when area.isNotEmpty => 'KNMI · $area',
-      _ => 'KNMI',
+      final area? when area.isNotEmpty => '$issuer · $area',
+      _ => issuer,
     };
-    final levelLabel = switch (widget.warning.level) {
-      KnmiWarningLevel.yellow => l10n.knmiCodeYellow,
-      KnmiWarningLevel.orange => l10n.knmiCodeOrange,
-      KnmiWarningLevel.red => l10n.knmiCodeRed,
-    };
+    final levelLabel = widget.warning.isKnmi
+        ? switch (widget.warning.level) {
+            KnmiWarningLevel.yellow => l10n.knmiCodeYellow,
+            KnmiWarningLevel.orange => l10n.knmiCodeOrange,
+            KnmiWarningLevel.red => l10n.knmiCodeRed,
+          }
+        : switch (widget.warning.level) {
+            KnmiWarningLevel.yellow => l10n.warningLevelYellow,
+            KnmiWarningLevel.orange => l10n.warningLevelAmber,
+            KnmiWarningLevel.red => l10n.warningLevelRed,
+          };
 
     final content = Padding(
       padding: const EdgeInsets.all(14),
@@ -184,7 +191,11 @@ class _KnmiWarningCardState extends State<KnmiWarningCard> {
                     mode: LaunchMode.externalApplication,
                   ),
                   icon: const Icon(Icons.open_in_new, size: 16),
-                  label: Text(l10n.knmiMoreInfo),
+                  label: Text(
+                    widget.warning.isKnmi
+                        ? l10n.knmiMoreInfo
+                        : l10n.warningMoreInfo(issuer),
+                  ),
                 ),
               ),
             ],

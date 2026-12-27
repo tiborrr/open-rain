@@ -1,8 +1,9 @@
 Gaat het zo regenen? Open Rain schrijft het antwoord gewoon op: ‘Matige regen vanaf 15:35, droog vanaf ongeveer 16:35.’ Eronder staat de live regenradar van het KNMI, zodat je zelf ziet waar de buien zijn.
 
-REGENRADAR VAN HET KNMI
-• Radarkaart van Nederland en de omgeving, van een halfuur terug tot twee uur vooruit
-• Sleep over de neerslaggrafiek en de buien schuiven mee over de kaart
+REGENRADAR
+• In Nederland en omgeving: KNMI-radarkaart van een halfuur terug tot twee uur vooruit, gesynchroniseerd met de neerslaggrafiek
+• In het Verenigd Koninkrijk en Ierland (zoals Londen): live gemeten regenradar van de afgelopen twee uur
+• Officiële weerwaarschuwingen in Nederland (KNMI) en het Verenigd Koninkrijk (Met Office)
 • Kleuren per intensiteit: van een paar druppels tot een wolkbreuk, in millimeter per uur
 
 REGENMELDING VOORDAT JE NAT WORDT
@@ -27,10 +28,10 @@ RUSTIG EN PRIVÉ
 • Open source: iedereen kan de code bekijken
 
 GOED OM TE WETEN
-De radar dekt Nederland en een deel van België, Duitsland en Noord-Frankrijk. Daarbuiten toont de app de verwachting van Open-Meteo. De regenradar gebruikt de gratis toegang van het KNMI, met een limiet die alle gebruikers delen. Is die bereikt, dan zegt de app dat en rekent hij verder met Open-Meteo. Met een eigen gratis KNMI-sleutel heb je daar geen last van. Je telefoon bepaalt wanneer een app op de achtergrond mag kijken, dus een melding kan soms later komen.
+De KNMI-radar dekt Nederland en een deel van België, Duitsland en Noord-Frankrijk met twee uur radarverwachting. In het Verenigd Koninkrijk en Ierland, waaronder Londen, toont de app live gemeten regenradar van de afgelopen twee uur naast de verwachting van Open-Meteo. Daarbuiten toont de app de verwachting van Open-Meteo. De KNMI-radar gebruikt de gratis toegang van het KNMI, met een limiet die alle gebruikers delen. Is die bereikt, dan zegt de app dat en rekent hij verder met Open-Meteo. Met een eigen gratis KNMI-sleutel heb je daar geen last van. Je telefoon bepaalt wanneer een app op de achtergrond mag kijken, dus een melding kan soms later komen.
 
 De app is er in het Nederlands, Engels, Duits en Frans, met een licht en een donker thema.
 
-Open Rain is een onafhankelijke app en geen app van het KNMI. Gegevens: KNMI Data Platform en Open-Meteo. Kaart: OpenFreeMap, OpenMapTiles en OpenStreetMap.
+Open Rain is een onafhankelijke app en geen app van het KNMI of Met Office. Gegevens: KNMI Data Platform, MeteoAlarm en Open-Meteo. Kaart: OpenFreeMap, OpenMapTiles en OpenStreetMap.
 
 Website: https://open-rain.casteleijn.com

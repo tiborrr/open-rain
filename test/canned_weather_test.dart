@@ -7,10 +7,12 @@ import 'package:flutter_weather/data/services/open_meteo_api_client.dart';
 import 'package:flutter_weather/domain/models/precipitation_nowcast.dart';
 import 'package:flutter_weather/domain/models/rain_outlook.dart';
 import 'package:flutter_weather/domain/models/weather_models.dart';
+import 'package:flutter_weather/services/composite_radar_provider.dart';
 import 'package:flutter_weather/services/knmi_service.dart';
 import 'package:flutter_weather/services/knmi_warnings_service.dart';
 import 'package:flutter_weather/services/open_meteo_service.dart';
 import 'package:flutter_weather/services/precipitation_nowcast_service.dart';
+import 'package:flutter_weather/services/rainviewer_service.dart';
 import 'package:flutter_weather/utils/knmi_api_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -34,14 +36,17 @@ void main() {
     double lon = 5.1214,
   }) {
     final server = CannedServer(weather);
-    final knmi = KNMIService(
-      apiClient: KnmiApiClient(httpClient: server.client()),
+    final radar = CompositeRadarProvider(
+      primary: KNMIService(
+        apiClient: KnmiApiClient(httpClient: server.client()),
+      ),
+      fallback: RainViewerService(httpClient: server.client()),
     );
-    addTearDown(knmi.close);
+    addTearDown(radar.close);
     final warnings = KnmiWarningsService(httpClient: server.client());
     addTearDown(warnings.close);
     return PrecipitationNowcastService(
-      radarProvider: knmi,
+      radarProvider: radar,
       weatherProvider: OpenMeteoService(httpClient: server.client()),
       warningsProvider: warnings,
     ).getNowcast(lat: lat, lon: lon).last;
@@ -142,6 +147,29 @@ void main() {
       expect(groningen.weather.warnings, isEmpty, reason: weather.name);
     }
     expect(levels, KnmiWarningLevel.values.toSet());
+  });
+
+  test('London gets RainViewer observed radar frames and UK Met Office warnings', () async {
+    final londonRain = await load(
+      CannedWeather.rain,
+      lat: 51.50853,
+      lon: -0.12574,
+    );
+    expect(londonRain.frames, hasLength(13));
+    expect(londonRain.frames.every((f) => f.isMeasured), isTrue);
+    expect(londonRain.weather.minutely.isRadar, isFalse);
+    expect(londonRain.weather.timezone, 'Europe/London');
+
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final londonStorm = await load(
+      CannedWeather.thunderstorm,
+      lat: 51.50853,
+      lon: -0.12574,
+    );
+    expect(londonStorm.weather.warnings, hasLength(1));
+    expect(londonStorm.weather.warnings.single.displayIssuer, 'Met Office');
+    expect(londonStorm.weather.warnings.single.level, KnmiWarningLevel.orange);
   });
 
   test('a place gets the rain that the map shows there', () async {

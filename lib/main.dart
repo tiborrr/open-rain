@@ -9,6 +9,7 @@ import 'domain/repositories/weather_repository.dart';
 import 'l10n/l10n.dart';
 import 'providers/radar_provider.dart';
 import 'screens/home_screen.dart';
+import 'services/composite_radar_provider.dart';
 import 'services/knmi_service.dart';
 import 'services/knmi_warnings_service.dart';
 import 'services/location_service.dart';
@@ -18,6 +19,7 @@ import 'services/rain_alerts_platform.dart';
 import 'services/rain_notification_service.dart';
 import 'services/rain_widget_platform.dart';
 import 'services/rain_widget_service.dart';
+import 'services/rainviewer_service.dart';
 import 'theme.dart';
 import 'utils/cache_store.dart';
 import 'utils/knmi_api_key_store.dart';
@@ -63,9 +65,13 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final weatherProvider = OpenMeteoService();
     // Only a key the user saved in the settings is used; without one the radar
-    // uses KNMI's anonymous access. Never build a key into the app: it is
-    // public, so anyone could extract it.
-    final radarProvider = KNMIService(wmsApiKey: persistedKnmiApiKey);
+    // uses KNMI's anonymous access. In the UK and Ireland (including London),
+    // RainViewer provides observed radar tiles. Never build a key into the app:
+    // it is public, so anyone could extract it.
+    final radarProvider = CompositeRadarProvider(
+      primary: KNMIService(wmsApiKey: persistedKnmiApiKey),
+      fallback: RainViewerService(),
+    );
     final warningsProvider = KnmiWarningsService();
     final nowcastService = PrecipitationNowcastService(
       radarProvider: radarProvider,

@@ -29,8 +29,9 @@ const _untranslatedText = <String>{
   '© OpenMapTiles',
   // Data providers in the footer and warning badge.
   'KNMI',
-  'KNMI · ',
-  'Open-Meteo.com · KNMI · MeteoAlarm · GeoNamesn',
+  'Met Office',
+  'Environment Agency',
+  'Open-Meteo.com · KNMI · RainViewer · MeteoAlarm · GeoNamesn',
   'OpenFreeMap © OpenMapTiles · © OpenStreetMap',
   'AQI',
   'Amsterdam',
@@ -52,9 +53,11 @@ const _codeText = <String>{
   'PT',
   'TIME',
   'rate limit',
-  // KNMI CAP placeholder strings filtered out by the parser.
+  // CAP placeholder and issuer matchers in the warnings parser.
   'no instructions available',
   'geen instructies beschikbaar',
+  'met office',
+  'environment agency',
   // A browser API, and countries.
   'Notification',
   'US',

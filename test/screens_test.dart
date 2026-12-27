@@ -35,8 +35,11 @@ void main() {
     double textScale = 1,
     double width = 390,
     Brightness brightness = Brightness.light,
+    ({double lat, double lon}) place = utrecht,
+    String placeName = 'Utrecht',
   }) {
     testWidgets(name, (tester) async {
+      setUpWholeApp(place: place, name: placeName);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(width, 844);
       tester.platformDispatcher.localesTestValue = [locale];
@@ -121,6 +124,20 @@ void main() {
     until: radar,
     locale: const Locale('de'),
     textScale: 2,
+  );
+  screen(
+    'london_rain',
+    CannedWeather.rain,
+    until: radar,
+    place: london,
+    placeName: 'London',
+  );
+  screen(
+    'london_warning',
+    CannedWeather.thunderstorm,
+    until: radar,
+    place: london,
+    placeName: 'London',
   );
 }
 

@@ -105,7 +105,7 @@
   "chooseCity": "Choisir une ville",
   "locationUnavailable": "Votre position n'est pas disponible. Voici la météo à {city}.",
   "radarUnavailable": "Radar indisponible pour le moment",
-  "radarNoCoverage": "Radar disponible uniquement aux Pays-Bas et alentours",
+  "radarNoCoverage": "Radar disponible uniquement aux Pays-Bas, au Royaume-Uni et alentours",
   "rainAlertsOffer": "Recevez une notification peu avant la pluie. Votre appareil décide quand l'app peut vérifier : elle arrive parfois trop tard.",
   "rainAlertsTurnOn": "Activer",
   "notNow": "Pas maintenant",
@@ -211,5 +211,10 @@
   "knmiPhenomenonForestFire": "Alerte incendie",
   "knmiPhenomenonRain": "Alerte pluie",
   "knmiPhenomenonWeather": "Alerte météo",
-  "attributionWarnings": "Alertes météo du KNMI via MeteoAlarm"
+  "attributionWarnings": "Alertes météo via MeteoAlarm (KNMI, Met Office)",
+  "attributionRainViewer": "Données météo par RainViewer",
+  "warningLevelYellow": "Alerte jaune",
+  "warningLevelAmber": "Alerte orange",
+  "warningLevelRed": "Alerte rouge",
+  "warningMoreInfo": "Plus sur {source}"
 }

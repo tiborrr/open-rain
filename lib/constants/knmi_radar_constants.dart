@@ -2,9 +2,18 @@
 abstract final class KnmiRadarConstants {
   KnmiRadarConstants._();
 
-  /// The area KNMI's radar covers: the Netherlands and surroundings.
+  /// The area KNMI's radar covers reliably: the Netherlands, Belgium, western
+  /// Germany and northern France. Excludes eastern and south-eastern England
+  /// (west of 1.8°E north of 51°N, and the Sussex/Kent coast west of 1.45°E
+  /// north of 50.7°N), where KNMI sits at the edge of its composite and misses
+  /// rain.
   static bool covers(double lat, double lon) =>
-      lat >= 49.0 && lat <= 55.9 && lon >= 0.1 && lon <= 10.8;
+      lat >= 49.0 &&
+      lat <= 55.9 &&
+      lon >= 0.1 &&
+      lon <= 10.8 &&
+      !(lat >= 51.0 && lon < 1.8) &&
+      !(lat >= 50.7 && lon < 1.45);
 
   /// The radar's whole area in Web Mercator metres (west, south, east, north),
   /// from the capabilities of `radar_forecast_2.0`.

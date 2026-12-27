@@ -110,6 +110,8 @@ class FakeWeatherProvider implements WeatherRepository {
 class FakeRadarProvider extends RadarProvider {
   @override
   Future<Result<List<RadarFrame>>> fetchRadarFrames({
+    double? lat,
+    double? lon,
     bool forceRefresh = false,
   }) async =>
       const Result.ok([]);

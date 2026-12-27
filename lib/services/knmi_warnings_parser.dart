@@ -44,7 +44,7 @@ class KnmiCapArea {
   }
 }
 
-/// One language-specific `<info>` block inside a KNMI CAP alert.
+/// One language-specific `<info>` block inside a CAP alert.
 class KnmiCapInfo {
   const KnmiCapInfo({
     required this.language,
@@ -59,6 +59,7 @@ class KnmiCapInfo {
     this.hasExplicitEnd = true,
     this.instruction,
     this.webUrl,
+    this.issuer,
   });
 
   final String language;
@@ -72,6 +73,7 @@ class KnmiCapInfo {
   final String description;
   final String? instruction;
   final String? webUrl;
+  final String? issuer;
   final List<KnmiCapArea> areas;
 
   Map<String, dynamic> toJson() => {
@@ -86,6 +88,7 @@ class KnmiCapInfo {
     'description': description,
     if (instruction != null) 'instruction': instruction,
     if (webUrl != null) 'webUrl': webUrl,
+    if (issuer != null) 'issuer': issuer,
     'areas': [for (final a in areas) a.toJson()],
   };
 
@@ -107,6 +110,7 @@ class KnmiCapInfo {
       description: json['description'] as String? ?? '',
       instruction: json['instruction'] as String?,
       webUrl: json['webUrl'] as String?,
+      issuer: json['issuer'] as String?,
       areas: [
         for (final area in rawAreas)
           if (area is Map)
@@ -137,6 +141,7 @@ class KnmiCapAlert {
     DateTime? expires;
     var hasExplicitEnd = true;
     String? webUrl;
+    String? issuer;
 
     for (final info in infos) {
       if (!info.expires.isAfter(nowUtc)) continue;
@@ -161,6 +166,7 @@ class KnmiCapAlert {
       }
       if (!info.hasExplicitEnd) hasExplicitEnd = false;
       webUrl ??= info.webUrl;
+      issuer ??= info.issuer;
       texts.putIfAbsent(
         info.language,
         () => KnmiWarningText(
@@ -190,6 +196,7 @@ class KnmiCapAlert {
       hasExplicitEnd: hasExplicitEnd,
       texts: texts,
       webUrl: webUrl,
+      issuer: issuer,
     );
   }
 
@@ -288,11 +295,15 @@ abstract final class KnmiWarningsParser {
     return [for (final item in sorted) item.uri];
   }
 
-  /// Parses one OASIS CAP v1.2 `<alert>` XML document issued by KNMI.
+  /// Parses one OASIS CAP v1.2 `<alert>` XML document issued via MeteoAlarm.
   ///
   /// Returns `null` when the alert is not an active public warning (for example
   /// tests, cancellations, or green/minor notices) or has no valid polygons.
-  static KnmiCapAlert? parseCapAlert(String xml) {
+  static KnmiCapAlert? parseCapAlert(
+    String xml, {
+    Set<String> allowedWebHosts = const {'knmi.nl'},
+    String? defaultIssuer,
+  }) {
     final document = XmlDocument.parse(xml);
     final root = document.rootElement;
     if (root.localName != 'alert') return null;
@@ -379,7 +390,14 @@ abstract final class KnmiWarningsParser {
           headline: _childText(infoEl, 'headline') ?? '',
           description: _childText(infoEl, 'description') ?? '',
           instruction: instruction,
-          webUrl: _validatedKnmiUrl(_childText(infoEl, 'web')),
+          webUrl: _validatedWebUrl(
+            _childText(infoEl, 'web'),
+            allowedWebHosts,
+          ),
+          issuer: _normalizeIssuer(
+            _childText(infoEl, 'senderName'),
+            defaultIssuer: defaultIssuer,
+          ),
           areas: areas,
         ),
       );
@@ -443,13 +461,25 @@ abstract final class KnmiWarningsParser {
     return points;
   }
 
-  static String? _validatedKnmiUrl(String? raw) {
+  static String? _validatedWebUrl(String? raw, Set<String> allowedHosts) {
     if (raw == null || raw.isEmpty) return null;
     final uri = Uri.tryParse(raw);
     if (uri == null || uri.scheme != 'https') return null;
     final host = uri.host.toLowerCase();
-    if (host != 'knmi.nl' && !host.endsWith('.knmi.nl')) return null;
-    return uri.toString();
+    final allowed = allowedHosts.any(
+      (domain) => host == domain || host.endsWith('.$domain'),
+    );
+    return allowed ? uri.toString() : null;
+  }
+
+  static String? _normalizeIssuer(String? senderName, {String? defaultIssuer}) {
+    final trimmed = senderName?.trim();
+    if (trimmed == null || trimmed.isEmpty) return defaultIssuer;
+    final lower = trimmed.toLowerCase();
+    if (lower.contains('knmi')) return 'KNMI';
+    if (lower.contains('met office')) return 'Met Office';
+    if (lower.contains('environment agency')) return 'Environment Agency';
+    return trimmed;
   }
 
   static DateTime? _parseDate(String? raw) =>
