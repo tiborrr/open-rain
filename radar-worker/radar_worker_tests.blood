@@ -1,0 +1,184 @@
+namespace radar_worker
+
+// Offline unit tests for projection, TIFF decoding, PNG encoding, optical flow, and S3 parsing.
+
+test "LAEA origin maps to OPERA grid center (1950, 2100)" {
+    let c = prepare_laea(opera_default_laea())
+    let (col, row) = lat_lon_deg_to_grid(c, 55.0, 10.0)
+    assert std.f64.abs(col - 1950.0) < 0.01
+    assert std.f64.abs(row - 2100.0) < 0.01
+}
+
+test "London projects inside UK+IE LUT bounds and OPERA grid" {
+    let c = prepare_laea(opera_default_laea())
+    let (col, row) = lat_lon_deg_to_grid(c, 51.50853, -0.12574)
+    // London is ~700 km west and ~350 km south of (55N, 10E) -> col ~1245, row ~2460
+    assert col > 1200.0 && col < 1300.0
+    assert row > 2400.0 && row < 2520.0
+
+    let lut = build_lut(c, UK_WEST_M, UK_SOUTH_M, UK_EAST_M, UK_NORTH_M, 64, 96)
+    assert lut.min_col < col.to_u64() && lut.max_col > col.to_u64()
+    assert lut.min_row < row.to_u64() && lut.max_row > row.to_u64()
+}
+
+test "dBZ quantization and Marshall-Palmer KNMI palette buckets" {
+    assert quantize_dbz(std.f32.NAN) == 0
+    assert quantize_dbz(-9999000.0) == 0
+    assert quantize_dbz(-15.0) == 0
+    assert dbz_quant_to_palette(quantize_dbz(5.0)) == 0
+    assert dbz_quant_to_palette(quantize_dbz(8.0)) == 1
+    assert dbz_quant_to_palette(quantize_dbz(16.0)) == 2
+    assert dbz_quant_to_palette(quantize_dbz(25.0)) == 3
+    assert dbz_quant_to_palette(quantize_dbz(33.5)) == 4
+    assert dbz_quant_to_palette(quantize_dbz(41.0)) == 5
+    assert dbz_quant_to_palette(quantize_dbz(50.0)) == 6
+}
+
+test "CRC-32 matches standard PNG check vector" {
+    let vec = std.bytes.of_str("123456789")
+    assert crc32(vec.view_of()) == 3421780262
+}
+
+test "PNG encoder writes valid signature, IHDR, PLTE, tRNS, IDAT, IEND" {
+    let pixels: Vec<u8> = [0, 1, 2, 3, 4, 5, 6, 0]
+    let scratch = std.compress.deflate.CompressScratch.new()
+    let png = encode_knmi_png(pixels.view_of(), 4, 2, mut scratch)
+    // PNG magic header
+    assert png.len() > 60
+    assert png[0] == 137 && png[1] == 80 && png[2] == 78 && png[3] == 71
+    // First chunk is IHDR (len 13, colorType=3 at byte 25)
+    assert png[12] == 73 && png[13] == 72 && png[14] == 68 && png[15] == 82
+    assert png[24] == 8 && png[25] == 3
+    // Ends with IEND chunk (12 bytes)
+    let n = png.len()
+    assert png[n - 8] == 73 && png[n - 7] == 69 && png[n - 6] == 78 && png[n - 5] == 68
+}
+
+test "S3 XML parser extracts sorted OPERA DBZH keys and ignores RATE" {
+    let xml = """
+    <ListBucketResult>
+      <Contents><Key>2026/12/27/OPERA/COMP/OPERA@20261227T1915@0@RATE.tiff</Key></Contents>
+      <Contents><Key>2026/12/27/OPERA/COMP/OPERA@20261227T1930@0@DBZH.tiff</Key></Contents>
+      <Contents><Key>2026/12/27/OPERA/COMP/OPERA@20261227T1935@0@DBZH.tiff</Key></Contents>
+    </ListBucketResult>
+    """
+    let keys = parse_s3_dbzh_keys(xml)
+    assert keys.len() == 2
+    assert keys[0].stamp == "20261227T1930"
+    assert keys[0].iso == "2026-12-27T19:30:00Z"
+    assert keys[1].stamp == "20261227T1935"
+    assert keys[1].epoch_s - keys[0].epoch_s == 300
+}
+
+test "optical flow recovers uniform eastward rain motion and advects forward" {
+    let w: u64 = 128
+    let h: u64 = 128
+    let prev: Vec<u8> = Vec.filled(w * h, 0)
+    let curr: Vec<u8> = Vec.filled(w * h, 0)
+
+    // Place a 24x24 rain patch at (30, 40) in prev, shifted +12 px east to (42, 40) in curr (10 min later).
+    for y in 40..64 {
+        for x in 30..54 {
+            prev[y * w + x] = 80
+        }
+        for x in 42..66 {
+            curr[y * w + x] = 80
+        }
+    }
+
+    let flow = estimate_flow(prev.view_of(), curr.view_of(), w, h, 10.0)
+    assert flow.has_motion
+    // Velocity should be ~+6 px east per 5 min, ~0 px south.
+    let mid_vx = flow.vx[flow.vx.len() / 2]
+    let mid_vy = flow.vy[flow.vy.len() / 2]
+    assert mid_vx > 4.5 && mid_vx < 7.5
+    assert std.f32.abs(mid_vy) < 1.5
+
+    // Advect 2 steps (+10 min): patch center should move from x=54 to x~66.
+    let fc = advect_grid(curr.view_of(), flow, 2.0)
+    assert fc[52 * w + 66] >= 60
+    assert fc[52 * w + 36] == 0
+}
+
+test "frames.json builder formats observed and forecast entries" {
+    let frames: Vec<FrameEntry> = [
+        FrameEntry {
+            time_iso: "2026-12-27T19:40:00Z",
+            file: "20261227T1940Z.png",
+            is_forecast: false,
+            base_iso: "",
+            lead_minutes: 0,
+        },
+        FrameEntry {
+            time_iso: "2026-12-27T19:50:00Z",
+            file: "20261227T1940Z+010m.png",
+            is_forecast: true,
+            base_iso: "2026-12-27T19:40:00Z",
+            lead_minutes: 10,
+        },
+    ]
+    let json = build_frames_json("uk", "2026-12-27T19:44:00Z", "2026-12-27T19:40:00Z", frames.view_of())
+    assert json.contains("\"region\": \"uk\"")
+    assert json.contains("\"kind\": \"observed\"")
+    assert json.contains("\"leadMinutes\": 10")
+}
+
+priv fn push_ifd_entry(mut b: std.bytes.Bytes, tag: u16, typ: u16, cnt: u32, val: u32) {
+    b.push_u16_le(tag)
+    b.push_u16_le(typ)
+    b.push_u32_le(cnt)
+    b.push_u32_le(val)
+}
+
+test "synthetic tiled AdobeDeflate float32 TIFF parses and reprojects" {
+    // Build a minimal 4x4 single-tile (4x4) float32 AdobeDeflate TIFF with 2 samples/pixel.
+    let raw_tile = std.bytes.Bytes.with_capacity(4 * 4 * 2 * 4)
+    for r in 0..4 {
+        for c in 0..4 {
+            let dbz: f32 = if r == 2 && c == 1 { 35.0 } else { -9999000.0 }
+            raw_tile.push_u32_le(std.f32.to_bits(dbz))
+            raw_tile.push_u32_le(std.f32.to_bits(1.0))
+        }
+    }
+    let ztile = std.compress.deflate.deflate_zlib(raw_tile.view_of())
+
+    // TIFF layout: 8B header + 2B entry_count + 11*12B entries + 4B next_ifd = 146 bytes, then tile payload.
+    let tile_off: u32 = 146
+    let b = std.bytes.Bytes.with_capacity(tile_off.to_u64() + ztile.len())
+    b.push_byte(73)
+    b.push_byte(73)
+    b.push_u16_le(42)
+    b.push_u32_le(8)
+    b.push_u16_le(11)
+
+    push_ifd_entry(mut b, 256, 4, 1, 4)
+    push_ifd_entry(mut b, 257, 4, 1, 4)
+    push_ifd_entry(mut b, 258, 3, 1, 32)
+    push_ifd_entry(mut b, 259, 3, 1, 8)
+    push_ifd_entry(mut b, 277, 3, 1, 2)
+    push_ifd_entry(mut b, 284, 3, 1, 1)
+    push_ifd_entry(mut b, 317, 3, 1, 1)
+    push_ifd_entry(mut b, 322, 4, 1, 4)
+    push_ifd_entry(mut b, 323, 4, 1, 4)
+    push_ifd_entry(mut b, 324, 4, 1, tile_off)
+    push_ifd_entry(mut b, 325, 4, 1, ztile.len().to_u32())
+    b.push_u32_le(0)
+    b.push_bytes(ztile.view_of())
+
+    let meta = parse_tiff_meta(b.view_of())?
+    assert meta.width == 4 && meta.height == 4 && meta.samples_per_pixel == 2
+
+    let lut = ReprojectLut {
+        width: 2,
+        height: 1,
+        coords: [(2 << 16) | 1, (0 << 16) | 0],
+        min_col: 0,
+        max_col: 1,
+        min_row: 0,
+        max_row: 2,
+    }
+    let out = decode_and_reproject_dbz(b.view_of(), meta, lut)?
+    assert out.len() == 2
+    assert dbz_quant_to_palette(out[0]) == 4
+    assert dbz_quant_to_palette(out[1]) == 0
+}

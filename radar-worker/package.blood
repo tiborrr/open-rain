@@ -1,0 +1,6 @@
+Package {
+    name: "radar_worker",
+    version: "0.1.0",
+    entry: "radar_worker.main",
+    caps: [.Fs, .Process, .Env, .Stdio, .Clock],
+}

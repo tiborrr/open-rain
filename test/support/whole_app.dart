@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
 import 'package:flutter_weather/screens/home_screen.dart';
 import 'package:flutter_weather/utils/radar_image.dart';
-import 'package:flutter_weather/widgets/radar_map.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart'
     show MapLibreMapState, MapLibrePlatform;
 import 'package:material_ui/material_ui.dart';
@@ -74,7 +73,6 @@ Future<void> closeWholeApp(WidgetTester tester) async {
       .read<RadarProvider>();
   provider.close();
   RadarImageCache.instance.clear();
-  RadarTileCache.instance.clear();
   await tester.pumpWidget(const SizedBox());
   // Until a request that KNMI never answers has timed out.
   await runFor(

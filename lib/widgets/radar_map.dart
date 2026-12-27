@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -65,12 +63,7 @@ class _RadarMapState extends State<RadarMap> {
   final MapController _mapController = MapController();
   final Set<String> _mountedFrameIds = <String>{};
   final RadarImageStatus _images = RadarImageStatus();
-  final Set<String> _failedTileAttempts = <String>{};
-  final Map<String, Set<TileImage>> _activeTiles = <String, Set<TileImage>>{};
   int _refreshes = RadarImageCache.instance.refreshes;
-  NetworkTileProvider? _tileProvider;
-  _TileHttpClient? _wrappedTileClient;
-  http.Client? _tileHttpClient;
 
   /// Longer than the pause of [KnmiApiClient] after its quota error.
   static const Duration _firstRetryDelay = Duration(seconds: 25);
@@ -219,11 +212,7 @@ class _RadarMapState extends State<RadarMap> {
     _retryDelay = _retryDelay * 2 > _maxRetryDelay
         ? _maxRetryDelay
         : _retryDelay * 2;
-    setState(() {
-      _images.retry();
-      _failedTileAttempts.clear();
-      _activeTiles.clear();
-    });
+    setState(_images.retry);
   }
 
   void _onPointerMove(PointerMoveEvent event) {
@@ -241,8 +230,6 @@ class _RadarMapState extends State<RadarMap> {
   void dispose() {
     // A new map may already have taken over.
     if (widget.controller.stateOf == _stateOf) widget.controller.stateOf = null;
-    _tileProvider?.dispose();
-    _wrappedTileClient?.close();
     _mapController.dispose();
     _retryTimer?.cancel();
     _gestureHintTimer?.cancel();
@@ -411,16 +398,9 @@ class _RadarMapState extends State<RadarMap> {
   /// Under the map, where it hides nothing. Also while loading: no jump.
   Widget _buildLegend() => ListenableBuilder(
     listenable: widget.controller,
-    builder: (context, _) {
-      if (_shownState == RadarImageState.missing) {
-        return const SizedBox.shrink();
-      }
-      final frame = widget.controller.currentFrame;
-      final palette = frame == null
-          ? null
-          : widget.provider.getLayerConfig(frame).legendPalette;
-      return _RadarLegend(units: widget.units, palette: palette);
-    },
+    builder: (context, _) => _shownState == RadarImageState.missing
+        ? const SizedBox.shrink()
+        : _RadarLegend(units: widget.units),
   );
 
   /// The bottom of the map: a message when there is something to know.
@@ -489,16 +469,10 @@ class _RadarMapState extends State<RadarMap> {
     if (_refreshes != RadarImageCache.instance.refreshes) {
       _refreshes = RadarImageCache.instance.refreshes;
       _images.retry();
-      _failedTileAttempts.clear();
-      _activeTiles.clear();
       _retryDelay = _firstRetryDelay;
     }
     _mountFrames(frames);
     _images.keepOnly(_mountedFrameIds);
-    bool isUnmounted(String key) =>
-        !_mountedFrameIds.contains(key.substring(0, key.lastIndexOf(':')));
-    _failedTileAttempts.removeWhere(isUnmounted);
-    _activeTiles.removeWhere((key, _) => isUnmounted(key));
     _reportAvailability(_images.hasImages);
 
     final shown = widget.controller.currentFrame;
@@ -555,87 +529,13 @@ class _RadarMapState extends State<RadarMap> {
             ),
           ],
         ),
-      _ => _buildTileLayer(frame, config),
+      _ => TileLayer(
+        urlTemplate: config.urlTemplate,
+        panBuffer: 0,
+        tileDisplay: const TileDisplay.instantaneous(),
+        userAgentPackageName: 'com.casteleijn.openrain',
+      ),
     };
-  }
-
-  Widget _buildTileLayer(RadarFrame frame, RadarLayerConfig config) {
-    final attempt = _images.attempt(frame.frameId);
-    final attemptKey = '${frame.frameId}:$attempt';
-    return TileLayer(
-      key: ValueKey(attemptKey),
-      urlTemplate: config.urlTemplate,
-      maxNativeZoom: config.maxNativeZoom ?? 19,
-      panBuffer: 0,
-      tileProvider: _tileProviderFor(config.httpClient),
-      evictErrorTileStrategy: EvictErrorTileStrategy.dispose,
-      tileDisplay: const TileDisplay.instantaneous(),
-      userAgentPackageName: 'com.casteleijn.openrain',
-      errorTileCallback: (_, _, _) {
-        if (_failedTileAttempts.add(attemptKey)) {
-          _onImageResult(
-            frame.frameId,
-            (state: RadarImageState.missing, issuedAt: null),
-          );
-        }
-      },
-      tileBuilder: (context, tileWidget, tile) {
-        _activeTiles.putIfAbsent(attemptKey, () => <TileImage>{}).add(tile);
-        _scheduleTileReadyCheck(frame, attemptKey, attempt);
-        return _TilePresence(
-          onDispose: () {
-            _activeTiles[attemptKey]?.remove(tile);
-            _scheduleTileReadyCheck(frame, attemptKey, attempt);
-          },
-          child: tileWidget,
-        );
-      },
-    );
-  }
-
-  /// Marks [frame] current only once every mounted tile for [attemptKey] has
-  /// finished loading without error, so a cached sibling tile never flips the
-  /// status or resets retry backoff while another tile is still failing.
-  void _scheduleTileReadyCheck(
-    RadarFrame frame,
-    String attemptKey,
-    int attempt,
-  ) {
-    if (_failedTileAttempts.contains(attemptKey)) return;
-    if (_images.stateOf(frame.frameId) == RadarImageState.current) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (_images.attempt(frame.frameId) != attempt) return;
-      if (_failedTileAttempts.contains(attemptKey)) return;
-      if (_images.stateOf(frame.frameId) == RadarImageState.current) return;
-      final tiles = _activeTiles[attemptKey];
-      if (tiles == null || tiles.isEmpty) return;
-      if (tiles.any((t) => t.loadFinishedAt == null || t.loadError)) return;
-      _onImageResult(
-        frame.frameId,
-        (state: RadarImageState.current, issuedAt: frame.issuedAt),
-      );
-    });
-  }
-
-  NetworkTileProvider _tileProviderFor(http.Client? client) {
-    if (_tileProvider == null || _tileHttpClient != client) {
-      _tileProvider?.dispose();
-      _wrappedTileClient?.close();
-      _tileHttpClient = client;
-      final wrapped = _TileHttpClient(
-        client ?? http.Client(),
-        ownsInner: client == null,
-      );
-      _wrappedTileClient = wrapped;
-      _tileProvider = NetworkTileProvider(
-        httpClient: wrapped,
-        // Keep exceptions unsilenced so errorTileCallback marks failed frames.
-        attemptDecodeOfHttpErrorResponses: false,
-        cachingProvider: RadarTileCache.instance,
-      );
-    }
-    return _tileProvider!;
   }
 }
 
@@ -719,10 +619,9 @@ class _MapStatus extends StatelessWidget {
 
 /// What the radar's colours mean, in mm/h.
 class _RadarLegend extends StatelessWidget {
-  const _RadarLegend({required this.units, this.palette});
+  const _RadarLegend({required this.units});
 
   final WeatherUnits units;
-  final RadarPalette? palette;
 
   @override
   Widget build(BuildContext context) {
@@ -741,9 +640,7 @@ class _RadarLegend extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final (from, color) in (palette ??
-                    RadarPalette.of(theme.brightness))
-                .legend)
+            for (final (from, color) in RadarPalette.of(theme.brightness).legend)
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -798,128 +695,4 @@ class MapButton extends StatelessWidget {
       icon: icon,
     );
   }
-}
-
-/// Bounded in-memory LRU cache for immutable radar tiles (such as RainViewer's
-/// hash-addressed PNGs) so switching cities, toggling themes or replaying
-/// loops does not re-fetch tiles already downloaded.
-final class RadarTileCache implements MapCachingProvider {
-  RadarTileCache._();
-
-  static final RadarTileCache instance = RadarTileCache._();
-
-  static const int _maxEntries = 128;
-
-  final LinkedHashMap<String, CachedMapTile> _entries = LinkedHashMap();
-
-  @override
-  bool get isSupported => true;
-
-  @override
-  Future<CachedMapTile?> getTile(String url) async {
-    final entry = _entries.remove(url);
-    if (entry == null) return null;
-    _entries[url] = entry;
-    return entry;
-  }
-
-  @override
-  Future<void> putTile({
-    required String url,
-    required CachedMapTileMetadata metadata,
-    Uint8List? bytes,
-  }) async {
-    final existing = _entries.remove(url);
-    final tileBytes = bytes ?? existing?.bytes;
-    if (tileBytes == null) return;
-    _entries[url] = (bytes: tileBytes, metadata: metadata);
-    while (_entries.length > _maxEntries) {
-      _entries.remove(_entries.keys.first);
-    }
-  }
-
-  void clear() => _entries.clear();
-}
-
-/// Wraps a tile [http.Client] so transient connection drops whose
-/// [http.ClientException] message contains "closed" or "cancel" (such as
-/// "Connection closed before full header was received") are not mistaken by
-/// `flutter_map` for planned cancellations and silently turned into transparent
-/// "dry" tiles. Planned [http.RequestAbortedException]s pass through unchanged.
-class _TileHttpClient extends http.BaseClient {
-  _TileHttpClient(this._inner, {required bool ownsInner})
-    : _ownsInner = ownsInner;
-
-  final http.Client _inner;
-  final bool _ownsInner;
-
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    final http.StreamedResponse response;
-    try {
-      response = await _inner.send(request);
-    } on http.RequestAbortedException {
-      rethrow;
-    } on http.ClientException catch (e, st) {
-      Error.throwWithStackTrace(_TileFetchException(e.message), st);
-    }
-    final stream = response.stream.transform(
-      StreamTransformer<List<int>, List<int>>.fromHandlers(
-        handleError: (error, st, sink) {
-          if (error is http.ClientException &&
-              error is! http.RequestAbortedException) {
-            sink.addError(_TileFetchException(error.message), st);
-          } else {
-            sink.addError(error, st);
-          }
-        },
-      ),
-    );
-    return http.StreamedResponse(
-      stream,
-      response.statusCode,
-      contentLength: response.contentLength,
-      request: response.request,
-      headers: response.headers,
-      isRedirect: response.isRedirect,
-      persistentConnection: response.persistentConnection,
-      reasonPhrase: response.reasonPhrase,
-    );
-  }
-
-  @override
-  void close() {
-    if (_ownsInner) _inner.close();
-  }
-}
-
-class _TileFetchException implements Exception {
-  const _TileFetchException(this.message);
-  final String message;
-
-  @override
-  String toString() => 'TileFetchException: $message';
-}
-
-/// Calls [onDispose] when a tile leaves the viewport so panned-away tiles
-/// never block a frame's loaded check.
-class _TilePresence extends StatefulWidget {
-  const _TilePresence({required this.onDispose, required this.child});
-
-  final VoidCallback onDispose;
-  final Widget child;
-
-  @override
-  State<_TilePresence> createState() => _TilePresenceState();
-}
-
-class _TilePresenceState extends State<_TilePresence> {
-  @override
-  void dispose() {
-    widget.onDispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }

@@ -28,16 +28,6 @@ enum RadarPalette {
     Color(0xFFC862E0),
     Color(0xFFFF4B4B),
     Color(0xFFFFE34D),
-  ]),
-
-  /// RainViewer Universal Blue (scheme 2), matched to Marshall-Palmer dBZ steps.
-  universalBlue([
-    Color(0xFFCEC087),
-    Color(0xFF88DDEE),
-    Color(0xFF0088BF),
-    Color(0xFF005180),
-    Color(0xFFFFB700),
-    Color(0xFFE62800),
   ]);
 
   const RadarPalette(this._colors);

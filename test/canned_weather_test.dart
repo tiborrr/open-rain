@@ -11,8 +11,8 @@ import 'package:flutter_weather/services/composite_radar_provider.dart';
 import 'package:flutter_weather/services/knmi_service.dart';
 import 'package:flutter_weather/services/knmi_warnings_service.dart';
 import 'package:flutter_weather/services/open_meteo_service.dart';
+import 'package:flutter_weather/services/opera_radar_service.dart';
 import 'package:flutter_weather/services/precipitation_nowcast_service.dart';
-import 'package:flutter_weather/services/rainviewer_service.dart';
 import 'package:flutter_weather/utils/knmi_api_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -40,7 +40,7 @@ void main() {
       primary: KNMIService(
         apiClient: KnmiApiClient(httpClient: server.client()),
       ),
-      fallback: RainViewerService(httpClient: server.client()),
+      fallback: OperaRadarService(httpClient: server.client()),
     );
     addTearDown(radar.close);
     final warnings = KnmiWarningsService(httpClient: server.client());
@@ -149,14 +149,15 @@ void main() {
     expect(levels, KnmiWarningLevel.values.toSet());
   });
 
-  test('London gets RainViewer observed radar frames and UK Met Office warnings', () async {
+  test('London gets OPERA observed + forecast radar frames and UK Met Office warnings', () async {
     final londonRain = await load(
       CannedWeather.rain,
       lat: 51.50853,
       lon: -0.12574,
     );
-    expect(londonRain.frames, hasLength(13));
-    expect(londonRain.frames.every((f) => f.isMeasured), isTrue);
+    expect(londonRain.frames.length, greaterThanOrEqualTo(12));
+    expect(londonRain.frames.any((f) => f.isMeasured), isTrue);
+    expect(londonRain.frames.any((f) => !f.isMeasured), isTrue);
     expect(londonRain.weather.minutely.isRadar, isFalse);
     expect(londonRain.weather.timezone, 'Europe/London');
 

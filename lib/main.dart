@@ -14,12 +14,12 @@ import 'services/knmi_service.dart';
 import 'services/knmi_warnings_service.dart';
 import 'services/location_service.dart';
 import 'services/open_meteo_service.dart';
+import 'services/opera_radar_service.dart';
 import 'services/precipitation_nowcast_service.dart';
 import 'services/rain_alerts_platform.dart';
 import 'services/rain_notification_service.dart';
 import 'services/rain_widget_platform.dart';
 import 'services/rain_widget_service.dart';
-import 'services/rainviewer_service.dart';
 import 'theme.dart';
 import 'utils/cache_store.dart';
 import 'utils/knmi_api_key_store.dart';
@@ -66,11 +66,12 @@ class MyApp extends StatelessWidget {
     final weatherProvider = OpenMeteoService();
     // Only a key the user saved in the settings is used; without one the radar
     // uses KNMI's anonymous access. In the UK and Ireland (including London),
-    // RainViewer provides observed radar tiles. Never build a key into the app:
-    // it is public, so anyone could extract it.
+    // OperaRadarService serves static EUMETNET OPERA paletted PNGs and 2-hour
+    // optical-flow forecast frames. Never build a key into the app: it is
+    // public, so anyone could extract it.
     final radarProvider = CompositeRadarProvider(
       primary: KNMIService(wmsApiKey: persistedKnmiApiKey),
-      fallback: RainViewerService(),
+      fallback: OperaRadarService(),
     );
     final warningsProvider = KnmiWarningsService();
     final nowcastService = PrecipitationNowcastService(

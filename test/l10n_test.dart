@@ -31,7 +31,7 @@ const _untranslatedText = <String>{
   'KNMI',
   'Met Office',
   'Environment Agency',
-  'Open-Meteo.com · KNMI · RainViewer · MeteoAlarm · GeoNamesn',
+  'Open-Meteo.com · KNMI · EUMETNET OPERA · MeteoAlarm · GeoNamesn',
   'OpenFreeMap © OpenMapTiles · © OpenStreetMap',
   'AQI',
   'Amsterdam',

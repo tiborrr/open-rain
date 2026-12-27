@@ -3,11 +3,11 @@ import '../domain/models/radar_layer_config.dart';
 import '../domain/models/weather_models.dart';
 import '../providers/radar_provider.dart';
 import '../utils/result.dart';
-import 'rainviewer_service.dart';
+import 'opera_radar_service.dart';
 
 /// Selects between a regional high-resolution [primary] radar provider (KNMI,
 /// with 2-hour future nowcast and point series) and a secondary [fallback]
-/// provider (RainViewer, for the UK and Ireland including London).
+/// provider (EUMETNET OPERA, for the UK and Ireland including London).
 class CompositeRadarProvider extends RadarProvider {
   CompositeRadarProvider({
     required RadarProvider primary,
@@ -52,7 +52,7 @@ class CompositeRadarProvider extends RadarProvider {
 
   @override
   RadarLayerConfig getLayerConfig(RadarFrame frame) =>
-      RainViewerService.handlesFrame(frame)
+      OperaRadarService.handlesFrame(frame)
       ? _fallback.getLayerConfig(frame)
       : _primary.getLayerConfig(frame);
 

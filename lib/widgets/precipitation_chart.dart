@@ -4,7 +4,6 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../controllers/radar_controller.dart';
-import '../domain/models/radar_frame.dart';
 import '../domain/models/rain_outlook.dart';
 import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
@@ -50,7 +49,6 @@ class PrecipitationChart extends StatelessWidget {
   final Duration utcOffset;
   final bool isRadarLoading;
   final bool hasPointNowcast;
-  final RadarPalette? Function(RadarFrame frame)? radarPaletteOf;
 
   final WeatherUnits units;
 
@@ -65,7 +63,6 @@ class PrecipitationChart extends StatelessWidget {
     this.utcOffset = Duration.zero,
     this.isRadarLoading = false,
     this.hasPointNowcast = true,
-    this.radarPaletteOf,
     this.outlookTitle,
     this.units = WeatherUnits.metric,
   });
@@ -137,8 +134,9 @@ class PrecipitationChart extends StatelessWidget {
                   utcOffset: utcOffset,
                   peak: peak,
                   units: units,
-                  canSeekRadar: hasPointNowcast,
-                  radarPaletteOf: radarPaletteOf,
+                  canSeekRadar:
+                      hasPointNowcast ||
+                      controller.frames.any((f) => !f.isMeasured),
                 ),
               ),
             ),
@@ -208,7 +206,9 @@ class _ChartHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final hasRadar = controller.frames.isNotEmpty && controller.hasImages;
-    final canSeekRadar = hasRadar && hasPointNowcast;
+    final canSeekRadar =
+        hasRadar &&
+        (hasPointNowcast || controller.frames.any((f) => !f.isMeasured));
     final isWaiting = isRadarLoading && controller.frames.isEmpty;
     // The chart moves the radar when the radar looks ahead too.
     final note = isWaiting
@@ -317,7 +317,6 @@ class _RainPlot extends StatelessWidget {
     required this.peak,
     required this.units,
     required this.canSeekRadar,
-    this.radarPaletteOf,
   });
 
   final MinutelyForecast forecast;
@@ -328,7 +327,6 @@ class _RainPlot extends StatelessWidget {
   final double peak;
   final WeatherUnits units;
   final bool canSeekRadar;
-  final RadarPalette? Function(RadarFrame frame)? radarPaletteOf;
 
   static double axisHeight(BuildContext context) => MediaQuery.textScalerOf(
     context,
@@ -417,10 +415,7 @@ class _RainPlot extends StatelessWidget {
     final l10n = context.l10n;
     final style = _labelStyle(context);
     final maxY = RainIntensityScale.maxChartY(peak);
-    final frame = controller.currentFrame;
-    final palette =
-        (frame == null ? null : radarPaletteOf?.call(frame)) ??
-        RadarPalette.of(Theme.of(context).brightness);
+    final palette = RadarPalette.of(Theme.of(context).brightness);
     return Padding(
       padding: EdgeInsets.only(bottom: axisHeight(context)),
       child: Stack(

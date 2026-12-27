@@ -6,7 +6,7 @@ import 'package:flutter_weather/controllers/radar_controller.dart';
 import 'package:flutter_weather/domain/models/radar_frame.dart';
 import 'package:flutter_weather/l10n/l10n.dart';
 import 'package:flutter_weather/services/knmi_service.dart';
-import 'package:flutter_weather/services/rainviewer_service.dart';
+import 'package:flutter_weather/services/opera_radar_service.dart';
 import 'package:flutter_weather/utils/knmi_api_client.dart';
 import 'package:flutter_weather/utils/radar_image.dart';
 import 'package:flutter_weather/widgets/basemap_layer.dart';
@@ -41,7 +41,6 @@ void main() {
   setUp(() {
     BasemapLayer.enabled = false;
     RadarImageCache.instance.clear();
-    RadarTileCache.instance.clear();
     works = true;
     requests = [];
     client = KnmiApiClient(
@@ -196,51 +195,25 @@ void main() {
     expect(bounds.north, closeTo(55.9736, 0.001));
   });
 
-  testWidgets('says when RainViewer tiles fail, retries repeatedly, and recovers', (
+  testWidgets('says when OPERA radar image fails, retries, and recovers', (
     tester,
   ) async {
-    var mode = 'http500';
-    var tileRequests = 0;
-    final tileClient = _StreamingTileClient((request) async {
-      tileRequests++;
-      return switch (mode) {
-        'http500' => http.StreamedResponse(
-          Stream.value(const <int>[]),
-          500,
-          request: request,
-        ),
-        'closedHeader' => throw http.ClientException(
-          'Connection closed before full header was received',
-          request.url,
-        ),
-        'closedBody' => http.StreamedResponse(
-          Stream<List<int>>.error(
-            http.ClientException(
-              'Connection closed while receiving data',
-              request.url,
-            ),
-          ),
-          200,
-          request: request,
-        ),
-        _ => http.StreamedResponse(
-          Stream.value(_png),
-          200,
-          request: request,
-          headers: const {
-            'content-type': 'image/png',
-            'cache-control': 'max-age=172800',
-            'date': 'Sun, 27 Dec 2026 14:20:00 GMT',
-          },
-        ),
-      };
-    });
-    final rainViewer = RainViewerService(httpClient: tileClient);
-    addTearDown(rainViewer.close);
+    var operaWorks = false;
+    var operaRequests = 0;
+    final operaClient = KnmiApiClient(
+      httpClient: MockClient((request) async {
+        operaRequests++;
+        return operaWorks
+            ? http.Response.bytes(_png, 200)
+            : http.Response('down', 500);
+      }),
+    );
+    final opera = OperaRadarService(apiClient: operaClient);
+    addTearDown(opera.close);
 
     final frame = RadarFrame(
-      frameId: 'rv:/v2/radar/canned_1',
-      time: _start,
+      frameId: 'opera:20261227T1945Z+010m.png',
+      time: _start.add(const Duration(minutes: 10)),
       issuedAt: _start,
     );
     controller.updateFrames([frame], now: _start);
@@ -258,156 +231,26 @@ void main() {
               lat: 51.50853,
               lon: -0.12574,
               controller: controller,
-              provider: rainViewer,
+              provider: opera,
             ),
           ),
         ),
       ),
     );
 
-    // Attempt 0: HTTP 500 -> unavailable banner, hidden legend, panBuffer: 0.
     await load(tester);
-    final afterAttempt0 = tileRequests;
-    expect(afterAttempt0, greaterThan(0));
-    expect(afterAttempt0, lessThanOrEqualTo(4), reason: 'panBuffer: 0');
+    expect(operaRequests, 1);
     expect(find.text('Radar not available right now'), findsOneWidget);
     expect(find.text('mm/h'), findsNothing);
     expect(controller.hasImages, isFalse);
 
-    // Attempt 1 (25s): dropped connection before headers -> must stay
-    // unavailable (never treated as dry) and schedule a second retry.
-    mode = 'closedHeader';
+    operaWorks = true;
     await tester.pump(const Duration(seconds: 25));
     await load(tester);
-    final afterAttempt1 = tileRequests;
-    expect(afterAttempt1, greaterThan(afterAttempt0));
-    expect(find.text('Radar not available right now'), findsOneWidget);
-    expect(find.text('mm/h'), findsNothing);
-    expect(controller.hasImages, isFalse);
-
-    // Attempt 2 (50s backoff): dropped connection mid-body -> still unavailable
-    // and keeps retrying.
-    mode = 'closedBody';
-    await tester.pump(const Duration(seconds: 50));
-    await load(tester);
-    final afterAttempt2 = tileRequests;
-    expect(afterAttempt2, greaterThan(afterAttempt1));
-    expect(find.text('Radar not available right now'), findsOneWidget);
-    expect(find.text('mm/h'), findsNothing);
-    expect(controller.hasImages, isFalse);
-
-    // Attempt 3 (100s backoff): server recovers -> legend and playback return.
-    mode = 'ok';
-    await tester.pump(const Duration(seconds: 100));
-    await load(tester);
-    expect(tileRequests, greaterThan(afterAttempt2));
+    expect(operaRequests, 2);
     expect(find.text('Radar not available right now'), findsNothing);
     expect(find.text('mm/h'), findsOneWidget, reason: 'the legend returns');
     expect(controller.hasImages, isTrue);
     await close(tester);
   });
-
-  testWidgets('partial tile failure stays steady and backs off without flipping', (
-    tester,
-  ) async {
-    var badTileWorks = false;
-    var badTileRequests = 0;
-    final tileClient = _StreamingTileClient((request) async {
-      final isBadTile = request.url.path.contains('/7/64/42/');
-      if (isBadTile) {
-        badTileRequests++;
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        if (!badTileWorks) {
-          return http.StreamedResponse(
-            Stream.value(const <int>[]),
-            500,
-            request: request,
-          );
-        }
-      }
-      return http.StreamedResponse(
-        Stream.value(_png),
-        200,
-        request: request,
-        headers: const {
-          'content-type': 'image/png',
-          'cache-control': 'max-age=172800',
-          'date': 'Sun, 27 Dec 2026 14:20:00 GMT',
-        },
-      );
-    });
-    final rainViewer = RainViewerService(httpClient: tileClient);
-    addTearDown(rainViewer.close);
-
-    final frame = RadarFrame(
-      frameId: 'rv:/v2/radar/canned_partial',
-      time: _start,
-      issuedAt: _start,
-    );
-    controller.updateFrames([frame], now: _start);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: MediaQuery(
-          data: const MediaQueryData(
-            size: Size(390, 800),
-            alwaysUse24HourFormat: true,
-          ),
-          child: Scaffold(
-            body: RadarMap(
-              lat: 51.50853,
-              lon: -0.12574,
-              controller: controller,
-              provider: rainViewer,
-            ),
-          ),
-        ),
-      ),
-    );
-
-    // Attempt 0: good tile loads & caches, bad tile returns 500.
-    await load(tester);
-    expect(badTileRequests, 1);
-    expect(find.text('Radar not available right now'), findsOneWidget);
-    expect(find.text('mm/h'), findsNothing);
-    expect(controller.hasImages, isFalse);
-
-    // Attempt 1 (25s): good tile comes from cache immediately, bad tile still
-    // fails after 50ms -> status must stay missing (no flip to legend/hasImages)
-    // and retry backoff must grow to 50s (NOT stay at 25s).
-    await tester.pump(const Duration(seconds: 25));
-    await tester.pump();
-    expect(find.text('Radar not available right now'), findsOneWidget);
-    expect(find.text('mm/h'), findsNothing);
-    expect(controller.hasImages, isFalse);
-    await load(tester);
-    expect(badTileRequests, 2);
-
-    // After another 25s (before 50s backoff elapses): no retry yet!
-    await tester.pump(const Duration(seconds: 25));
-    await load(tester);
-    expect(badTileRequests, 2, reason: 'backoff must grow to 50s');
-
-    // After the remaining 25s (50s total): bad tile recovers -> frame becomes
-    // current and legend returns.
-    badTileWorks = true;
-    await tester.pump(const Duration(seconds: 25));
-    await load(tester);
-    expect(badTileRequests, 3);
-    expect(find.text('Radar not available right now'), findsNothing);
-    expect(find.text('mm/h'), findsOneWidget);
-    expect(controller.hasImages, isTrue);
-    await close(tester);
-  });
-}
-
-class _StreamingTileClient extends http.BaseClient {
-  _StreamingTileClient(this._handler);
-  final Future<http.StreamedResponse> Function(http.BaseRequest request)
-  _handler;
-
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) =>
-      _handler(request);
 }

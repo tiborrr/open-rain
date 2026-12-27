@@ -4,9 +4,8 @@ import 'package:flutter_weather/domain/models/radar_frame.dart';
 import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/services/composite_radar_provider.dart';
 import 'package:flutter_weather/services/knmi_service.dart';
-import 'package:flutter_weather/services/rainviewer_service.dart';
+import 'package:flutter_weather/services/opera_radar_service.dart';
 import 'package:flutter_weather/utils/knmi_api_client.dart';
-import 'package:flutter_weather/utils/radar_palette.dart';
 import 'package:flutter_weather/utils/result.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -19,7 +18,7 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
-  test('routes Netherlands to KNMI and London to RainViewer', () async {
+  test('routes Netherlands to KNMI and London to OPERA radar', () async {
     final now = DateTime.utc(2026, 12, 27, 14, 20);
     final server = CannedServer(CannedWeather.rain, now: () => now);
     final provider = CompositeRadarProvider(
@@ -27,7 +26,7 @@ void main() {
         apiClient: KnmiApiClient(httpClient: server.client()),
         now: () => now,
       ),
-      fallback: RainViewerService(httpClient: server.client(), now: () => now),
+      fallback: OperaRadarService(httpClient: server.client(), now: () => now),
     );
     addTearDown(provider.close);
 
@@ -37,7 +36,7 @@ void main() {
     expect(provider.covers(51.50853, -0.12574), isTrue);
     expect(provider.hasPointNowcast(51.50853, -0.12574), isFalse);
 
-    // Eastern and south-eastern England route to RainViewer rather than KNMI's
+    // Eastern and south-eastern England route to OPERA rather than KNMI's
     // degraded edge, while northern France stays on KNMI.
     for (final (lat, lon) in [
       (51.58, 0.18), // Romford
@@ -73,14 +72,17 @@ void main() {
         lon: -0.12574,
       ) as Ok<List<RadarFrame>>)
           .value;
-      expect(ukFrames, hasLength(13));
-      expect(ukFrames.every((f) => f.isMeasured), isTrue);
+      expect(ukFrames, hasLength(18));
+      expect(ukFrames.any((f) => f.isMeasured), isTrue);
+      expect(ukFrames.any((f) => !f.isMeasured), isTrue);
       final ukConfig = provider.getLayerConfig(ukFrames.last);
-      expect(ukConfig.urlTemplate, contains('tilecache.rainviewer.com'));
-      expect(ukConfig.maxNativeZoom, RainViewerService.maxNativeZoom);
-      expect(ukConfig.legendPalette, RadarPalette.universalBlue);
+      expect(
+        ukConfig.imageUri.toString(),
+        startsWith('https://open-rain.casteleijn.com/radar/uk/'),
+      );
+      expect(ukConfig.imageBounds, isNotNull);
 
-      // RainViewer returns null for point series so Open-Meteo is kept.
+      // OPERA returns null for point series so Open-Meteo is kept.
       final ukSeries = (await provider.fetchPrecipitationSeries(
         lat: 51.50853,
         lon: -0.12574,

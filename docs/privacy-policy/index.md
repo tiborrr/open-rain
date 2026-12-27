@@ -29,7 +29,7 @@ Deze diensten ontvangen je IP-adres en technische gegevens over het verzoek, zoa
 | --- | --- | --- |
 | Open-Meteo | Weer, luchtkwaliteit, plaatsen zoeken | Coördinaten van de plaats, zoektekst |
 | KNMI Data Platform | Regenradar voor Nederland en omgeving | Coördinaten van de plaats, je eigen KNMI-sleutel als je die invult |
-| RainViewer | Regenradar voor het Verenigd Koninkrijk en Ierland | Kaartdeel in beeld |
+| open-rain.casteleijn.com (via Cloudflare) | Regenradar voor het Verenigd Koninkrijk en Ierland (op basis van EUMETNET OPERA) | Geen locatiegegevens (de app haalt de statische radarkaart voor het hele gebied op; geen bezoekerslogboek) |
 | MeteoAlarm (EUMETNET) | Officiële weerwaarschuwingen voor Nederland (KNMI) en het Verenigd Koninkrijk (Met Office) | Geen locatiegegevens (de app controleert op je apparaat of een waarschuwing voor jouw plaats geldt) |
 | OpenFreeMap (via Cloudflare) | Achtergrondkaart | Kaartdeel in beeld |
 | Apple of Google | Plaatsnaam bij je locatie, en de app store | Coördinaten |
@@ -72,7 +72,7 @@ These services receive your IP address and technical details of the request, lik
 | --- | --- | --- |
 | Open-Meteo | Weather, air quality, place search | Coordinates of the place, search text |
 | KNMI Data Platform | Rain radar for the Netherlands and surroundings | Coordinates of the place, your own KNMI key if you enter one |
-| RainViewer | Rain radar for the United Kingdom and Ireland | Part of the map on screen |
+| open-rain.casteleijn.com (via Cloudflare) | Rain radar for the United Kingdom and Ireland (based on EUMETNET OPERA) | No location data (the app downloads the static radar image for the whole region; no visitor logs) |
 | MeteoAlarm (EUMETNET) | Official weather warnings for the Netherlands (KNMI) and the United Kingdom (Met Office) | No location data (the app checks on your device whether a warning applies to your place) |
 | OpenFreeMap (via Cloudflare) | Background map | Part of the map on screen |
 | Apple or Google | Name of the place where you are, and the app store | Coordinates |
