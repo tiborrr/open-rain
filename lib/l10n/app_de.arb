@@ -212,7 +212,7 @@
   "knmiPhenomenonRain": "Starkregenwarnung",
   "knmiPhenomenonWeather": "Wetterwarnung",
   "attributionWarnings": "Wetterwarnungen über MeteoAlarm (KNMI, Met Office)",
-  "attributionRainViewer": "Wetterdaten von RainViewer",
+  "attributionOperaRadar": "Radar UK & Irland auf Basis von EUMETNET OPERA (CC BY 4.0), Vorhersage von Open Rain",
   "warningLevelYellow": "Gelbe Warnung",
   "warningLevelAmber": "Orange Warnung",
   "warningLevelRed": "Rote Warnung",

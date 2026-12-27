@@ -1,0 +1,330 @@
+namespace radar_worker
+
+// EUMETNET OPERA S3 client (via system curl for battle-tested TLS), XML key parser,
+// UTC timestamp utilities, frames.json builder, and retention cleanup.
+
+pub const OPERA_S3_BASE: str = "https://s3.r1.cloud.eumetsat.int/openradar-24h"
+priv const MAX_XML_BYTES: u64 = 4194304
+priv const MAX_TIFF_BYTES: u64 = 16777216
+
+@derive(Eq, Show)
+pub enum FetchError {
+    CurlFailed(str),
+    Truncated,
+    NoFrames,
+}
+
+@derive(Eq, Show)
+pub struct OperaKey {
+    pub key: str,
+    // Compact UTC stamp, e.g. "20261227T1940"
+    pub stamp: str,
+    // ISO-8601 UTC string, e.g. "2026-12-27T19:40:00Z"
+    pub iso: str,
+    // Epoch seconds (UTC)
+    pub epoch_s: i64,
+}
+
+@derive(Eq, Show)
+pub struct FrameEntry {
+    pub time_iso: str,
+    pub file: str,
+    pub is_forecast: bool,
+    pub base_iso: str,
+    pub lead_minutes: u64,
+}
+
+// Parse compact OPERA timestamp "YYYYMMDDTHHMM" (13 bytes) into (iso, epoch_s).
+pub fn parse_opera_stamp(stamp: str) -> (str, i64) fails { std.Malformed } {
+    if stamp.len() != 13 || stamp.byte(8) != 84 {
+        fail std.Malformed { at: 0 }
+    }
+    let y_s = stamp[0..4]
+    let mo_s = stamp[4..6]
+    let d_s = stamp[6..8]
+    let h_s = stamp[9..11]
+    let mi_s = stamp[11..13]
+
+    let year = (std.num.parse_u64(y_s) catch { _ => fail std.Malformed { at: 0 } }).to_i32()
+    let month_u = std.num.parse_u64(mo_s) catch { _ => fail std.Malformed { at: 4 } }
+    let day_u = std.num.parse_u64(d_s) catch { _ => fail std.Malformed { at: 6 } }
+    let hour_u = std.num.parse_u64(h_s) catch { _ => fail std.Malformed { at: 9 } }
+    let min_u = std.num.parse_u64(mi_s) catch { _ => fail std.Malformed { at: 11 } }
+
+    if hour_u >= 24 || min_u >= 60 {
+        fail std.Malformed { at: 9 }
+    }
+    let .Some(month) = std.time.Month.check(month_u.to_u8()) else {
+        fail std.Malformed { at: 4 }
+    }
+    let .Some(day) = std.time.Day.check(day_u.to_u8()) else {
+        fail std.Malformed { at: 6 }
+    }
+    let dt = std.time.date(year, month, day)?
+    let days = std.time.days_from_civil(dt)
+    let epoch_s = days * 86400 + hour_u.to_i64() * 3600 + min_u.to_i64() * 60
+    let iso = "$y_s-$mo_s-${d_s}T$h_s:${mi_s}:00Z"
+    (iso, epoch_s)
+}
+
+priv fn pad2(v: u64) -> str {
+    if v < 10 { "0$v" } else { "$v" }
+}
+
+priv fn pad3(v: u64) -> str {
+    if v < 10 { "00$v" }
+    else if v < 100 { "0$v" }
+    else { "$v" }
+}
+
+priv fn pad4(v: i32) -> str {
+    if v < 10 { "000$v" }
+    else if v < 100 { "00$v" }
+    else if v < 1000 { "0$v" }
+    else { "$v" }
+}
+
+// Format UTC epoch seconds as ISO-8601 "YYYY-MM-DDTHH:MM:SSZ".
+pub fn format_epoch_iso(epoch_s: i64) -> str {
+    let ts = std.time.Timestamp { ns: epoch_s * 1000000000 }
+    let dt = std.time.utc(ts)
+    let y = pad4(dt.date.year)
+    let mo = pad2(dt.date.month.to_u64())
+    let d = pad2(dt.date.day.to_u64())
+    let h = pad2(dt.time.hour.to_u64())
+    let mi = pad2(dt.time.minute.to_u64())
+    let s = pad2(dt.time.second.to_u64())
+    "$y-$mo-${d}T$h:$mi:${s}Z"
+}
+
+// Format UTC epoch seconds as S3 day prefix "YYYY/MM/DD/OPERA/COMP/".
+pub fn format_day_prefix(epoch_s: i64) -> str {
+    let ts = std.time.Timestamp { ns: epoch_s * 1000000000 }
+    let dt = std.time.utc(ts)
+    let y = pad4(dt.date.year)
+    let mo = pad2(dt.date.month.to_u64())
+    let d = pad2(dt.date.day.to_u64())
+    "$y/$mo/$d/OPERA/COMP/"
+}
+
+// Format UTC epoch seconds as compact OPERA stamp "YYYYMMDDTHHMM".
+pub fn format_compact_stamp(epoch_s: i64) -> str {
+    let ts = std.time.Timestamp { ns: epoch_s * 1000000000 }
+    let dt = std.time.utc(ts)
+    let y = pad4(dt.date.year)
+    let mo = pad2(dt.date.month.to_u64())
+    let d = pad2(dt.date.day.to_u64())
+    let h = pad2(dt.time.hour.to_u64())
+    let mi = pad2(dt.time.minute.to_u64())
+    "$y$mo${d}T$h$mi"
+}
+
+pub fn observed_filename(stamp: str) -> str {
+    "${stamp}Z.png"
+}
+
+pub fn forecast_filename(base_stamp: str, lead_minutes: u64) -> str {
+    let lead = pad3(lead_minutes)
+    "${base_stamp}Z+${lead}m.png"
+}
+
+// Extract all `OPERA@YYYYMMDDTHHMM@0@DBZH.tiff` keys from an S3 ListObjectsV2 XML body.
+pub fn parse_s3_dbzh_keys(xml: str) -> Vec<OperaKey> {
+    let keys: Vec<OperaKey> = []
+    let pos: u64 = 0
+    while pos < xml.len() {
+        let open = xml.find_from("<Key>", pos) catch { NotFound {} => break }
+        let start = open + 5
+        let close = xml.find_from("</Key>", start) catch { NotFound {} => break }
+        let k = xml[start..close]
+        pos = close + 6
+        if k.ends_with("@0@DBZH.tiff") {
+            let marker = k.find("OPERA@") catch { NotFound {} => continue }
+            let stamp_start = marker + 6
+            if stamp_start + 13 <= k.len() {
+                let stamp = k[stamp_start..(stamp_start + 13)]
+                let parsed = try parse_opera_stamp(stamp)
+                if parsed is .Ok((iso, epoch_s)) {
+                    keys.push(OperaKey {
+                        key: k.clone(),
+                        stamp: stamp.clone(),
+                        iso: iso,
+                        epoch_s: epoch_s,
+                    })
+                }
+            }
+        }
+    }
+    keys
+}
+
+pub fn fetch_url_bytes(url: str, max_bytes: u64) -> Vec<u8> needs { std.sys.Process } fails { FetchError } {
+    let cmd = std.sys.command("curl")
+    cmd.args.push("-fsS")
+    cmd.args.push("--connect-timeout")
+    cmd.args.push("10")
+    cmd.args.push("--max-time")
+    cmd.args.push("30")
+    cmd.args.push("--retry")
+    cmd.args.push("2")
+    cmd.args.push("--retry-delay")
+    cmd.args.push("2")
+    cmd.args.push(url.clone())
+    cmd.timeout_ns = 45000000000
+
+    let out = std.sys.run_bytes(cmd, max_bytes) catch {
+        e => fail .CurlFailed("spawn curl failed: $e")
+    }
+    if out.timed_out { fail .CurlFailed("curl timed out") }
+    if out.truncated { fail .Truncated }
+    if out.status is .Code { code } {
+        if code != 0 {
+            let err_txt = std.text.from_utf8(out.stderr) catch {
+                std.Malformed { .. } => "non-zero exit"
+            }
+            fail .CurlFailed("curl exit $code: ${err_txt.trim()}")
+        }
+    } else {
+        fail .CurlFailed("curl terminated abnormally")
+    }
+    out.stdout
+}
+
+// List recent OPERA DBZH keys across yesterday and today (UTC), sorted chronologically.
+// Uses S3 `start-after` so responses stay ~70 keys and never hit S3's 1000-key page limit.
+pub fn list_recent_opera_keys(now_epoch_s: i64) -> Vec<OperaKey> needs { std.sys.Process } fails { FetchError } {
+    let all: Vec<OperaKey> = []
+    let lookback_s = now_epoch_s - 7200
+    let y_prefix = format_day_prefix(lookback_s)
+    let t_prefix = format_day_prefix(now_epoch_s)
+
+    if y_prefix != t_prefix {
+        let start_after = "${y_prefix}OPERA@${format_compact_stamp(lookback_s)}"
+        let y_url = "$OPERA_S3_BASE/?list-type=2&prefix=$y_prefix&start-after=$start_after"
+        let y_bytes = fetch_url_bytes(y_url, MAX_XML_BYTES)?
+        let y_xml = std.text.from_utf8(y_bytes) catch {
+            std.Malformed { .. } => fail .CurlFailed("invalid UTF-8 in yesterday S3 XML listing")
+        }
+        let y_keys = parse_s3_dbzh_keys(y_xml)
+        for i in 0..y_keys.len() {
+            let k = y_keys[i]
+            all.push(OperaKey {
+                key: k.key.clone(),
+                stamp: k.stamp.clone(),
+                iso: k.iso.clone(),
+                epoch_s: k.epoch_s,
+            })
+        }
+    }
+
+    let t_url = if y_prefix == t_prefix {
+        let start_after = "${t_prefix}OPERA@${format_compact_stamp(lookback_s)}"
+        "$OPERA_S3_BASE/?list-type=2&prefix=$t_prefix&start-after=$start_after"
+    } else {
+        "$OPERA_S3_BASE/?list-type=2&prefix=$t_prefix"
+    }
+    let t_bytes = fetch_url_bytes(t_url, MAX_XML_BYTES)?
+    let t_xml = std.text.from_utf8(t_bytes) catch {
+        std.Malformed { .. } => fail .CurlFailed("invalid UTF-8 in S3 XML listing")
+    }
+    let t_keys = parse_s3_dbzh_keys(t_xml)
+    for i in 0..t_keys.len() {
+        let k = t_keys[i]
+        all.push(OperaKey {
+            key: k.key.clone(),
+            stamp: k.stamp.clone(),
+            iso: k.iso.clone(),
+            epoch_s: k.epoch_s,
+        })
+    }
+    all
+}
+
+pub fn download_opera_tiff(key: str) -> Vec<u8> needs { std.sys.Process } fails { FetchError } {
+    let url = "$OPERA_S3_BASE/$key"
+    fetch_url_bytes(url, MAX_TIFF_BYTES)?
+}
+
+// Build `frames.json` manifest matching Open Rain's regional static radar format.
+pub fn build_frames_json(
+    region_id: str,
+    generated_iso: str,
+    latest_observed_iso: str,
+    frames: [FrameEntry],
+) -> str {
+    let b = std.bytes.Bytes.with_capacity(2048)
+    b.push_str("{\n")
+    b.push_str("  \"region\": \"$region_id\",\n")
+    b.push_str("  \"source\": \"EUMETNET OPERA\",\n")
+    b.push_str("  \"license\": \"CC BY 4.0\",\n")
+    b.push_str("  \"bounds\": {\n")
+    b.push_str("    \"west\": $UK_WEST_M,\n")
+    b.push_str("    \"south\": $UK_SOUTH_M,\n")
+    b.push_str("    \"east\": $UK_EAST_M,\n")
+    b.push_str("    \"north\": $UK_NORTH_M\n")
+    b.push_str("  },\n")
+    b.push_str("  \"width\": $UK_WIDTH,\n")
+    b.push_str("  \"height\": $UK_HEIGHT,\n")
+    b.push_str("  \"generated\": \"$generated_iso\",\n")
+    b.push_str("  \"latestObserved\": \"$latest_observed_iso\",\n")
+    b.push_str("  \"frames\": [\n")
+    for i in 0..frames.len() {
+        let f = frames[i]
+        let comma = if i + 1 < frames.len() { "," } else { "" }
+        if f.is_forecast {
+            b.push_str("    {\"time\": \"${f.time_iso}\", \"file\": \"${f.file}\", \"kind\": \"forecast\", \"baseTime\": \"${f.base_iso}\", \"leadMinutes\": ${f.lead_minutes}}$comma\n")
+        } else {
+            b.push_str("    {\"time\": \"${f.time_iso}\", \"file\": \"${f.file}\", \"kind\": \"observed\"}$comma\n")
+        }
+    }
+    b.push_str("  ]\n")
+    b.push_str("}\n")
+    b.to_str() catch { std.Malformed { .. } => "{}" }
+}
+
+// Parse the base UTC epoch seconds of a forecast PNG filename ("YYYYMMDDTHHMMZ+NNNm.png").
+// Returns None for non-forecast files.
+pub fn parse_forecast_base_epoch(filename: str) -> Option<i64> {
+    if !filename.ends_with(".png") || filename.len() < 23 {
+        return .None
+    }
+    if filename.byte(13) != 90 || filename.byte(14) != 43 {
+        // Expect 'Z' at index 13 and '+' at index 14.
+        return .None
+    }
+    let stamp = filename[0..13]
+    let parsed = try parse_opera_stamp(stamp)
+    if parsed is .Ok((_, epoch_s)) {
+        return .Some(epoch_s)
+    }
+    .None
+}
+
+// Remove stale .png files in `out_dir` that are not in `keep_files` and not recent
+// forecast sets within `forecast_grace_min_epoch_s` (so clients playing a superseded
+// manifest never hit 404).
+pub fn prune_old_pngs(
+    out_dir: str,
+    keep_files: Set<str>,
+    forecast_grace_min_epoch_s: i64,
+) -> u64 needs { std.sys.Fs } {
+    let entries = std.sys.Fs.list(out_dir) catch { std.sys.IoError { .. } => return 0 }
+    let removed: u64 = 0
+    for i in 0..entries.len() {
+        let name = entries[i].name
+        if !name.ends_with(".png") || keep_files.contains(name) {
+            continue
+        }
+        if parse_forecast_base_epoch(name) is .Some(base_epoch) {
+            if base_epoch >= forecast_grace_min_epoch_s {
+                continue
+            }
+        }
+        let full = std.path.join(out_dir, name)
+        let ok = try std.sys.Fs.remove(full)
+        if ok is .Ok(_) {
+            removed += 1
+        }
+    }
+    removed
+}

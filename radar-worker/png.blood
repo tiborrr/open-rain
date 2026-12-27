@@ -1,0 +1,119 @@
+namespace radar_worker
+
+// Pure Blood 8-bit indexed PNG encoder matching Open Rain's exact KNMI palette.
+//
+// Palette indices:
+//   0: transparent (tRNS alpha = 0)
+//   1: #FFFFFF (>= 0.1 mm/h)
+//   2: #AAAAAA (>= 0.3 mm/h)
+//   3: #555555 (>= 1.0 mm/h)
+//   4: #FF8080 (>= 3.0 mm/h)
+//   5: #FF0000 (>= 10.0 mm/h)
+//   6: #000000 (>= 30.0 mm/h)
+//
+// Open Rain's RadarPalette.light.apply / dark.apply recolors these exact PLTE entries
+// in place, so the UK/Europe radar renders identically to KNMI in both themes.
+
+priv const PNG_SIG: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10]
+
+priv const KNMI_PLTE: [u8; 21] = [
+    0, 0, 0,         // 0: transparent
+    255, 255, 255,   // 1: 0.1 mm/h (#FFFFFF)
+    170, 170, 170,   // 2: 0.3 mm/h (#AAAAAA)
+    85, 85, 85,      // 3: 1.0 mm/h (#555555)
+    255, 128, 128,   // 4: 3.0 mm/h (#FF8080)
+    255, 0, 0,       // 5: 10.0 mm/h (#FF0000)
+    0, 0, 0,         // 6: 30.0 mm/h (#000000)
+]
+
+priv const KNMI_TRNS: [u8; 1] = [0]
+
+// Standard IEEE 802.3 CRC-32 (same polynomial 0xEDB88320 as PNG spec and png_palette.dart).
+pub fn crc32(bytes: [u8]) -> u32 {
+    let crc: u32 = 4294967295
+    for i in 0..bytes.len() {
+        crc = crc ^ bytes[i].to_u32()
+        for _ in 0..8 {
+            if (crc & 1) != 0 {
+                crc = (crc >> 1) ^ 3988292384
+            } else {
+                crc = crc >> 1
+            }
+        }
+    }
+    crc ^ 4294967295
+}
+
+priv fn push_chunk(mut out: std.bytes.Bytes, chunk_type: [u8], payload: [u8]) {
+    out.push_u32_be(payload.len().to_u32())
+    let start = out.len()
+    out.push_bytes(chunk_type)
+    out.push_bytes(payload)
+    let end = out.len()
+    let view = out.view_of()
+    let c = crc32(view[start..end])
+    out.push_u32_be(c)
+}
+
+// Encode an 8-bit indexed PNG (colorType=3, bitDepth=8) with KNMI palette and zlib level 6.
+pub fn encode_knmi_png(
+    pixels: [u8],
+    width: u64,
+    height: u64,
+    mut scratch: std.compress.deflate.CompressScratch,
+) -> Vec<u8> {
+    // Build raw filtered scanlines: 1 filter byte (0 = None) + width pixels per row.
+    // Filter 0 compresses sparse radar maps extremely well with LZ77 runs of zeros.
+    let stride = width + 1
+    let raw: Vec<u8> = Vec.with_capacity(stride * height)
+    for y in 0..height {
+        raw.push(0)
+        let row_start = y * width
+        for x in 0..width {
+            raw.push(pixels[row_start + x])
+        }
+    }
+
+    std.compress.deflate.CompressScratch.reset(mut scratch)
+    let idat: Vec<u8> = Vec.with_capacity(65536)
+    let _ = std.compress.deflate.deflate_zlib_level_with_scratch_into(
+        raw.view_of(),
+        6,
+        mut scratch,
+        mut idat,
+    )
+
+    let out = std.bytes.Bytes.with_capacity(idat.len() + 128)
+    out.push_bytes(PNG_SIG)
+
+    // IHDR: width(4), height(4), bit_depth=8, color_type=3 (indexed), comp=0, filter=0, interlace=0
+    let ihdr = std.bytes.Bytes.with_capacity(13)
+    ihdr.push_u32_be(width.to_u32())
+    ihdr.push_u32_be(height.to_u32())
+    ihdr.push_byte(8)
+    ihdr.push_byte(3)
+    ihdr.push_byte(0)
+    ihdr.push_byte(0)
+    ihdr.push_byte(0)
+    let ihdr_t: [u8; 4] = [73, 72, 68, 82]
+    push_chunk(mut out, ihdr_t, ihdr.view_of())
+
+    // PLTE
+    let plte_t: [u8; 4] = [80, 76, 84, 69]
+    push_chunk(mut out, plte_t, KNMI_PLTE)
+
+    // tRNS
+    let trns_t: [u8; 4] = [116, 82, 78, 83]
+    push_chunk(mut out, trns_t, KNMI_TRNS)
+
+    // IDAT
+    let idat_t: [u8; 4] = [73, 68, 65, 84]
+    push_chunk(mut out, idat_t, idat.view_of())
+
+    // IEND
+    let iend_t: [u8; 4] = [73, 69, 78, 68]
+    let empty: [u8; 0] = []
+    push_chunk(mut out, iend_t, empty)
+
+    std.bytes.Bytes.into_vec(move out)
+}

@@ -212,7 +212,7 @@
   "knmiPhenomenonRain": "Regenwaarschuwing",
   "knmiPhenomenonWeather": "Weerwaarschuwing",
   "attributionWarnings": "Weerwaarschuwingen via MeteoAlarm (KNMI, Met Office)",
-  "attributionRainViewer": "Weerdata van RainViewer",
+  "attributionOperaRadar": "Radar VK & Ierland op basis van EUMETNET OPERA (CC BY 4.0), verwachting door Open Rain",
   "warningLevelYellow": "Gele waarschuwing",
   "warningLevelAmber": "Oranje waarschuwing",
   "warningLevelRed": "Rode waarschuwing",

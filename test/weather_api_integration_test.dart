@@ -22,8 +22,8 @@ Future<http.Response> _stubWeatherHttp(http.Request request) async {
   if (uri.host == 'api.open-meteo.com' && uri.path == '/v1/forecast') {
     final q = uri.queryParameters;
     if (q.containsKey('minutely_15')) {
-      // Keep minutely window in sync with RainViewer stub unix times below so
-      // HomeViewModel._alignFramesToMinutely retains frames.
+      // Keep minutely window in sync with radar stub times below so
+      // HomeViewModel retains frames.
       return http.Response(
         json.encode({
           'utc_offset_seconds': 0,

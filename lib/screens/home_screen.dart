@@ -315,8 +315,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               utcOffset: weather.utcOffset,
               isRadarLoading: vm.isRadarLoading,
               hasPointNowcast: hasPointNowcast,
-              radarPaletteOf: (frame) =>
-                  radarProvider.getLayerConfig(frame).legendPalette,
               outlookTitle: weatherOutlookTitle(context, weather),
             ),
             if (_buildAlertsOffer(context, vm) case final offer?) ...[

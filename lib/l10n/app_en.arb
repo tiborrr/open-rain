@@ -1114,9 +1114,9 @@
   "@attributionWarnings": {
     "description": "Footer sources dialog: link to MeteoAlarm for official weather warnings."
   },
-  "attributionRainViewer": "Weather data by RainViewer",
-  "@attributionRainViewer": {
-    "description": "Footer sources dialog: mandatory attribution link to RainViewer for radar imagery outside KNMI coverage."
+  "attributionOperaRadar": "UK & Ireland radar based on EUMETNET OPERA (CC BY 4.0), forecast by Open Rain",
+  "@attributionOperaRadar": {
+    "description": "Footer sources dialog: CC BY 4.0 attribution and modification notice for UK and Ireland radar imagery."
   },
   "warningLevelYellow": "Yellow warning",
   "@warningLevelYellow": {

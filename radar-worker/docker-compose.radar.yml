@@ -1,0 +1,16 @@
+name: open-rain-radar
+
+services:
+  open-rain-radar:
+    image: open-rain-radar:latest
+    container_name: open-rain-radar
+    restart: unless-stopped
+    mem_limit: 96m
+    cpus: 0.5
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    user: "1000:1000"
+    volumes:
+      - ./radar/uk:/data
+    command: ["--out", "/data", "--interval", "60"]

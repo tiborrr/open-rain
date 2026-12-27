@@ -2,7 +2,7 @@ Va-t-il bientôt pleuvoir ? Open Rain écrit simplement la réponse : « Pluie m
 
 RADAR DE PLUIE
 • Aux Pays-Bas et aux alentours : carte radar du KNMI d’une demi-heure en arrière à deux heures en avant, synchronisée avec le graphique
-• Au Royaume-Uni et en Irlande (dont Londres) : radar de pluie observé en direct sur les deux dernières heures
+• Au Royaume-Uni et en Irlande (dont Londres) : radar de pluie en direct avec deux heures de prévision
 • Alertes météo officielles aux Pays-Bas (KNMI) et au Royaume-Uni (Met Office)
 • Couleurs selon l’intensité, de quelques gouttes au déluge, en millimètres par heure
 
@@ -28,10 +28,10 @@ SIMPLE ET PRIVÉ
 • Open source : tout le monde peut lire le code
 
 BON À SAVOIR
-Le radar du KNMI couvre les Pays-Bas et une partie de la Belgique, de l’Allemagne et du nord de la France avec deux heures de prévision radar. Au Royaume-Uni et en Irlande, dont Londres, l’application affiche le radar de pluie observé en direct sur les deux dernières heures avec les prévisions d’Open-Meteo. Ailleurs, l’application affiche les prévisions d’Open-Meteo. Le radar du KNMI utilise l’accès gratuit du KNMI, dont la limite est partagée par tous les utilisateurs. Quand elle est atteinte, l’application le dit et continue avec Open-Meteo. Avec votre propre clé KNMI gratuite, vous évitez cela. Votre téléphone décide quand une application peut vérifier en arrière-plan : une alerte peut donc parfois arriver plus tard.
+Le radar du KNMI couvre les Pays-Bas et une partie de la Belgique, de l’Allemagne et du nord de la France avec deux heures de prévision radar. Au Royaume-Uni et en Irlande, dont Londres, l’application affiche le radar de pluie en direct EUMETNET OPERA avec deux heures de prévision ainsi que les prévisions d’Open-Meteo. Ailleurs, l’application affiche les prévisions d’Open-Meteo. Le radar du KNMI utilise l’accès gratuit du KNMI, dont la limite est partagée par tous les utilisateurs. Quand elle est atteinte, l’application le dit et continue avec Open-Meteo. Avec votre propre clé KNMI gratuite, vous évitez cela. Votre téléphone décide quand une application peut vérifier en arrière-plan : une alerte peut donc parfois arriver plus tard.
 
 L’application existe en français, néerlandais, anglais et allemand, avec un thème clair et un thème sombre.
 
-Open Rain est une application indépendante et n’est pas une application du KNMI ni du Met Office. Données : KNMI Data Platform, MeteoAlarm et Open-Meteo. Carte : OpenFreeMap, OpenMapTiles et OpenStreetMap.
+Open Rain est une application indépendante et n’est pas une application du KNMI ni du Met Office. Données : KNMI Data Platform, EUMETNET OPERA, MeteoAlarm et Open-Meteo. Carte : OpenFreeMap, OpenMapTiles et OpenStreetMap.
 
 Site web : https://open-rain.casteleijn.com/fr/

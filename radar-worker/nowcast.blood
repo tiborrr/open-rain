@@ -1,0 +1,350 @@
+namespace radar_worker
+
+// Pure Blood optical-flow radar advection nowcast (0-2h precipitation forecast).
+//
+// Algorithm:
+// 1. Downsample two observed quantized dBZ grids (baseline `prev` at T - dt, latest `curr` at T)
+//    by 4x into ~4 km/px grids.
+// 2. Estimate local displacement (vx, vy) on a coarse 16x16-block grid using L1 SAD block matching
+//    with sub-pixel parabolic refinement.
+// 3. Fill dry blocks with the weighted global storm steering velocity and spatially smooth the
+//    motion field so rain fronts move coherently into dry areas without shearing.
+// 4. Advect `curr` forward to any lead time using 2-step midpoint (RK2) semi-Lagrangian backward
+//    tracing with bilinear interpolation.
+
+priv const DS: u64 = 4
+priv const BLOCK: u64 = 16
+priv const HALF_WIN: i64 = 16
+priv const MAX_SHIFT: i64 = 10
+
+pub struct FlowField {
+    pub grid_w: u64,
+    pub grid_h: u64,
+    pub full_w: u64,
+    pub full_h: u64,
+    // Velocity in full-resolution pixels per 5-minute step.
+    pub vx: Vec<f32>,
+    pub vy: Vec<f32>,
+    pub has_motion: bool,
+}
+
+priv fn downsample_4x(src: [u8], w: u64, h: u64) -> (Vec<u8>, u64, u64) {
+    let dw = w / DS
+    let dh = h / DS
+    let out: Vec<u8> = Vec.with_capacity(dw * dh)
+    for y in 0..dh {
+        let sy0 = y * DS
+        for x in 0..dw {
+            let sx0 = x * DS
+            let sum: u32 = 0
+            for dy in 0..DS {
+                let row_off = (sy0 + dy) * w + sx0
+                for dx in 0..DS {
+                    let v = src[row_off + dx]
+                    // Ignore sub-drizzle clutter (< 5 dBZ, q < 30) so noise doesn't bias flow.
+                    if v >= 30 {
+                        sum += (v - 29).to_u32()
+                    }
+                }
+            }
+            out.push((sum / 16).to_u8())
+        }
+    }
+    (out, dw, dh)
+}
+
+priv fn block_sad(
+    prev: [u8],
+    curr: [u8],
+    dw: i64,
+    dh: i64,
+    cx: i64,
+    cy: i64,
+    dx: i64,
+    dy: i64,
+) -> (i64, i64) {
+    let sad: i64 = 0
+    let active: i64 = 0
+    let samples: i64 = 0
+    // Stride by 2 inside the 32x32 window for 4x speed with negligible accuracy loss.
+    let y0 = cy - HALF_WIN
+    let y1 = cy + HALF_WIN
+    let x0 = cx - HALF_WIN
+    let x1 = cx + HALF_WIN
+    let y = y0
+    while y < y1 {
+        let py = y - dy
+        if y >= 0 && y < dh && py >= 0 && py < dh {
+            let curr_row = (y * dw).to_u64()
+            let prev_row = (py * dw).to_u64()
+            let x = x0
+            while x < x1 {
+                let px = x - dx
+                if x >= 0 && x < dw && px >= 0 && px < dw {
+                    let cv = curr[curr_row + x.to_u64()].to_i64()
+                    let pv = prev[prev_row + px.to_u64()].to_i64()
+                    samples += 1
+                    if cv > 0 || pv > 0 {
+                        active += 1
+                    }
+                    let diff = cv - pv
+                    sad += if diff < 0 { -diff } else { diff }
+                }
+                x += 2
+            }
+        }
+        y += 2
+    }
+    // Normalize by overlapping sample count (scaled to a full 16x16 = 256-sample window)
+    // so edge blocks are not biased toward shifts with smaller overlap.
+    let norm_sad = if samples >= 32 { (sad * 256) / samples } else { 1000000000 }
+    (norm_sad, active)
+}
+
+priv fn parabolic_offset(c_minus: f32, c_zero: f32, c_plus: f32) -> f32 {
+    let denom = c_minus - 2.0 * c_zero + c_plus
+    if denom <= 0.001 {
+        return 0.0
+    }
+    std.f32.clamp(0.5 * (c_minus - c_plus) / denom, -0.5, 0.5)
+}
+
+// Estimate motion field between `prev` (observed `dt_minutes` ago) and `curr` (latest observed).
+// Returned velocities are normalized to full-resolution pixels per 5-minute step.
+pub fn estimate_flow(
+    prev: [u8],
+    curr: [u8],
+    width: u64,
+    height: u64,
+    dt_minutes: f32,
+) -> FlowField {
+    let (p_ds, dw, dh) = downsample_4x(prev, width, height)
+    let (c_ds, _, _) = downsample_4x(curr, width, height)
+
+    let gw = (dw + BLOCK - 1) / BLOCK
+    let gh = (dh + BLOCK - 1) / BLOCK
+    let n_cells = gw * gh
+
+    let vx: Vec<f32> = Vec.filled(n_cells, 0.0)
+    let vy: Vec<f32> = Vec.filled(n_cells, 0.0)
+    let weight: Vec<f32> = Vec.filled(n_cells, 0.0)
+
+    let dw_i = dw.to_i64()
+    let dh_i = dh.to_i64()
+    let scale_to_5m = if dt_minutes > 0.0 {
+        (DS.to_f32() * 5.0) / dt_minutes
+    } else {
+        0.0
+    }
+
+    let sum_vx: f32 = 0.0
+    let sum_vy: f32 = 0.0
+    let sum_w: f32 = 0.0
+
+    for gy in 0..gh {
+        let cy = (gy * BLOCK + BLOCK / 2).to_i64()
+        for gx in 0..gw {
+            let cx = (gx * BLOCK + BLOCK / 2).to_i64()
+            let (sad0, active0) = block_sad(p_ds.view_of(), c_ds.view_of(), dw_i, dh_i, cx, cy, 0, 0)
+            if active0 < 8 {
+                continue
+            }
+
+            let best_dx: i64 = 0
+            let best_dy: i64 = 0
+            let best_cost: i64 = sad0
+
+            let dy = -MAX_SHIFT
+            while dy <= MAX_SHIFT {
+                let abs_dy = if dy < 0 { -dy } else { dy }
+                let dx = -MAX_SHIFT
+                while dx <= MAX_SHIFT {
+                    let abs_dx = if dx < 0 { -dx } else { dx }
+                    let (sad, _) = block_sad(p_ds.view_of(), c_ds.view_of(), dw_i, dh_i, cx, cy, dx, dy)
+                    // Slight preference for smaller shifts prevents noisy drift on flat echoes.
+                    let cost = sad + (abs_dx + abs_dy) * 2
+                    if cost < best_cost {
+                        best_cost = cost
+                        best_dx = dx
+                        best_dy = dy
+                    }
+                    dx += 1
+                }
+                dy += 1
+            }
+
+            // Sub-pixel parabolic refinement around (best_dx, best_dy).
+            let sub_dx: f32 = 0.0
+            if best_dx > -MAX_SHIFT && best_dx < MAX_SHIFT {
+                let (sm, _) = block_sad(p_ds.view_of(), c_ds.view_of(), dw_i, dh_i, cx, cy, best_dx - 1, best_dy)
+                let (s0, _) = block_sad(p_ds.view_of(), c_ds.view_of(), dw_i, dh_i, cx, cy, best_dx, best_dy)
+                let (sp, _) = block_sad(p_ds.view_of(), c_ds.view_of(), dw_i, dh_i, cx, cy, best_dx + 1, best_dy)
+                sub_dx = parabolic_offset(sm.to_f32(), s0.to_f32(), sp.to_f32())
+            }
+            let sub_dy: f32 = 0.0
+            if best_dy > -MAX_SHIFT && best_dy < MAX_SHIFT {
+                let (sm, _) = block_sad(p_ds.view_of(), c_ds.view_of(), dw_i, dh_i, cx, cy, best_dx, best_dy - 1)
+                let (s0, _) = block_sad(p_ds.view_of(), c_ds.view_of(), dw_i, dh_i, cx, cy, best_dx, best_dy)
+                let (sp, _) = block_sad(p_ds.view_of(), c_ds.view_of(), dw_i, dh_i, cx, cy, best_dx, best_dy + 1)
+                sub_dy = parabolic_offset(sm.to_f32(), s0.to_f32(), sp.to_f32())
+            }
+
+            let cell_vx = (best_dx.to_f32() + sub_dx) * scale_to_5m
+            let cell_vy = (best_dy.to_f32() + sub_dy) * scale_to_5m
+            // Cap physically implausible velocities (> 150 km/h ~ 12.5 px per 5 min).
+            let clamped_vx = std.f32.clamp(cell_vx, -12.5, 12.5)
+            let clamped_vy = std.f32.clamp(cell_vy, -12.5, 12.5)
+
+            let idx = gy * gw + gx
+            let w_val = active0.to_f32()
+            vx[idx] = clamped_vx
+            vy[idx] = clamped_vy
+            weight[idx] = w_val
+            sum_vx += clamped_vx * w_val
+            sum_vy += clamped_vy * w_val
+            sum_w += w_val
+        }
+    }
+
+    if sum_w <= 0.0 {
+        return FlowField {
+            grid_w: gw,
+            grid_h: gh,
+            full_w: width,
+            full_h: height,
+            vx: vx,
+            vy: vy,
+            has_motion: false,
+        }
+    }
+
+    let mean_vx = sum_vx / sum_w
+    let mean_vy = sum_vy / sum_w
+
+    // Fill dry cells with regional mean steering velocity.
+    for i in 0..n_cells {
+        if weight[i] <= 0.0 {
+            vx[i] = mean_vx
+            vy[i] = mean_vy
+        }
+    }
+
+    // Two 3x3 smoothing passes remove blockiness while preserving mesoscale curvature.
+    let tmp_vx: Vec<f32> = Vec.filled(n_cells, 0.0)
+    let tmp_vy: Vec<f32> = Vec.filled(n_cells, 0.0)
+    for _ in 0..2 {
+        for gy in 0..gh {
+            for gx in 0..gw {
+                let acc_x: f32 = 0.0
+                let acc_y: f32 = 0.0
+                let cnt: f32 = 0.0
+                let ny0 = if gy > 0 { gy - 1 } else { 0 }
+                let ny1 = if gy + 1 < gh { gy + 1 } else { gh - 1 }
+                let nx0 = if gx > 0 { gx - 1 } else { 0 }
+                let nx1 = if gx + 1 < gw { gx + 1 } else { gw - 1 }
+                for ny in ny0..=ny1 {
+                    for nx in nx0..=nx1 {
+                        let k = ny * gw + nx
+                        acc_x += vx[k]
+                        acc_y += vy[k]
+                        cnt += 1.0
+                    }
+                }
+                let dst = gy * gw + gx
+                tmp_vx[dst] = acc_x / cnt
+                tmp_vy[dst] = acc_y / cnt
+            }
+        }
+        for i in 0..n_cells {
+            vx[i] = tmp_vx[i]
+            vy[i] = tmp_vy[i]
+        }
+    }
+
+    FlowField {
+        grid_w: gw,
+        grid_h: gh,
+        full_w: width,
+        full_h: height,
+        vx: vx,
+        vy: vy,
+        has_motion: true,
+    }
+}
+
+priv fn sample_flow(flow: FlowField, x: f32, y: f32) -> (f32, f32) {
+    let cell_px = (DS * BLOCK).to_f32()
+    let gx = std.f32.clamp(x / cell_px - 0.5, 0.0, (flow.grid_w - 1).to_f32())
+    let gy = std.f32.clamp(y / cell_px - 0.5, 0.0, (flow.grid_h - 1).to_f32())
+    let x0 = std.f32.floor(gx).to_u64()
+    let y0 = std.f32.floor(gy).to_u64()
+    let x1 = if x0 + 1 < flow.grid_w { x0 + 1 } else { x0 }
+    let y1 = if y0 + 1 < flow.grid_h { y0 + 1 } else { y0 }
+    let tx = gx - x0.to_f32()
+    let ty = gy - y0.to_f32()
+
+    let i00 = y0 * flow.grid_w + x0
+    let i10 = y0 * flow.grid_w + x1
+    let i01 = y1 * flow.grid_w + x0
+    let i11 = y1 * flow.grid_w + x1
+
+    let vx0 = flow.vx[i00] + (flow.vx[i10] - flow.vx[i00]) * tx
+    let vx1 = flow.vx[i01] + (flow.vx[i11] - flow.vx[i01]) * tx
+    let vy0 = flow.vy[i00] + (flow.vy[i10] - flow.vy[i00]) * tx
+    let vy1 = flow.vy[i01] + (flow.vy[i11] - flow.vy[i01]) * tx
+
+    (vx0 + (vx1 - vx0) * ty, vy0 + (vy1 - vy0) * ty)
+}
+
+priv fn sample_bilinear_u8(grid: [u8], w: u64, h: u64, x: f32, y: f32) -> u8 {
+    if x < 0.0 || y < 0.0 { return 0 }
+    let max_x = (w - 1).to_f32()
+    let max_y = (h - 1).to_f32()
+    if x > max_x || y > max_y { return 0 }
+    let x0 = std.f32.floor(x).to_u64()
+    let y0 = std.f32.floor(y).to_u64()
+    let x1 = if x0 + 1 < w { x0 + 1 } else { x0 }
+    let y1 = if y0 + 1 < h { y0 + 1 } else { y0 }
+    let tx = x - x0.to_f32()
+    let ty = y - y0.to_f32()
+
+    let v00 = grid[y0 * w + x0].to_f32()
+    let v10 = grid[y0 * w + x1].to_f32()
+    let v01 = grid[y1 * w + x0].to_f32()
+    let v11 = grid[y1 * w + x1].to_f32()
+
+    let top = v00 + (v10 - v00) * tx
+    let bot = v01 + (v11 - v01) * tx
+    let val = std.f32.round(top + (bot - top) * ty)
+    if val <= 0.0 { return 0 }
+    if val >= 255.0 { return 255 }
+    val.to_u8()
+}
+
+// Semi-Lagrangian RK2 backward advection of `curr` by `steps_5m` 5-minute steps.
+pub fn advect_grid(curr: [u8], flow: FlowField, steps_5m: f32) -> Vec<u8> {
+    let w = flow.full_w
+    let h = flow.full_h
+    let out: Vec<u8> = Vec.with_capacity(w * h)
+    if !flow.has_motion || steps_5m <= 0.0 {
+        for i in 0..curr.len() {
+            out.push(curr[i])
+        }
+        return out
+    }
+
+    for y in 0..h {
+        let yf = y.to_f32()
+        for x in 0..w {
+            let xf = x.to_f32()
+            let (vx1, vy1) = sample_flow(flow, xf, yf)
+            let mx = xf - 0.5 * vx1 * steps_5m
+            let my = yf - 0.5 * vy1 * steps_5m
+            let (vx2, vy2) = sample_flow(flow, mx, my)
+            let sx = xf - vx2 * steps_5m
+            let sy = yf - vy2 * steps_5m
+            out.push(sample_bilinear_u8(curr, w, h, sx, sy))
+        }
+    }
+    out
+}

@@ -12,8 +12,8 @@ Vragen over privacy: Tibor Casteleijn, `tiborcasteleijn [at] gmail [dot] com`.
 ### In het kort
 
 - De app heeft geen account, geen advertenties, geen analytics en geen tracking cookies.
-- De app stuurt ons geen gegevens: hij haalt het weer rechtstreeks op bij de diensten hieronder.
-- Je locatie gaat alleen naar de diensten hieronder, om het weer op die plek te tonen.
+- De app stuurt geen locatie- of persoonsgegevens naar ons: hij haalt het weer op bij de diensten hieronder. Voor het Verenigd Koninkrijk en Ierland haalt hij statische radarbeelden op van onze eigen server (via Cloudflare), die je IP-adres alleen verwerkt om het bestand te leveren en niet opslaat.
+- Je locatie gaat alleen naar de diensten hieronder waarbij dat staat vermeld, om het weer op die plek te tonen.
 
 ### Gegevens op je apparaat
 
@@ -29,7 +29,7 @@ Deze diensten ontvangen je IP-adres en technische gegevens over het verzoek, zoa
 | --- | --- | --- |
 | Open-Meteo | Weer, luchtkwaliteit, plaatsen zoeken | Coördinaten van de plaats, zoektekst |
 | KNMI Data Platform | Regenradar voor Nederland en omgeving | Coördinaten van de plaats, je eigen KNMI-sleutel als je die invult |
-| RainViewer | Regenradar voor het Verenigd Koninkrijk en Ierland | Kaartdeel in beeld |
+| open-rain.casteleijn.com (via Cloudflare) | Regenradar voor het Verenigd Koninkrijk en Ierland (op basis van EUMETNET OPERA) | Geen locatiegegevens (de app haalt de statische radarkaart voor het hele gebied op; geen bezoekerslogboek) |
 | MeteoAlarm (EUMETNET) | Officiële weerwaarschuwingen voor Nederland (KNMI) en het Verenigd Koninkrijk (Met Office) | Geen locatiegegevens (de app controleert op je apparaat of een waarschuwing voor jouw plaats geldt) |
 | OpenFreeMap (via Cloudflare) | Achtergrondkaart | Kaartdeel in beeld |
 | Apple of Google | Plaatsnaam bij je locatie, en de app store | Coördinaten |
@@ -43,7 +43,7 @@ De website plaatst geen cookies, gebruikt geen analytics en laadt niets van ande
 
 ### Je rechten
 
-Je hebt recht op inzage, correctie en verwijdering van je persoonsgegevens. Omdat wij geen gegevens van app-gebruikers ontvangen, kunnen wij die niet inzien of verwijderen; dat doe je op je apparaat. Mail je ons, dan gebruiken wij je bericht alleen om je te antwoorden. Je kunt een klacht indienen bij de [Autoriteit Persoonsgegevens](https://autoriteitpersoonsgegevens.nl/).
+Je hebt recht op inzage, correctie en verwijdering van je persoonsgegevens. Omdat wij geen gebruikersgegevens of bezoekerslogboeken bewaren, kunnen wij die niet inzien of verwijderen; gegevens op je telefoon wis je op je apparaat zelf. Mail je ons, dan gebruiken wij je bericht alleen om je te antwoorden. Je kunt een klacht indienen bij de [Autoriteit Persoonsgegevens](https://autoriteitpersoonsgegevens.nl/).
 
 ---
 
@@ -55,8 +55,8 @@ Questions about privacy: Tibor Casteleijn, `tiborcasteleijn [at] gmail [dot] com
 ### In short
 
 - The app has no account, no advertising, no analytics and no tracking cookies.
-- The app sends us no data: it gets the weather straight from the services below.
-- Your location goes only to the services below, to show the weather there.
+- The app sends us no location or personal data: it fetches weather from the services below. For the United Kingdom and Ireland it downloads static radar images from our server (via Cloudflare), which processes your IP address only to deliver the file and does not log it.
+- Your location goes only to the services listed below that need it, to show the weather there.
 
 ### Data on your device
 
@@ -72,7 +72,7 @@ These services receive your IP address and technical details of the request, lik
 | --- | --- | --- |
 | Open-Meteo | Weather, air quality, place search | Coordinates of the place, search text |
 | KNMI Data Platform | Rain radar for the Netherlands and surroundings | Coordinates of the place, your own KNMI key if you enter one |
-| RainViewer | Rain radar for the United Kingdom and Ireland | Part of the map on screen |
+| open-rain.casteleijn.com (via Cloudflare) | Rain radar for the United Kingdom and Ireland (based on EUMETNET OPERA) | No location data (the app downloads the static radar image for the whole region; no visitor logs) |
 | MeteoAlarm (EUMETNET) | Official weather warnings for the Netherlands (KNMI) and the United Kingdom (Met Office) | No location data (the app checks on your device whether a warning applies to your place) |
 | OpenFreeMap (via Cloudflare) | Background map | Part of the map on screen |
 | Apple or Google | Name of the place where you are, and the app store | Coordinates |
@@ -86,4 +86,4 @@ The website sets no cookies, uses no analytics and loads nothing from other site
 
 ### Your rights
 
-You have the right to access, correct and delete your personal data. We receive no data about app users, so we cannot look it up or delete it; you do that on your device. If you email us, we use your message only to answer you. You can file a complaint with the [Dutch Data Protection Authority](https://autoriteitpersoonsgegevens.nl/en).
+You have the right to access, correct and delete your personal data. Because we keep no user records or visitor logs, we cannot look up or delete your data; you clear app data on your own device. If you email us, we use your message only to answer you. You can file a complaint with the [Dutch Data Protection Authority](https://autoriteitpersoonsgegevens.nl/en).

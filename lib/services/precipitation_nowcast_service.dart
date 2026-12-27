@@ -311,8 +311,8 @@ class PrecipitationNowcastService {
       ];
     }
     if (frames.isEmpty || minutely.times.isEmpty) return frames;
-    // Observed-only radar (e.g. RainViewer) has only past frames: keep its
-    // full loop instead of trimming to the short KNMI pre-nowcast history.
+    // Observed-only radar has only past frames: keep its full loop instead of
+    // trimming to the short KNMI pre-nowcast history.
     if (frames.every((f) => f.isMeasured)) return frames;
     // Also what was measured just before the series starts: it shows where the
     // rain comes from.

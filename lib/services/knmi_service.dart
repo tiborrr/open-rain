@@ -16,7 +16,7 @@ import '../utils/radar_image.dart';
 import '../utils/result.dart';
 import 'knmi_capabilities.dart';
 import 'knmi_gfi.dart';
-import 'rainviewer_service.dart';
+import 'opera_radar_service.dart';
 
 /// KNMI WMS radar provider.
 ///
@@ -89,7 +89,7 @@ class KNMIService extends RadarProvider {
 
   @override
   bool ownsFrame(RadarFrame frame, double lat, double lon) =>
-      covers(lat, lon) && !RainViewerService.handlesFrame(frame);
+      covers(lat, lon) && !OperaRadarService.handlesFrame(frame);
 
   /// Closes the underlying HTTP client.
   @override

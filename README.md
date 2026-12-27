@@ -16,7 +16,7 @@ A Flutter weather app focused on precipitation, featuring an animated radar map 
 ## Features
 
 - **Rain in words first**: "Light rain from 11:05", "Dry until at least 11:55", or that there is no current forecast
-- **Live radar map** with animated KNMI radar (Royal Netherlands Meteorological Institute) for the Netherlands and surroundings (with 2-hour radar forecast), and live observed RainViewer radar (past 2 hours) for the United Kingdom and Ireland, including London. The map says so when the radar is not available
+- **Live radar map** with animated KNMI radar (Royal Netherlands Meteorological Institute) for the Netherlands and surroundings, and EUMETNET OPERA radar (rendered by [radar-worker](radar-worker/)) for the United Kingdom and Ireland, including London — both with a 2-hour radar forecast. The map says so when the radar is not available
 - **Rain chart** for the next two hours, synced to the KNMI radar
 - **Official weather warnings** for the Netherlands (KNMI) and the United Kingdom (Met Office & Environment Agency) via EUMETNET MeteoAlarm, plus local severe weather alerts for freezing rain, thunderstorms, heavy rain and heat
 - **Home screen widget** (Android): when it will rain, with a small chart, without opening the app. Its text changes by itself when the rain starts or stops. Add it from the settings, or from the home screen's own list of widgets
@@ -100,8 +100,8 @@ Precipitation radar data (nowcasting) is provided by the **[Royal Netherlands Me
 - [KNMI Data Policy](https://www.knmi.nl/kennis-en-datacentrum/uitleg/knmi-open-data)
 - [API Documentation](https://developer.dataplatform.knmi.nl/)
 
-### RainViewer
-Observed precipitation radar tiles for the United Kingdom and Ireland (including London) are provided by **[RainViewer](https://www.rainviewer.com/)** via their public Weather Maps API.
+### EUMETNET OPERA
+Precipitation radar data for the United Kingdom and Ireland (including London) is derived from **[EUMETNET OPERA](https://www.eumetnet.eu/observations/opera-radar-animation/)** open 5-minute radar composites under the [Creative Commons Attribution 4.0 International Licence (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), reprojected and advected to static Web Mercator PNGs by [radar-worker](radar-worker/).
 
 ### MeteoAlarm (EUMETNET)
 Official weather warnings for the Netherlands (KNMI) and the United Kingdom (Met Office and Environment Agency) are retrieved via **[MeteoAlarm](https://meteoalarm.org/)** public CAP Atom feeds.

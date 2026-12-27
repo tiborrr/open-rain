@@ -1,0 +1,387 @@
+namespace radar_worker
+
+// Minimal tiled float32 AdobeDeflate GeoTIFF decoder for EUMETNET OPERA composites.
+//
+// Reads TIFF IFD metadata (dimensions, tile size, offsets/byte counts, GeoTIFF tiepoint,
+// pixel scale, and LAEA projection parameters) and decompresses ONLY the tiles overlapping
+// the requested bounding box (for UK & Ireland, ~12-16 of 72 tiles).
+
+@derive(Eq, Show)
+pub enum TiffError {
+    Truncated,
+    BadHeader,
+    UnsupportedFormat(str),
+    MissingTag(u16),
+    BadInflate(str),
+}
+
+pub struct TiffMeta {
+    pub width: u64,
+    pub height: u64,
+    pub samples_per_pixel: u64,
+    pub tile_width: u64,
+    pub tile_height: u64,
+    pub tile_offsets: Vec<u64>,
+    pub tile_counts: Vec<u64>,
+    pub laea: LaeaParams,
+    pub has_laea: bool,
+}
+
+priv fn read_u16_le(data: [u8], at: u64) -> u16 fails { TiffError } {
+    if at + 2 > data.len() { fail .Truncated }
+    let b0 = data[at].to_u16()
+    let b1 = data[at + 1].to_u16()
+    b0 | (b1 << 8)
+}
+
+priv fn read_u32_le(data: [u8], at: u64) -> u32 fails { TiffError } {
+    if at + 4 > data.len() { fail .Truncated }
+    let b0 = data[at].to_u32()
+    let b1 = data[at + 1].to_u32()
+    let b2 = data[at + 2].to_u32()
+    let b3 = data[at + 3].to_u32()
+    b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+}
+
+priv fn read_u64_le(data: [u8], at: u64) -> u64 fails { TiffError } {
+    if at + 8 > data.len() { fail .Truncated }
+    let lo = read_u32_le(data, at)?.to_u64()
+    let hi = read_u32_le(data, at + 4)?.to_u64()
+    lo | (hi << 32)
+}
+
+priv fn read_f64_le(data: [u8], at: u64) -> f64 fails { TiffError } {
+    let bits = read_u64_le(data, at)?
+    std.f64.from_bits(bits)
+}
+
+priv fn read_tag_u64_first(data: [u8], typ: u16, cnt: u64, val_field_off: u64) -> u64 fails { TiffError } {
+    if cnt == 0 { fail .BadHeader }
+    if typ == 3 {
+        // SHORT (2 bytes)
+        let off = if cnt <= 2 { val_field_off } else { read_u32_le(data, val_field_off)?.to_u64() }
+        read_u16_le(data, off)?.to_u64()
+    } else if typ == 4 {
+        // LONG (4 bytes)
+        let off = if cnt == 1 { val_field_off } else { read_u32_le(data, val_field_off)?.to_u64() }
+        read_u32_le(data, off)?.to_u64()
+    } else {
+        fail .UnsupportedFormat("unexpected integer tag type")
+    }
+}
+
+priv fn read_tag_u64_vec(data: [u8], typ: u16, cnt: u64, val_field_off: u64) -> Vec<u64> fails { TiffError } {
+    let out: Vec<u64> = Vec.with_capacity(cnt)
+    if typ == 3 {
+        let base = if cnt <= 2 { val_field_off } else { read_u32_le(data, val_field_off)?.to_u64() }
+        for i in 0..cnt {
+            out.push(read_u16_le(data, base + i * 2)?.to_u64())
+        }
+    } else if typ == 4 {
+        let base = if cnt == 1 { val_field_off } else { read_u32_le(data, val_field_off)?.to_u64() }
+        for i in 0..cnt {
+            out.push(read_u32_le(data, base + i * 4)?.to_u64())
+        }
+    } else {
+        fail .UnsupportedFormat("unexpected array tag type")
+    }
+    out
+}
+
+priv fn read_tag_f64_vec(data: [u8], typ: u16, cnt: u64, val_field_off: u64) -> Vec<f64> fails { TiffError } {
+    if typ != 12 { fail .UnsupportedFormat("expected DOUBLE tag") }
+    let base = read_u32_le(data, val_field_off)?.to_u64()
+    let out: Vec<f64> = Vec.with_capacity(cnt)
+    for i in 0..cnt {
+        out.push(read_f64_le(data, base + i * 8)?)
+    }
+    out
+}
+
+pub fn parse_tiff_meta(data: [u8]) -> TiffMeta fails { TiffError } {
+    if data.len() < 8 { fail .Truncated }
+    // Expect little-endian standard TIFF ("II", 42)
+    if data[0] != 73 || data[1] != 73 {
+        fail .UnsupportedFormat("only little-endian TIFF supported")
+    }
+    let magic = read_u16_le(data, 2)?
+    if magic != 42 {
+        fail .UnsupportedFormat("only classic TIFF (magic 42) supported")
+    }
+    let ifd_off = read_u32_le(data, 4)?.to_u64()
+    let n_entries = read_u16_le(data, ifd_off)?.to_u64()
+
+    let width: u64 = 0
+    let height: u64 = 0
+    let bits_per_sample: u64 = 32
+    let compression: u64 = 1
+    let spp: u64 = 1
+    let planar: u64 = 1
+    let predictor: u64 = 1
+    let sample_format: u64 = 3
+    let tile_width: u64 = 0
+    let tile_height: u64 = 0
+    let tile_offsets: Vec<u64> = []
+    let tile_counts: Vec<u64> = []
+    let pixel_scale: Vec<f64> = []
+    let tiepoint: Vec<f64> = []
+    let geo_doubles: Vec<f64> = []
+
+    for i in 0..n_entries {
+        let off = ifd_off + 2 + i * 12
+        let tag = read_u16_le(data, off)?
+        let typ = read_u16_le(data, off + 2)?
+        let cnt = read_u32_le(data, off + 4)?.to_u64()
+        let val_off = off + 8
+
+        if tag == 256 { width = read_tag_u64_first(data, typ, cnt, val_off)? }
+        else if tag == 257 { height = read_tag_u64_first(data, typ, cnt, val_off)? }
+        else if tag == 258 { bits_per_sample = read_tag_u64_first(data, typ, cnt, val_off)? }
+        else if tag == 259 { compression = read_tag_u64_first(data, typ, cnt, val_off)? }
+        else if tag == 277 { spp = read_tag_u64_first(data, typ, cnt, val_off)? }
+        else if tag == 284 { planar = read_tag_u64_first(data, typ, cnt, val_off)? }
+        else if tag == 317 { predictor = read_tag_u64_first(data, typ, cnt, val_off)? }
+        else if tag == 322 { tile_width = read_tag_u64_first(data, typ, cnt, val_off)? }
+        else if tag == 323 { tile_height = read_tag_u64_first(data, typ, cnt, val_off)? }
+        else if tag == 324 { tile_offsets = read_tag_u64_vec(data, typ, cnt, val_off)? }
+        else if tag == 325 { tile_counts = read_tag_u64_vec(data, typ, cnt, val_off)? }
+        else if tag == 339 { sample_format = read_tag_u64_first(data, typ, cnt, val_off)? }
+        else if tag == 33550 { pixel_scale = read_tag_f64_vec(data, typ, cnt, val_off)? }
+        else if tag == 33922 { tiepoint = read_tag_f64_vec(data, typ, cnt, val_off)? }
+        else if tag == 34736 { geo_doubles = read_tag_f64_vec(data, typ, cnt, val_off)? }
+    }
+
+    if width == 0 { fail .MissingTag(256) }
+    if height == 0 { fail .MissingTag(257) }
+    if tile_width == 0 { fail .MissingTag(322) }
+    if tile_height == 0 { fail .MissingTag(323) }
+    if tile_offsets.is_empty() { fail .MissingTag(324) }
+    if tile_counts.len() != tile_offsets.len() { fail .BadHeader }
+    if bits_per_sample != 32 || sample_format != 3 {
+        fail .UnsupportedFormat("expected IEEE float32 samples")
+    }
+    if compression != 8 && compression != 1 {
+        fail .UnsupportedFormat("expected AdobeDeflate (8) or uncompressed (1)")
+    }
+    if planar != 1 {
+        fail .UnsupportedFormat("expected chunky planar configuration (1)")
+    }
+    if predictor != 1 {
+        fail .UnsupportedFormat("expected predictor=1 (no differencing)")
+    }
+
+    let laea = opera_default_laea()
+    laea.grid_width = width
+    laea.grid_height = height
+    let has_laea = false
+    if pixel_scale.len() >= 2 {
+        laea.scale_x = pixel_scale[0]
+        laea.scale_y = pixel_scale[1]
+    }
+    if tiepoint.len() >= 6 {
+        laea.tie_x = tiepoint[3]
+        laea.tie_y = tiepoint[4]
+    }
+    if geo_doubles.len() >= 6 {
+        laea.lat0_deg = geo_doubles[0]
+        laea.lon0_deg = geo_doubles[1]
+        laea.false_easting = geo_doubles[2]
+        laea.false_northing = geo_doubles[3]
+        laea.inv_flattening = geo_doubles[4]
+        laea.semi_major = geo_doubles[5]
+        has_laea = true
+    }
+
+    TiffMeta {
+        width: width,
+        height: height,
+        samples_per_pixel: spp,
+        tile_width: tile_width,
+        tile_height: tile_height,
+        tile_offsets: tile_offsets,
+        tile_counts: tile_counts,
+        laea: laea,
+        has_laea: has_laea,
+    }
+}
+
+// Quantize reflectivity (dBZ) into a compact 1-byte representation:
+//   0        = dry / no-data (dBZ < -10.0, NaN, or <= -9999)
+//   1 .. 255 = round((dBZ + 10.0) * 2.0), clamped to [1, 255] (0.5 dBZ steps up to +117.5 dBZ).
+pub fn quantize_dbz(dbz: f32) -> u8 {
+    if std.f32.is_nan(dbz) || std.f32.is_infinite(dbz) {
+        return 0
+    }
+    if dbz < -10.0 {
+        return 0
+    }
+    let scaled = std.f32.round((dbz + 10.0) * 2.0)
+    if scaled <= 1.0 { return 1 }
+    if scaled >= 255.0 { return 255 }
+    scaled.to_u8()
+}
+
+pub fn dequantize_dbz(q: u8) -> f32 {
+    if q == 0 { return -999.0 }
+    q.to_f32() * 0.5 - 10.0
+}
+
+// Map quantized dBZ (from quantize_dbz) to KNMI's 6 precipitation palette indices.
+// Marshall-Palmer Z = 200 * R^1.6:
+//   0.1 mm/h ->  7.01 dBZ -> q >= 34 (7.0 dBZ)
+//   0.3 mm/h -> 14.64 dBZ -> q >= 49 (14.5 dBZ)
+//   1.0 mm/h -> 23.01 dBZ -> q >= 66 (23.0 dBZ)
+//   3.0 mm/h -> 30.64 dBZ -> q >= 81 (30.5 dBZ)
+//  10.0 mm/h -> 39.01 dBZ -> q >= 98 (39.0 dBZ)
+//  30.0 mm/h -> 46.64 dBZ -> q >= 113 (46.5 dBZ)
+pub fn dbz_quant_to_palette(q: u8) -> u8 {
+    if q < 34 { return 0 }
+    if q < 49 { return 1 }
+    if q < 66 { return 2 }
+    if q < 81 { return 3 }
+    if q < 98 { return 4 }
+    if q < 113 { return 5 }
+    6
+}
+
+// Reproject an OPERA DBZH GeoTIFF directly into the target LUT grid (quantized 0.5 dBZ u8).
+// Only decompresses the subset of 512x512 tiles overlapping [lut.min_col..lut.max_col, lut.min_row..lut.max_row].
+pub fn decode_and_reproject_dbz(
+    data: [u8],
+    meta: TiffMeta,
+    lut: ReprojectLut,
+) -> Vec<u8> fails { TiffError } {
+    let tiles_across = (meta.width + meta.tile_width - 1) / meta.tile_width
+    let tiles_down = (meta.height + meta.tile_height - 1) / meta.tile_height
+    if tiles_across * tiles_down != meta.tile_offsets.len() {
+        fail .BadHeader
+    }
+
+    let min_tx = lut.min_col / meta.tile_width
+    let max_tx = lut.max_col / meta.tile_width
+    let min_ty = lut.min_row / meta.tile_height
+    let max_ty = lut.max_row / meta.tile_height
+
+    let sub_cols = (max_tx - min_tx + 1) * meta.tile_width
+    let sub_rows = (max_ty - min_ty + 1) * meta.tile_height
+    let origin_col = min_tx * meta.tile_width
+    let origin_row = min_ty * meta.tile_height
+
+    // Compact u8 tile window (~4 MB for UK+IE instead of 133 MB for full Europe float32).
+    let window: Vec<u8> = Vec.filled(sub_cols * sub_rows, 0)
+
+    let tile_pixels = meta.tile_width * meta.tile_height
+    let expected_tile_bytes = tile_pixels * meta.samples_per_pixel * 4
+    let scratch = std.compress.deflate.InflateScratch.new()
+    let raw_tile: Vec<u8> = Vec.with_capacity(expected_tile_bytes)
+    let inflate_opts = std.compress.deflate.Options {
+        max_out: expected_tile_bytes + 64,
+        max_blocks: std.compress.deflate.DEFAULT_MAX_BLOCKS,
+        size_hint: expected_tile_bytes,
+    }
+
+    let pixel_stride = meta.samples_per_pixel * 4
+
+    for ty in min_ty..=max_ty {
+        for tx in min_tx..=max_tx {
+            let tidx = ty * tiles_across + tx
+            let toff = meta.tile_offsets[tidx]
+            let tlen = meta.tile_counts[tidx]
+            if toff + tlen > data.len() { fail .Truncated }
+            if tlen == 0 { continue }
+
+            raw_tile.clear()
+            std.compress.deflate.InflateScratch.reset(mut scratch)
+            let compressed = data[toff..(toff + tlen)]
+            let _ = std.compress.deflate.inflate_zlib_with_scratch_into(
+                compressed,
+                inflate_opts,
+                mut scratch,
+                mut raw_tile,
+            ) catch {
+                e => fail .BadInflate("tile inflate failed: $e")
+            }
+
+            if raw_tile.len() < expected_tile_bytes {
+                fail .Truncated
+            }
+
+            let base_c = (tx - min_tx) * meta.tile_width
+            let base_r = (ty - min_ty) * meta.tile_height
+            for r in 0..meta.tile_height {
+                let dst_row_off = (base_r + r) * sub_cols + base_c
+                let src_row_off = r * meta.tile_width * pixel_stride
+                for c in 0..meta.tile_width {
+                    let p = src_row_off + c * pixel_stride
+                    let bits = raw_tile[p].to_u32()
+                        | (raw_tile[p + 1].to_u32() << 8)
+                        | (raw_tile[p + 2].to_u32() << 16)
+                        | (raw_tile[p + 3].to_u32() << 24)
+                    let dbz = std.f32.from_bits(bits)
+                    window[dst_row_off + c] = quantize_dbz(dbz)
+                }
+            }
+        }
+    }
+
+    // Reproject via precomputed LUT into output Web Mercator grid.
+    let n = lut.coords.len()
+    let out: Vec<u8> = Vec.with_capacity(n)
+    for i in 0..n {
+        let packed = lut.coords[i]
+        if packed == OOB_COORD {
+            out.push(0)
+        } else {
+            let col = (packed & 65535).to_u64()
+            let row = (packed >> 16).to_u64()
+            let widx = (row - origin_row) * sub_cols + (col - origin_col)
+            out.push(window[widx])
+        }
+    }
+    out
+}
+
+// Verify that a parsed OPERA GeoTIFF matches the expected 3800x4400 LAEA projection
+// baked into the precomputed LUT so an upstream grid change fails loudly instead of
+// misplacing rain.
+pub fn validate_opera_meta(meta: TiffMeta) fails { TiffError } {
+    let def = opera_default_laea()
+    if meta.width != def.grid_width || meta.height != def.grid_height {
+        fail .UnsupportedFormat("unexpected OPERA grid dimensions")
+    }
+    if std.f64.abs(meta.laea.scale_x - def.scale_x) > 1.0 ||
+        std.f64.abs(meta.laea.scale_y - def.scale_y) > 1.0 {
+        fail .UnsupportedFormat("unexpected OPERA pixel scale")
+    }
+    if std.f64.abs(meta.laea.tie_x - def.tie_x) > 10.0 ||
+        std.f64.abs(meta.laea.tie_y - def.tie_y) > 10.0 {
+        fail .UnsupportedFormat("unexpected OPERA tiepoint")
+    }
+    if meta.has_laea {
+        if std.f64.abs(meta.laea.lat0_deg - def.lat0_deg) > 0.01 ||
+            std.f64.abs(meta.laea.lon0_deg - def.lon0_deg) > 0.01 ||
+            std.f64.abs(meta.laea.false_easting - def.false_easting) > 10.0 ||
+            std.f64.abs(meta.laea.false_northing - def.false_northing) > 10.0 {
+            fail .UnsupportedFormat("unexpected OPERA LAEA projection parameters")
+        }
+    }
+}
+
+// Convert the unpadded central region of a padded quantized dBZ grid directly to
+// KNMI palette indices (0..6) for PNG encoding.
+pub fn crop_dbz_grid_to_palette(
+    padded: [u8],
+    padded_w: u64,
+    pad: u64,
+    out_w: u64,
+    out_h: u64,
+) -> Vec<u8> {
+    let out: Vec<u8> = Vec.with_capacity(out_w * out_h)
+    for y in 0..out_h {
+        let src_row = (y + pad) * padded_w + pad
+        for x in 0..out_w {
+            out.push(dbz_quant_to_palette(padded[src_row + x]))
+        }
+    }
+    out
+}

@@ -1,0 +1,259 @@
+namespace radar_worker
+
+// Web Mercator (EPSG:3857) <-> WGS84 <-> EUMETNET OPERA LAEA (WGS84 ellipsoid).
+//
+// OPERA GeoTIFFs use an ellipsoidal Lambert Azimuthal Equal Area projection
+// with WGS84 ellipsoid (a = 6378137.0, 1/f = 298.257223563), origin at
+// 55°N, 10°E, false easting 1_950_000 m, false northing -2_100_000 m.
+
+pub const EARTH_RADIUS_M: f64 = 6378137.0
+pub const WGS84_INV_F: f64 = 298.257223563
+
+// UK & Ireland Web Mercator bounds (metres, EPSG:3857):
+// lon -11.0° .. +2.5°, lat 49.0° .. 61.2°
+pub const UK_WEST_M: i64 = -1224514
+pub const UK_SOUTH_M: i64 = 6274861
+pub const UK_EAST_M: i64 = 278299
+pub const UK_NORTH_M: i64 = 8670316
+
+// Output PNG dimensions (~1.0 km/px across UK & Ireland, matching OPERA's 1 km grid).
+pub const UK_WIDTH: u64 = 896
+pub const UK_HEIGHT: u64 = 1428
+
+// Padding (in output pixels, ~160 km on each side) used during optical-flow
+// advection so rain entering from outside the cropped UK+IE box is never
+// artificially dried out near the edges.
+pub const PAD_PX: u64 = 160
+pub const PADDED_WIDTH: u64 = UK_WIDTH + PAD_PX * 2
+pub const PADDED_HEIGHT: u64 = UK_HEIGHT + PAD_PX * 2
+
+pub struct LaeaParams {
+    pub lat0_deg: f64,
+    pub lon0_deg: f64,
+    pub false_easting: f64,
+    pub false_northing: f64,
+    pub semi_major: f64,
+    pub inv_flattening: f64,
+    pub tie_x: f64,
+    pub tie_y: f64,
+    pub scale_x: f64,
+    pub scale_y: f64,
+    pub grid_width: u64,
+    pub grid_height: u64,
+}
+
+pub struct LaeaConstants {
+    pub lon0_rad: f64,
+    pub false_easting: f64,
+    pub false_northing: f64,
+    pub e: f64,
+    pub e2: f64,
+    pub qp: f64,
+    pub rq: f64,
+    pub d_factor: f64,
+    pub sin_beta0: f64,
+    pub cos_beta0: f64,
+    pub tie_x: f64,
+    pub tie_y: f64,
+    pub scale_x: f64,
+    pub scale_y: f64,
+    pub grid_width: u64,
+    pub grid_height: u64,
+}
+
+pub fn opera_default_laea() -> LaeaParams {
+    LaeaParams {
+        lat0_deg: 55.0,
+        lon0_deg: 10.0,
+        false_easting: 1950000.0,
+        false_northing: -2100000.0,
+        semi_major: EARTH_RADIUS_M,
+        inv_flattening: WGS84_INV_F,
+        tie_x: 0.0,
+        tie_y: 0.0,
+        scale_x: 1000.0,
+        scale_y: 1000.0,
+        grid_width: 3800,
+        grid_height: 4400,
+    }
+}
+
+priv fn deg_to_rad(deg: f64) -> f64 {
+    deg * (std.f64.PI / 180.0)
+}
+
+priv fn auth_q(sin_phi: f64, e: f64, e2: f64) -> f64 {
+    let es = e * sin_phi
+    let denom = 1.0 - e2 * sin_phi * sin_phi
+    let log_term = std.f64.ln((1.0 - es) / (1.0 + es))
+    (1.0 - e2) * (sin_phi / denom - (0.5 / e) * log_term)
+}
+
+pub fn prepare_laea(p: LaeaParams) -> LaeaConstants {
+    let f = 1.0 / p.inv_flattening
+    let e2 = 2.0 * f - f * f
+    let e = std.f64.sqrt(e2)
+    let qp = auth_q(1.0, e, e2)
+    let phi0 = deg_to_rad(p.lat0_deg)
+    let sin_phi0 = std.f64.sin(phi0)
+    let cos_phi0 = std.f64.cos(phi0)
+    let q0 = auth_q(sin_phi0, e, e2)
+    let beta0 = std.f64.asin(std.f64.clamp(q0 / qp, -1.0, 1.0))
+    let rq = p.semi_major * std.f64.sqrt(qp * 0.5)
+    let m0 = cos_phi0 / std.f64.sqrt(1.0 - e2 * sin_phi0 * sin_phi0)
+    let cos_beta0 = std.f64.cos(beta0)
+    let d_factor = (p.semi_major * m0) / (rq * cos_beta0)
+    LaeaConstants {
+        lon0_rad: deg_to_rad(p.lon0_deg),
+        false_easting: p.false_easting,
+        false_northing: p.false_northing,
+        e: e,
+        e2: e2,
+        qp: qp,
+        rq: rq,
+        d_factor: d_factor,
+        sin_beta0: std.f64.sin(beta0),
+        cos_beta0: cos_beta0,
+        tie_x: p.tie_x,
+        tie_y: p.tie_y,
+        scale_x: p.scale_x,
+        scale_y: p.scale_y,
+        grid_width: p.grid_width,
+        grid_height: p.grid_height,
+    }
+}
+
+// Forward WGS84 (lat_rad, lon_rad) -> OPERA LAEA (x_m, y_m).
+pub fn lat_lon_rad_to_laea(c: LaeaConstants, lat_rad: f64, lon_rad: f64) -> (f64, f64) {
+    let sin_phi = std.f64.sin(lat_rad)
+    let q = auth_q(sin_phi, c.e, c.e2)
+    let beta = std.f64.asin(std.f64.clamp(q / c.qp, -1.0, 1.0))
+    let sin_beta = std.f64.sin(beta)
+    let cos_beta = std.f64.cos(beta)
+    let dlon = lon_rad - c.lon0_rad
+    let sin_dlon = std.f64.sin(dlon)
+    let cos_dlon = std.f64.cos(dlon)
+    let denom = 1.0 + c.sin_beta0 * sin_beta + c.cos_beta0 * cos_beta * cos_dlon
+    let b = c.rq * std.f64.sqrt(2.0 / denom)
+    let x = c.false_easting + b * c.d_factor * cos_beta * sin_dlon
+    let y = c.false_northing + (b / c.d_factor) * (c.cos_beta0 * sin_beta - c.sin_beta0 * cos_beta * cos_dlon)
+    (x, y)
+}
+
+// Forward WGS84 degrees -> OPERA grid (col, row) in floating-point pixel coordinates.
+pub fn lat_lon_deg_to_grid(c: LaeaConstants, lat_deg: f64, lon_deg: f64) -> (f64, f64) {
+    let (x, y) = lat_lon_rad_to_laea(c, deg_to_rad(lat_deg), deg_to_rad(lon_deg))
+    let col = (x - c.tie_x) / c.scale_x
+    let row = (c.tie_y - y) / c.scale_y
+    (col, row)
+}
+
+// Inverse Web Mercator (EPSG:3857 metres) -> WGS84 (lat_rad, lon_rad).
+pub fn mercator_to_lat_lon_rad(mx: f64, my: f64) -> (f64, f64) {
+    let lon_rad = mx / EARTH_RADIUS_M
+    let lat_rad = 2.0 * std.f64.atan(std.f64.exp(my / EARTH_RADIUS_M)) - std.f64.HALF_PI
+    (lat_rad, lon_rad)
+}
+
+// Precomputed reprojection table mapping each output pixel to its nearest OPERA (col, row).
+// Packing (col, row) into u32: (row << 16) | col, or 0xFFFF_FFFF if out of bounds.
+pub const OOB_COORD: u32 = 4294967295
+
+pub struct ReprojectLut {
+    pub width: u64,
+    pub height: u64,
+    pub coords: Vec<u32>,
+    pub min_col: u64,
+    pub max_col: u64,
+    pub min_row: u64,
+    pub max_row: u64,
+}
+
+pub fn build_lut(
+    c: LaeaConstants,
+    west_m: i64,
+    south_m: i64,
+    east_m: i64,
+    north_m: i64,
+    width: u64,
+    height: u64,
+) -> ReprojectLut {
+    let total = width * height
+    let coords: Vec<u32> = Vec.with_capacity(total)
+    let west = west_m.to_f64()
+    let east = east_m.to_f64()
+    let south = south_m.to_f64()
+    let north = north_m.to_f64()
+    let w_f = width.to_f64()
+    let h_f = height.to_f64()
+    let dx = (east - west) / w_f
+    let dy = (north - south) / h_f
+
+    let min_col: u64 = c.grid_width
+    let max_col: u64 = 0
+    let min_row: u64 = c.grid_height
+    let max_row: u64 = 0
+
+    for oy in 0..height {
+        let my = north - (oy.to_f64() + 0.5) * dy
+        let lat_rad = 2.0 * std.f64.atan(std.f64.exp(my / EARTH_RADIUS_M)) - std.f64.HALF_PI
+        let sin_phi = std.f64.sin(lat_rad)
+        let q = auth_q(sin_phi, c.e, c.e2)
+        let beta = std.f64.asin(std.f64.clamp(q / c.qp, -1.0, 1.0))
+        let sin_beta = std.f64.sin(beta)
+        let cos_beta = std.f64.cos(beta)
+
+        for ox in 0..width {
+            let mx = west + (ox.to_f64() + 0.5) * dx
+            let lon_rad = mx / EARTH_RADIUS_M
+            let dlon = lon_rad - c.lon0_rad
+            let sin_dlon = std.f64.sin(dlon)
+            let cos_dlon = std.f64.cos(dlon)
+            let denom = 1.0 + c.sin_beta0 * sin_beta + c.cos_beta0 * cos_beta * cos_dlon
+            let b = c.rq * std.f64.sqrt(2.0 / denom)
+            let x = c.false_easting + b * c.d_factor * cos_beta * sin_dlon
+            let y = c.false_northing + (b / c.d_factor) * (c.cos_beta0 * sin_beta - c.sin_beta0 * cos_beta * cos_dlon)
+            let col_f = std.f64.floor((x - c.tie_x) / c.scale_x)
+            let row_f = std.f64.floor((c.tie_y - y) / c.scale_y)
+            if col_f >= 0.0 && row_f >= 0.0 {
+                let col = col_f.to_u64()
+                let row = row_f.to_u64()
+                if col < c.grid_width && row < c.grid_height {
+                    if col < min_col { min_col = col }
+                    if col > max_col { max_col = col }
+                    if row < min_row { min_row = row }
+                    if row > max_row { max_row = row }
+                    let packed = (row.to_u32() << 16) | col.to_u32()
+                    coords.push(packed)
+                } else {
+                    coords.push(OOB_COORD)
+                }
+            } else {
+                coords.push(OOB_COORD)
+            }
+        }
+    }
+
+    ReprojectLut {
+        width: width,
+        height: height,
+        coords: coords,
+        min_col: min_col,
+        max_col: max_col,
+        min_row: min_row,
+        max_row: max_row,
+    }
+}
+
+// Build a padded Web Mercator LUT around UK & Ireland whose center [PAD_PX..PAD_PX+UK_WIDTH,
+// PAD_PX..PAD_PX+UK_HEIGHT] matches the exact UK_WEST_M..UK_EAST_M / UK_SOUTH_M..UK_NORTH_M grid.
+pub fn build_padded_uk_lut(c: LaeaConstants) -> ReprojectLut {
+    let dx = (UK_EAST_M - UK_WEST_M).to_f64() / UK_WIDTH.to_f64()
+    let dy = (UK_NORTH_M - UK_SOUTH_M).to_f64() / UK_HEIGHT.to_f64()
+    let pad_f = PAD_PX.to_f64()
+    let pad_west = std.f64.round(UK_WEST_M.to_f64() - pad_f * dx).to_i64()
+    let pad_east = std.f64.round(UK_EAST_M.to_f64() + pad_f * dx).to_i64()
+    let pad_south = std.f64.round(UK_SOUTH_M.to_f64() - pad_f * dy).to_i64()
+    let pad_north = std.f64.round(UK_NORTH_M.to_f64() + pad_f * dy).to_i64()
+    build_lut(c, pad_west, pad_south, pad_east, pad_north, PADDED_WIDTH, PADDED_HEIGHT)
+}

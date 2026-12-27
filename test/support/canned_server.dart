@@ -70,11 +70,11 @@ class CannedServer {
         ('feeds.meteoalarm.org', final path)
             when path.startsWith('/api/v1/warnings/feeds-united-kingdom/') =>
           _meteoAlarmCap(path, uk: true),
-        ('api.rainviewer.com', '/public/weather-maps.json') =>
-          await _rainViewerMaps(),
-        ('tilecache.rainviewer.com', final path)
-            when path.startsWith('/v2/radar/') =>
-          await _rainViewerTile(path),
+        ('open-rain.casteleijn.com', '/radar/uk/frames.json') =>
+          await _operaFrames(),
+        ('open-rain.casteleijn.com', final path)
+            when path.startsWith('/radar/uk/') && path.endsWith('.png') =>
+          await _operaPng(path),
         _ => throw _BadRequest('No canned answer for $url'),
       };
     } on _BadRequest catch (e) {
@@ -685,132 +685,140 @@ $entries
     );
   }
 
-  // RainViewer global observed radar (past 2 hours in 10-minute steps).
+  // EUMETNET OPERA static UK & Ireland radar (5-min observed + 2h forecast).
 
   static const _step10 = Duration(minutes: 10);
 
-  DateTime get _newestRainViewer {
-    final step = _step10.inMilliseconds;
-    final time = DateTime.fromMillisecondsSinceEpoch(
-      _now.millisecondsSinceEpoch ~/ step * step,
-      isUtc: true,
-    );
-    return weather.fault == CannedFault.radarOutdated
-        ? time.subtract(const Duration(hours: 2))
-        : time;
+  static String _operaStamp(DateTime t) {
+    String p2(int n) => n.toString().padLeft(2, '0');
+    return '${t.year}${p2(t.month)}${p2(t.day)}T${p2(t.hour)}${p2(t.minute)}';
   }
 
-  Future<http.Response> _rainViewerMaps() async {
+  Future<http.Response> _operaFrames() async {
     if (weather.fault == CannedFault.radarSlow) {
       return Completer<http.Response>().future;
     }
     if (weather.fault == CannedFault.radarDown) {
       return http.Response('Service Unavailable', 503);
     }
-    final newest = _newestRainViewer;
-    final past = [
-      for (var i = 12; i >= 0; i--)
+    final latest = _newest;
+    final latestStamp = _operaStamp(latest);
+    final latestIso = _wmsTime(latest);
+    final frames = <Map<String, Object>>[
+      for (var i = 11; i >= 0; i--)
         () {
-          final time = newest.subtract(_step10 * i);
-          final seconds = time.millisecondsSinceEpoch ~/ 1000;
-          return {'time': seconds, 'path': '/v2/radar/canned_$seconds'};
+          final time = latest.subtract(_step5 * i);
+          return {
+            'time': _wmsTime(time),
+            'file': '${_operaStamp(time)}Z.png',
+            'kind': 'observed',
+          };
+        }(),
+      for (var step = 1; step <= 12; step++)
+        () {
+          final lead = step * 10;
+          final time = latest.add(_step10 * step);
+          final leadStr = lead.toString().padLeft(3, '0');
+          return {
+            'time': _wmsTime(time),
+            'file': '${latestStamp}Z+${leadStr}m.png',
+            'kind': 'forecast',
+            'baseTime': latestIso,
+            'leadMinutes': lead,
+          };
         }(),
     ];
     return _json({
-      'version': '2.0',
-      'generated': newest.millisecondsSinceEpoch ~/ 1000,
-      'host': 'https://tilecache.rainviewer.com',
-      'radar': {'past': past, 'nowcast': const <Object>[]},
+      'region': 'uk',
+      'source': 'EUMETNET OPERA',
+      'license': 'CC BY 4.0',
+      'bounds': {
+        'west': -1224514,
+        'south': 6274861,
+        'east': 278299,
+        'north': 8670316,
+      },
+      'width': 896,
+      'height': 1428,
+      'generated': _wmsTime(_now),
+      'latestObserved': latestIso,
+      'frames': frames,
     });
   }
 
-  static final RegExp _rvTilePath = RegExp(
-    r'^/v2/radar/canned_(\d+)/(256|512)/(\d+)/(\d+)/(\d+)/(\d+)/(\d_\d)\.png$',
+  static final RegExp _operaPngPath = RegExp(
+    r'^/radar/uk/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})Z(?:\+(\d{3})m)?\.png$',
   );
 
-  Future<http.Response> _rainViewerTile(String path) async {
+  Future<http.Response> _operaPng(String path) async {
     if (weather.fault == CannedFault.radarSlow) {
       return Completer<http.Response>().future;
     }
     if (weather.fault == CannedFault.radarDown) {
       return http.Response('Service Unavailable', 503);
     }
-    final match = _rvTilePath.firstMatch(path);
+    final match = _operaPngPath.firstMatch(path);
     if (match == null) {
-      throw _BadRequest('Invalid RainViewer tile path: $path');
+      throw _BadRequest('Invalid OPERA radar PNG path: $path');
     }
-    final seconds = int.parse(match.group(1)!);
-    final zoom = int.parse(match.group(3)!);
-    final color = int.parse(match.group(6)!);
-    if (zoom > 7) {
-      throw _BadRequest('RainViewer public tiles cap at zoom 7, got $zoom');
-    }
-    if (color != 2) {
-      throw _BadRequest('RainViewer public tiles only support color 2');
-    }
-    final tileX = int.parse(match.group(4)!);
-    final tileY = int.parse(match.group(5)!);
-    final time = DateTime.fromMillisecondsSinceEpoch(
-      seconds * 1000,
-      isUtc: true,
+    final baseTime = DateTime.utc(
+      int.parse(match.group(1)!),
+      int.parse(match.group(2)!),
+      int.parse(match.group(3)!),
+      int.parse(match.group(4)!),
+      int.parse(match.group(5)!),
     );
+    final lead = int.tryParse(match.group(6) ?? '') ?? 0;
+    // Mirror the worker's 20-minute grace window: superseded forecast bases
+    // older than 20 minutes are pruned and return 404.
+    if (lead > 0 && _newest.difference(baseTime) > const Duration(minutes: 20)) {
+      return http.Response('Not Found', 404);
+    }
+    final frameTime = baseTime.add(Duration(minutes: lead));
     return http.Response.bytes(
-      _rainViewerPng(zoom: zoom, tileX: tileX, tileY: tileY, time: time),
+      _operaUkPng(frameTime),
       200,
       headers: {
         'content-type': 'image/png',
-        'cache-control': 'max-age=172800',
+        'cache-control': 'public, max-age=86400, immutable',
         'date': HttpDate.format(_now),
       },
     );
   }
 
-  /// Small Universal Blue PNG tile representing the same rain band shifted to
-  /// London so widget tests and screenshots show real radar imagery.
-  Uint8List _rainViewerPng({
-    required int zoom,
-    required int tileX,
-    required int tileY,
-    required DateTime time,
-  }) {
-    const size = 64;
-    const colors = [
-      0x000000,
-      0xCEC087,
-      0x88DDEE,
-      0x0088BF,
-      0x005180,
-      0xFFB700,
-    ];
-    final pixels = Uint8List(size * (size + 1));
+  /// Small KNMI-paletted Web Mercator PNG covering UK & Ireland with the
+  /// canned rain band shifted over London so tests and screenshots show rain.
+  Uint8List _operaUkPng(DateTime time) {
+    const width = 224;
+    const height = 357;
+    const west = -1224514.0;
+    const south = 6274861.0;
+    const east = 278299.0;
+    const north = 8670316.0;
+    const colors = [0x000000, 0xFFFFFF, 0xAAAAAA, 0x555555, 0xFF8080, 0xFF0000];
+    final pixels = Uint8List(height * (width + 1));
     if (!_band.isEmpty) {
-      const worldHalf = 20037508.342789244;
-      final n = 1 << zoom;
-      final tileSpan = (worldHalf * 2) / n;
-      final west = -worldHalf + tileX * tileSpan;
-      final north = worldHalf - tileY * tileSpan;
-      // Offset the Utrecht rain band over London (~584 km west, ~106 km south)
-      // so London screenshots display visible radar returns.
+      // Shift Utrecht's rain band onto London (~584 km west, ~106 km south).
       const shiftX = 584000.0;
       const shiftY = 106000.0;
       final moved = _minutes(time) * _RainBand.metresPerMinute;
-      for (var row = 0; row < size; row++) {
-        final start = row * (size + 1);
-        final y = north - (row + 0.5) * tileSpan / size + shiftY;
+      for (var row = 0; row < height; row++) {
+        final start = row * (width + 1);
+        final y = north - (row + 0.5) * (north - south) / height + shiftY;
         final cellY = _RainBand.cellOf(y);
-        for (var col = 0; col < size; col++) {
-          final x = west + (col + 0.5) * tileSpan / size + shiftX - moved;
+        for (var col = 0; col < width; col++) {
+          final x = west + (col + 0.5) * (east - west) / width + shiftX - moved;
           pixels[start + 1 + col] = _band.levelAt(_RainBand.cellOf(x), cellY);
         }
       }
     }
     return Uint8List.fromList([
       ...const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
-      ..._chunk('IHDR', [..._int32(size), ..._int32(size), 8, 3, 0, 0, 0]),
+      ..._chunk('IHDR', [..._int32(width), ..._int32(height), 8, 3, 0, 0, 0]),
       ..._chunk('PLTE', [
         for (final c in colors) ...[c >> 16, c >> 8 & 0xFF, c & 0xFF],
       ]),
-      ..._chunk('tRNS', [0, 220, 255, 255, 255, 255]),
+      ..._chunk('tRNS', [0, 255, 255, 255, 255, 255]),
       ..._chunk('IDAT', ZLibCodec(level: 1).encode(pixels)),
       ..._chunk('IEND', []),
     ]);
