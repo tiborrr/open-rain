@@ -341,11 +341,47 @@ pub fn decode_and_reproject_dbz(
     out
 }
 
-// Convert a quantized dBZ grid directly to KNMI palette indices (0..6).
-pub fn dbz_grid_to_palette(dbz_grid: [u8]) -> Vec<u8> {
-    let out: Vec<u8> = Vec.with_capacity(dbz_grid.len())
-    for i in 0..dbz_grid.len() {
-        out.push(dbz_quant_to_palette(dbz_grid[i]))
+// Verify that a parsed OPERA GeoTIFF matches the expected 3800x4400 LAEA projection
+// baked into the precomputed LUT so an upstream grid change fails loudly instead of
+// misplacing rain.
+pub fn validate_opera_meta(meta: TiffMeta) fails { TiffError } {
+    let def = opera_default_laea()
+    if meta.width != def.grid_width || meta.height != def.grid_height {
+        fail .UnsupportedFormat("unexpected OPERA grid dimensions")
+    }
+    if std.f64.abs(meta.laea.scale_x - def.scale_x) > 1.0 ||
+        std.f64.abs(meta.laea.scale_y - def.scale_y) > 1.0 {
+        fail .UnsupportedFormat("unexpected OPERA pixel scale")
+    }
+    if std.f64.abs(meta.laea.tie_x - def.tie_x) > 10.0 ||
+        std.f64.abs(meta.laea.tie_y - def.tie_y) > 10.0 {
+        fail .UnsupportedFormat("unexpected OPERA tiepoint")
+    }
+    if meta.has_laea {
+        if std.f64.abs(meta.laea.lat0_deg - def.lat0_deg) > 0.01 ||
+            std.f64.abs(meta.laea.lon0_deg - def.lon0_deg) > 0.01 ||
+            std.f64.abs(meta.laea.false_easting - def.false_easting) > 10.0 ||
+            std.f64.abs(meta.laea.false_northing - def.false_northing) > 10.0 {
+            fail .UnsupportedFormat("unexpected OPERA LAEA projection parameters")
+        }
+    }
+}
+
+// Convert the unpadded central region of a padded quantized dBZ grid directly to
+// KNMI palette indices (0..6) for PNG encoding.
+pub fn crop_dbz_grid_to_palette(
+    padded: [u8],
+    padded_w: u64,
+    pad: u64,
+    out_w: u64,
+    out_h: u64,
+) -> Vec<u8> {
+    let out: Vec<u8> = Vec.with_capacity(out_w * out_h)
+    for y in 0..out_h {
+        let src_row = (y + pad) * padded_w + pad
+        for x in 0..out_w {
+            out.push(dbz_quant_to_palette(padded[src_row + x]))
+        }
     }
     out
 }

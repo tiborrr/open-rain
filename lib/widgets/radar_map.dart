@@ -12,6 +12,7 @@ import '../domain/models/radar_frame.dart';
 import '../domain/models/radar_layer_config.dart';
 import '../l10n/l10n.dart';
 import '../providers/radar_provider.dart';
+import '../services/opera_radar_service.dart';
 import '../theme.dart';
 import '../utils/clock_format.dart';
 import '../utils/radar_image.dart';
@@ -109,7 +110,7 @@ class _RadarMapState extends State<RadarMap> {
 
   bool get _isOverQuota {
     final frame = widget.controller.currentFrame;
-    if (frame == null) return false;
+    if (frame == null || OperaRadarService.handlesFrame(frame)) return false;
     return widget.provider.getLayerConfig(frame).apiClient?.isOverQuota ??
         false;
   }

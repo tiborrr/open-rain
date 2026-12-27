@@ -6,14 +6,17 @@ namespace radar_worker
 //   radar-worker [--out DIR] [--once] [--interval SEC] [--no-nowcast]
 //   radar-worker --from-file FILE.tiff --out DIR [--stamp YYYYMMDDTHHMM]
 //
-// Fetches 5-minute EUMETNET OPERA DBZH GeoTIFFs (CC BY 4.0), decodes only the
-// tiles overlapping UK & Ireland, reprojects to Web Mercator (EPSG:3857), runs
-// pure-Blood optical-flow advection for +10m..+120m forecast frames, and writes
+// Fetches 5-minute EUMETNET OPERA DBZH GeoTIFFs (CC BY 4.0), validates the
+// projection metadata, decodes only the tiles overlapping a 160 km-padded UK &
+// Ireland Web Mercator grid, runs pure-Blood optical-flow advection for
+// +10m..+120m forecast frames, crops to UK & Ireland (896x1428), and writes
 // KNMI-paletted 8-bit indexed PNGs + frames.json atomically.
 
-priv const OBSERVED_KEEP_COUNT: u64 = 12   // 60 min of 5-min observed frames
-priv const GRACE_KEEP_EXTRA: u64 = 6       // keep extra recent frames briefly so clients don't 404
-priv const FORECAST_COUNT: u64 = 12        // +10m .. +120m (10-min step, matching KNMI)
+priv const OBSERVED_KEEP_COUNT: u64 = 12             // 60 min of 5-min observed frames
+priv const GRACE_KEEP_EXTRA: u64 = 6                 // keep extra recent observed frames briefly
+priv const FORECAST_COUNT: u64 = 12                  // +10m .. +120m (10-min step, matching KNMI)
+priv const FORECAST_GRACE_SECONDS: i64 = 1200        // keep previous ~4 forecast bases (20 min) so clients never 404
+priv const MAX_FORECAST_BASE_AGE_SECONDS: i64 = 1800 // never emit forecasts from a base older than 30 min
 
 struct Config {
     out_dir: str,
@@ -73,30 +76,30 @@ priv fn log_line(msg: str) needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln(msg)
 }
 
-priv fn write_png_if_missing(
+priv fn write_cropped_png_if_missing(
     out_dir: str,
     filename: str,
-    dbz_grid: [u8],
+    padded_dbz: [u8],
     mut compress_scratch: std.compress.deflate.CompressScratch,
 ) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
     let path = std.path.join(out_dir, filename)
     let already = std.sys.Fs.exists(path) catch { std.sys.IoError { .. } => false }
     if already { return 0 }
-    let pal = dbz_grid_to_palette(dbz_grid)
+    let pal = crop_dbz_grid_to_palette(padded_dbz, PADDED_WIDTH, PAD_PX, UK_WIDTH, UK_HEIGHT)
     let png = encode_knmi_png(pal.view_of(), UK_WIDTH, UK_HEIGHT, mut compress_scratch)
     let size = png.len()
     std.sys.Fs.write_atomic(path, png.view_of())?
     size
 }
 
-priv fn write_png_always(
+priv fn write_cropped_png_always(
     out_dir: str,
     filename: str,
-    dbz_grid: [u8],
+    padded_dbz: [u8],
     mut compress_scratch: std.compress.deflate.CompressScratch,
 ) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
     let path = std.path.join(out_dir, filename)
-    let pal = dbz_grid_to_palette(dbz_grid)
+    let pal = crop_dbz_grid_to_palette(padded_dbz, PADDED_WIDTH, PAD_PX, UK_WIDTH, UK_HEIGHT)
     let png = encode_knmi_png(pal.view_of(), UK_WIDTH, UK_HEIGHT, mut compress_scratch)
     let size = png.len()
     std.sys.Fs.write_atomic(path, png.view_of())?
@@ -123,8 +126,14 @@ priv fn run_from_file(cfg: Config, tiff_path: str) -> u8 needs { std.sys.Fs, std
             return 1
         }
     }
+    validate_opera_meta(meta) catch {
+        e => {
+            log_line("error: validate tiff: $e")
+            return 1
+        }
+    }
     let laea = prepare_laea(meta.laea)
-    let lut = build_lut(laea, UK_WEST_M, UK_SOUTH_M, UK_EAST_M, UK_NORTH_M, UK_WIDTH, UK_HEIGHT)
+    let lut = build_padded_uk_lut(laea)
     let dbz = decode_and_reproject_dbz(data.view_of(), meta, lut) catch {
         e => {
             log_line("error: decode tiff: $e")
@@ -133,15 +142,16 @@ priv fn run_from_file(cfg: Config, tiff_path: str) -> u8 needs { std.sys.Fs, std
     }
     let scratch = std.compress.deflate.CompressScratch.new()
     let fname = observed_filename(cfg.from_stamp)
-    let size = write_png_always(cfg.out_dir, fname, dbz.view_of(), mut scratch) catch {
+    let size = write_cropped_png_always(cfg.out_dir, fname, dbz.view_of(), mut scratch) catch {
         e => {
             log_line("error: write png: $e")
             return 1
         }
     }
+    let pal = crop_dbz_grid_to_palette(dbz.view_of(), PADDED_WIDTH, PAD_PX, UK_WIDTH, UK_HEIGHT)
     let wet: u64 = 0
-    for i in 0..dbz.len() {
-        if dbz_quant_to_palette(dbz[i]) > 0 { wet += 1 }
+    for i in 0..pal.len() {
+        if pal[i] > 0 { wet += 1 }
     }
     let elapsed = t0.elapsed_ms()
     log_line("rendered $fname ($size bytes, $wet wet px, ${elapsed} ms)")
@@ -153,6 +163,54 @@ priv fn has_cached(cache: [CachedFrame], stamp: str) -> bool {
         if cache[i].stamp == stamp { return true }
     }
     false
+}
+
+// Insert a decoded frame into `cache` in ascending `epoch_s` order (preventing
+// late-fetched frames from appearing newer than already-cached frames), then
+// keep at most the newest 4 frames.
+priv fn insert_cached_sorted(mut cache: Vec<CachedFrame>, move frame: CachedFrame) {
+    let old = std.mem.take(mut cache)
+    let merged: Vec<CachedFrame> = Vec.with_capacity(old.len() + 1)
+    let inserted = false
+    for i in 0..old.len() {
+        let f = old[i]
+        if f.stamp == frame.stamp { continue }
+        if !inserted && frame.epoch_s < f.epoch_s {
+            merged.push(CachedFrame {
+                stamp: frame.stamp.clone(),
+                iso: frame.iso.clone(),
+                epoch_s: frame.epoch_s,
+                dbz: frame.dbz.clone(),
+            })
+            inserted = true
+        }
+        merged.push(CachedFrame {
+            stamp: f.stamp.clone(),
+            iso: f.iso.clone(),
+            epoch_s: f.epoch_s,
+            dbz: f.dbz.clone(),
+        })
+    }
+    if !inserted {
+        merged.push(move frame)
+    }
+
+    if merged.len() > 4 {
+        let keep_from = merged.len() - 4
+        let trimmed: Vec<CachedFrame> = Vec.with_capacity(4)
+        for i in keep_from..merged.len() {
+            let f = merged[i]
+            trimmed.push(CachedFrame {
+                stamp: f.stamp.clone(),
+                iso: f.iso.clone(),
+                epoch_s: f.epoch_s,
+                dbz: f.dbz.clone(),
+            })
+        }
+        cache = trimmed
+    } else {
+        cache = merged
+    }
 }
 
 priv fn run_cycle(
@@ -176,8 +234,8 @@ priv fn run_cycle(
         return false
     }
 
-    let latest = keys[keys.len() - 1]
-    if latest.stamp == last_published_stamp {
+    let latest_s3 = keys[keys.len() - 1]
+    if latest_s3.stamp == last_published_stamp {
         return false
     }
 
@@ -188,12 +246,10 @@ priv fn run_cycle(
         0
     }
 
-    // Fetch & decode any missing keys we need:
-    // - On startup: fetch the latest 4 keys (T-15m, T-10m, T-5m, T) for optical flow + recent playback,
-    //   plus any earlier keys up to OBSERVED_KEEP_COUNT whose PNG does not yet exist on disk.
     let need_flow_from = if keys.len() > 4 { keys.len() - 4 } else { 0 }
     let written_obs: u64 = 0
     let bytes_written: u64 = 0
+    let any_download_failed = false
 
     for idx in start_idx..keys.len() {
         let k = keys[idx]
@@ -208,25 +264,36 @@ priv fn run_cycle(
         let tiff_bytes = download_opera_tiff(k.key) catch {
             e => {
                 log_line("warn: download ${k.key} failed: $e")
+                any_download_failed = true
                 continue
             }
         }
         let meta = parse_tiff_meta(tiff_bytes.view_of()) catch {
             e => {
                 log_line("warn: parse ${k.key} failed: $e")
+                any_download_failed = true
+                continue
+            }
+        }
+        validate_opera_meta(meta) catch {
+            e => {
+                log_line("warn: projection mismatch in ${k.key}: $e")
+                any_download_failed = true
                 continue
             }
         }
         let dbz = decode_and_reproject_dbz(tiff_bytes.view_of(), meta, lut) catch {
             e => {
                 log_line("warn: decode ${k.key} failed: $e")
+                any_download_failed = true
                 continue
             }
         }
         if !on_disk {
-            let sz = write_png_if_missing(cfg.out_dir, fname, dbz.view_of(), mut compress_scratch) catch {
+            let sz = write_cropped_png_if_missing(cfg.out_dir, fname, dbz.view_of(), mut compress_scratch) catch {
                 e => {
                     log_line("warn: write $fname failed: $e")
+                    any_download_failed = true
                     0
                 }
             }
@@ -236,33 +303,19 @@ priv fn run_cycle(
             }
         }
         if need_in_cache {
-            cache.push(CachedFrame {
-                stamp: k.stamp.clone(),
-                iso: k.iso.clone(),
-                epoch_s: k.epoch_s,
-                dbz: dbz,
-            })
+            insert_cached_sorted(
+                mut cache,
+                CachedFrame {
+                    stamp: k.stamp.clone(),
+                    iso: k.iso.clone(),
+                    epoch_s: k.epoch_s,
+                    dbz: dbz,
+                },
+            )
         }
     }
 
-    // Keep only the newest 4 observed grids in RAM (~5 MB total!).
-    if cache.len() > 4 {
-        let keep_from = cache.len() - 4
-        let old = std.mem.take(mut cache)
-        let trimmed: Vec<CachedFrame> = Vec.with_capacity(4)
-        for i in keep_from..old.len() {
-            let f = old[i]
-            trimmed.push(CachedFrame {
-                stamp: f.stamp.clone(),
-                iso: f.iso.clone(),
-                epoch_s: f.epoch_s,
-                dbz: f.dbz.clone(),
-            })
-        }
-        cache = trimmed
-    }
-
-    // Build manifest frame list: observed frames + optional optical-flow forecast frames.
+    // Build manifest frame list from observed PNGs that actually exist on disk.
     let manifest_frames: Vec<FrameEntry> = []
     let keep_files: Set<str> = Set.new()
 
@@ -275,6 +328,10 @@ priv fn run_cycle(
     for idx in grace_start..start_idx {
         keep_files.insert(observed_filename(keys[idx].stamp))
     }
+
+    let latest_obs_stamp: str = ""
+    let latest_obs_iso: str = ""
+    let latest_obs_epoch_s: i64 = 0
 
     for idx in start_idx..keys.len() {
         let k = keys[idx]
@@ -290,67 +347,75 @@ priv fn run_cycle(
                 base_iso: "",
                 lead_minutes: 0,
             })
+            if k.epoch_s >= latest_obs_epoch_s {
+                latest_obs_stamp = k.stamp.clone()
+                latest_obs_iso = k.iso.clone()
+                latest_obs_epoch_s = k.epoch_s
+            }
         }
+    }
+
+    if latest_obs_epoch_s == 0 {
+        log_line("warn: no observed frames decoded; keeping existing manifest unchanged")
+        return false
     }
 
     let written_fc: u64 = 0
     if cfg.enable_nowcast && cache.len() >= 2 {
         let newest_c = cache[cache.len() - 1]
-        // Prefer 10-15 min baseline (oldest cached frame up to 20 min old) for clean motion signal.
-        let base_idx: u64 = 0
-        for ci in 0..(cache.len() - 1) {
-            let dt_s = newest_c.epoch_s - cache[ci].epoch_s
-            if dt_s >= 600 && dt_s <= 1200 {
+        let base_age_s = now_epoch_s - newest_c.epoch_s
+        if base_age_s <= MAX_FORECAST_BASE_AGE_SECONDS && newest_c.epoch_s >= latest_obs_epoch_s - 600 {
+            // Prefer 10-15 min baseline (oldest cached frame up to 20 min old) for clean motion signal.
+            let base_idx: u64 = 0
+            for ci in 0..(cache.len() - 1) {
+                let dt_s = newest_c.epoch_s - cache[ci].epoch_s
+                if dt_s >= 600 && dt_s <= 1200 {
+                    base_idx = ci
+                    break
+                }
                 base_idx = ci
-                break
             }
-            base_idx = ci
-        }
-        let prev_c = cache[base_idx]
-        let dt_min = (newest_c.epoch_s - prev_c.epoch_s).to_f32() / 60.0
-        if dt_min >= 4.0 && dt_min <= 25.0 {
-            let flow = estimate_flow(
-                prev_c.dbz.view_of(),
-                newest_c.dbz.view_of(),
-                UK_WIDTH,
-                UK_HEIGHT,
-                dt_min,
-            )
-            for step in 1..=FORECAST_COUNT {
-                let lead_min = step * 10
-                let steps_5m = lead_min.to_f32() / 5.0
-                let fc_dbz = advect_grid(newest_c.dbz.view_of(), flow, steps_5m)
-                let fc_file = forecast_filename(newest_c.stamp, lead_min)
-                let sz = write_png_always(cfg.out_dir, fc_file, fc_dbz.view_of(), mut compress_scratch) catch {
-                    e => {
-                        log_line("warn: write $fc_file failed: $e")
-                        0
+            let prev_c = cache[base_idx]
+            let dt_min = (newest_c.epoch_s - prev_c.epoch_s).to_f32() / 60.0
+            if dt_min >= 4.0 && dt_min <= 25.0 {
+                let flow = estimate_flow(
+                    prev_c.dbz.view_of(),
+                    newest_c.dbz.view_of(),
+                    PADDED_WIDTH,
+                    PADDED_HEIGHT,
+                    dt_min,
+                )
+                for step in 1..=FORECAST_COUNT {
+                    let lead_min = step * 10
+                    let steps_5m = lead_min.to_f32() / 5.0
+                    let fc_dbz = advect_grid(newest_c.dbz.view_of(), flow, steps_5m)
+                    let fc_file = forecast_filename(newest_c.stamp, lead_min)
+                    let sz = write_cropped_png_always(cfg.out_dir, fc_file, fc_dbz.view_of(), mut compress_scratch) catch {
+                        e => {
+                            log_line("warn: write $fc_file failed: $e")
+                            0
+                        }
+                    }
+                    if sz > 0 {
+                        written_fc += 1
+                        bytes_written += sz
+                        keep_files.insert(fc_file.clone())
+                        let fc_iso = format_epoch_iso(newest_c.epoch_s + (lead_min * 60).to_i64())
+                        manifest_frames.push(FrameEntry {
+                            time_iso: fc_iso,
+                            file: fc_file,
+                            is_forecast: true,
+                            base_iso: newest_c.iso.clone(),
+                            lead_minutes: lead_min,
+                        })
                     }
                 }
-                if sz > 0 {
-                    written_fc += 1
-                    bytes_written += sz
-                    keep_files.insert(fc_file.clone())
-                    let fc_iso = format_epoch_iso(newest_c.epoch_s + (lead_min * 60).to_i64())
-                    manifest_frames.push(FrameEntry {
-                        time_iso: fc_iso,
-                        file: fc_file,
-                        is_forecast: true,
-                        base_iso: newest_c.iso.clone(),
-                        lead_minutes: lead_min,
-                    })
-                }
             }
         }
-    }
-
-    if manifest_frames.is_empty() {
-        log_line("warn: no frames available to publish")
-        return false
     }
 
     let generated_iso = format_epoch_iso(now_epoch_s)
-    let json = build_frames_json("uk", generated_iso, latest.iso, manifest_frames.view_of())
+    let json = build_frames_json("uk", generated_iso, latest_obs_iso, manifest_frames.view_of())
     let json_path = std.path.join(cfg.out_dir, "frames.json")
     std.sys.Fs.write_atomic(json_path, std.bytes.of_str(json).view_of()) catch {
         e => {
@@ -359,10 +424,19 @@ priv fn run_cycle(
         }
     }
 
-    let removed = prune_old_pngs(cfg.out_dir, keep_files)
-    last_published_stamp = latest.stamp.clone()
+    // Keep previous forecast bases within FORECAST_GRACE_SECONDS (~20 min / 3-4 runs)
+    // so clients with a superseded manifest never hit 404 while scrubbing or playing.
+    let grace_min_epoch = latest_obs_epoch_s - FORECAST_GRACE_SECONDS
+    let removed = prune_old_pngs(cfg.out_dir, keep_files, grace_min_epoch)
+
+    // Only mark latest_s3 as published if it actually decoded cleanly; otherwise the next
+    // poll retries it instead of staying stuck until the following 5-minute scan.
+    let latest_s3_ready = latest_obs_stamp == latest_s3.stamp && !any_download_failed
+    if latest_s3_ready {
+        last_published_stamp = latest_s3.stamp.clone()
+    }
     let elapsed = t0.elapsed_ms()
-    log_line("published ${latest.stamp}Z: obs_new=$written_obs fc=$written_fc total=${manifest_frames.len()} bytes=$bytes_written pruned=$removed in ${elapsed}ms")
+    log_line("published ${latest_obs_stamp}Z (s3=${latest_s3.stamp}Z ready=$latest_s3_ready): obs_new=$written_obs fc=$written_fc total=${manifest_frames.len()} bytes=$bytes_written pruned=$removed in ${elapsed}ms")
     true
 }
 
@@ -383,8 +457,8 @@ pub fn main() -> u8 {
         let t_lut = std.time.Timer.start()
         let laea = prepare_laea(opera_default_laea())
         let (lon_col, lon_row) = lat_lon_deg_to_grid(laea, 51.50853, -0.12574)
-        let lut = build_lut(laea, UK_WEST_M, UK_SOUTH_M, UK_EAST_M, UK_NORTH_M, UK_WIDTH, UK_HEIGHT)
-        log_line("radar-worker started (uk ${UK_WIDTH}x${UK_HEIGHT}, london=(${lon_col.to_u64()},${lon_row.to_u64()}), opera tiles [${lut.min_col}..${lut.max_col}, ${lut.min_row}..${lut.max_row}], lut ${t_lut.elapsed_ms()}ms)")
+        let lut = build_padded_uk_lut(laea)
+        log_line("radar-worker started (uk ${UK_WIDTH}x${UK_HEIGHT}, padded ${PADDED_WIDTH}x${PADDED_HEIGHT}, london=(${lon_col.to_u64()},${lon_row.to_u64()}), opera tiles [${lut.min_col}..${lut.max_col}, ${lut.min_row}..${lut.max_row}], lut ${t_lut.elapsed_ms()}ms)")
 
         let cache: Vec<CachedFrame> = []
         let last_stamp: str = ""

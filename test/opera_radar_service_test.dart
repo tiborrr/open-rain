@@ -137,6 +137,95 @@ void main() {
     expect(calls, 2, reason: 'invalidates stale cache and retries once');
   });
 
+  test('rejects manifest whose actual frames are stale even if latestObserved looks fresh', () async {
+    final now = DateTime.utc(2026, 12, 27, 22, 25);
+    var calls = 0;
+    final client = MockClient((request) async {
+      calls++;
+      return http.Response(
+        json.encode({
+          'latestObserved': '2026-12-27T22:20:00Z',
+          'frames': [
+            {
+              'time': '2026-12-27T21:10:00Z',
+              'file': '20261227T2100Z+010m.png',
+              'kind': 'forecast',
+              'baseTime': '2026-12-27T21:00:00Z',
+              'leadMinutes': 10,
+            },
+          ],
+        }),
+        200,
+      );
+    });
+
+    final service = OperaRadarService(httpClient: client, now: () => now);
+    addTearDown(service.close);
+
+    final result = await withClock(
+      Clock.fixed(now),
+      () => service.fetchRadarFrames(lat: 51.50853, lon: -0.12574),
+    );
+    expect((result as Ok<List<RadarFrame>>).value, isEmpty);
+    expect(calls, 2);
+  });
+
+  test('keeps stable time-based frameId across forecast refreshes', () async {
+    var now = DateTime.utc(2026, 12, 27, 19, 44);
+    var baseStamp = '20261227T1940';
+    var baseIso = '2026-12-27T19:40:00Z';
+    final client = MockClient((request) async {
+      return http.Response(
+        json.encode({
+          'latestObserved': baseIso,
+          'frames': [
+            {'time': baseIso, 'file': '${baseStamp}Z.png', 'kind': 'observed'},
+            {
+              'time': '2026-12-27T20:00:00Z',
+              'file': '${baseStamp}Z+020m.png',
+              'kind': 'forecast',
+              'baseTime': baseIso,
+              'leadMinutes': 20,
+            },
+          ],
+        }),
+        200,
+      );
+    });
+
+    final service = OperaRadarService(httpClient: client, now: () => now);
+    addTearDown(service.close);
+
+    final first = await withClock(
+      Clock.fixed(now),
+      () => service.fetchRadarFrames(lat: 51.50853, lon: -0.12574),
+    );
+    final frame1 = (first as Ok<List<RadarFrame>>).value.last;
+    expect(
+      service.getLayerConfig(frame1).imageUri.toString(),
+      endsWith('20261227T1940Z+020m.png'),
+    );
+
+    now = DateTime.utc(2026, 12, 27, 19, 54);
+    baseStamp = '20261227T1950';
+    baseIso = '2026-12-27T19:50:00Z';
+    final second = await withClock(
+      Clock.fixed(now),
+      () => service.fetchRadarFrames(
+        lat: 51.50853,
+        lon: -0.12574,
+        forceRefresh: true,
+      ),
+    );
+    final frame2 = (second as Ok<List<RadarFrame>>).value.last;
+    expect(frame2.frameId, frame1.frameId);
+    expect(frame2.issuedAt, DateTime.utc(2026, 12, 27, 19, 50));
+    expect(
+      service.getLayerConfig(frame2).imageUri.toString(),
+      endsWith('20261227T1950Z+020m.png'),
+    );
+  });
+
   test('covers UK and Ireland and refuses out-of-coverage coordinates', () async {
     final service = OperaRadarService(
       httpClient: MockClient((_) async => throw StateError('unexpected fetch')),
@@ -146,6 +235,7 @@ void main() {
     expect(service.covers(51.50853, -0.12574), isTrue); // London
     expect(service.covers(53.3498, -6.2603), isTrue); // Dublin
     expect(service.covers(55.9533, -3.1883), isTrue); // Edinburgh
+    expect(service.covers(60.15, -1.15), isFalse); // Shetland (missing data)
     expect(service.covers(40.71, -74.01), isFalse); // New York
     expect(service.covers(9.06, 7.49), isFalse); // Abuja
 

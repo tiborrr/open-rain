@@ -769,6 +769,11 @@ $entries
       int.parse(match.group(5)!),
     );
     final lead = int.tryParse(match.group(6) ?? '') ?? 0;
+    // Mirror the worker's 20-minute grace window: superseded forecast bases
+    // older than 20 minutes are pruned and return 404.
+    if (lead > 0 && _newest.difference(baseTime) > const Duration(minutes: 20)) {
+      return http.Response('Not Found', 404);
+    }
     final frameTime = baseTime.add(Duration(minutes: lead));
     return http.Response.bytes(
       _operaUkPng(frameTime),

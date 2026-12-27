@@ -39,7 +39,7 @@ class OperaRadarService extends RadarProvider {
   );
   static final Uri framesUri = baseUri.resolve('frames.json');
 
-  static const String _cacheKey = 'opera_uk_frames_v1';
+  static const String _cacheKey = 'opera_uk_frames_v2';
   static const String frameIdPrefix = 'opera:';
 
   /// Default UK & Ireland Web Mercator bounds (metres, EPSG:3857), matching
@@ -58,18 +58,24 @@ class OperaRadarService extends RadarProvider {
   final CacheStore _cache;
   final DateTime Function() _now;
 
+  LatLngBounds _bounds = _boundsFromMeters(defaultBoundsMeters);
+
+  /// Maps each stable time-based `frameId` to its current PNG filename so
+  /// 5-minute forecast refreshes swap the image in place without remounting
+  /// the map layer.
+  final Map<String, String> _frameFiles = <String, String>{};
+
   KnmiApiClient get _imageClient =>
       _apiClient ??= KnmiApiClient(httpClient: _httpClient);
-
-  LatLngBounds _bounds = _boundsFromMeters(defaultBoundsMeters);
 
   /// Whether [frame] belongs to this provider.
   static bool handlesFrame(RadarFrame frame) =>
       frame.frameId.startsWith(frameIdPrefix);
 
-  /// United Kingdom and Ireland (matching the worker's Web Mercator bounds).
+  /// United Kingdom and Ireland where EUMETNET OPERA has live radar coverage
+  /// (excludes Shetland above 59.5°N where OPERA reports missing data).
   static bool coversUkAndIreland(double lat, double lon) =>
-      lat >= 49.0 && lat <= 61.2 && lon >= -11.0 && lon <= 2.5;
+      lat >= 49.0 && lat <= 59.5 && lon >= -11.0 && lon <= 2.5;
 
   @override
   bool covers(double lat, double lon) => coversUkAndIreland(lat, lon);
@@ -95,15 +101,16 @@ class OperaRadarService extends RadarProvider {
     }
     try {
       var parsed = await _fetchManifest(forceRefresh: forceRefresh);
-      if (parsed != null && _isOutdated(parsed.latestObserved)) {
+      if (parsed != null && _isOutdated(parsed.freshnessBase)) {
         await _cache.invalidate(_cacheKey);
         parsed = await _fetchManifest(forceRefresh: true);
-        if (parsed != null && _isOutdated(parsed.latestObserved)) {
+        if (parsed != null && _isOutdated(parsed.freshnessBase)) {
           return const Result.ok([]);
         }
       }
       if (parsed == null) return const Result.ok([]);
       _bounds = parsed.bounds;
+      _frameFiles.addAll(parsed.frameFiles);
       return Result.ok(parsed.frames);
     } on Exception catch (e) {
       debugPrint('OPERA radar: failed to fetch radar frames: $e');
@@ -116,9 +123,12 @@ class OperaRadarService extends RadarProvider {
 
   @override
   RadarLayerConfig getLayerConfig(RadarFrame frame) {
-    final file = frame.frameId.startsWith(frameIdPrefix)
-        ? frame.frameId.substring(frameIdPrefix.length)
-        : frame.frameId;
+    final mapped = _frameFiles[frame.frameId];
+    final file =
+        mapped ??
+        (frame.frameId.startsWith(frameIdPrefix)
+            ? frame.frameId.substring(frameIdPrefix.length)
+            : frame.frameId);
     return RadarLayerConfig.image(
       baseUri.resolve(file),
       imageBounds: _bounds,
@@ -135,11 +145,16 @@ class OperaRadarService extends RadarProvider {
     }
   }
 
-  bool _isOutdated(DateTime latestObserved) =>
-      _now().toUtc().difference(latestObserved) > RadarFreshness.maxAge;
+  bool _isOutdated(DateTime freshnessBase) =>
+      _now().toUtc().difference(freshnessBase) > RadarFreshness.maxAge;
 
   Future<
-    ({LatLngBounds bounds, DateTime latestObserved, List<RadarFrame> frames})?
+    ({
+      LatLngBounds bounds,
+      DateTime freshnessBase,
+      List<RadarFrame> frames,
+      Map<String, String> frameFiles,
+    })?
   >
   _fetchManifest({required bool forceRefresh}) async {
     final raw = await _cache.getOrFetch(
@@ -165,18 +180,19 @@ class OperaRadarService extends RadarProvider {
 
   static ({
     LatLngBounds bounds,
-    DateTime latestObserved,
+    DateTime freshnessBase,
     List<RadarFrame> frames,
+    Map<String, String> frameFiles,
   })?
   _parseManifest(Map<String, dynamic> data) {
     final rawFrames = data['frames'];
     if (rawFrames is! List || rawFrames.isEmpty) return null;
 
     final bounds = _parseBounds(data['bounds']);
-    final parsedLatest = _parseUtc(data['latestObserved']);
+    final declaredLatest = _parseUtc(data['latestObserved']);
 
     final observed = <({DateTime time, String file})>[];
-    final forecast = <({DateTime time, String file, DateTime? baseTime})>[];
+    final forecast = <({DateTime time, String file, DateTime baseTime})>[];
 
     for (final item in rawFrames) {
       if (item is! Map) continue;
@@ -187,11 +203,9 @@ class OperaRadarService extends RadarProvider {
       if (!_isValidFilename(file)) continue;
 
       if (kind == 'forecast') {
-        forecast.add((
-          time: time,
-          file: file,
-          baseTime: _parseUtc(item['baseTime']),
-        ));
+        final baseTime = _parseUtc(item['baseTime']);
+        if (baseTime == null) continue;
+        forecast.add((time: time, file: file, baseTime: baseTime));
       } else {
         observed.add((time: time, file: file));
       }
@@ -201,42 +215,74 @@ class OperaRadarService extends RadarProvider {
     observed.sort((a, b) => a.time.compareTo(b.time));
     forecast.sort((a, b) => a.time.compareTo(b.time));
 
-    final latestObserved =
-        parsedLatest ??
-        (observed.isNotEmpty ? observed.last.time : forecast.first.baseTime) ??
-        forecast.first.time;
+    // Judge freshness from the frames themselves (newest observed frame or
+    // forecast baseTime, whichever is later) so a stale manifest can never be
+    // masked by a newer declared `latestObserved` field.
+    DateTime? actualLatest;
+    if (observed.isNotEmpty) {
+      actualLatest = observed.last.time;
+    }
+    for (final entry in forecast) {
+      if (actualLatest == null || entry.baseTime.isAfter(actualLatest)) {
+        actualLatest = entry.baseTime;
+      }
+    }
+    if (actualLatest == null) return null;
+    final freshnessBase =
+        declaredLatest != null && declaredLatest.isBefore(actualLatest)
+        ? declaredLatest
+        : actualLatest;
 
     // Align observed frames to the 10-minute map cadence anchored at
-    // latestObserved so observed and +10m..+120m forecast steps stay evenly
-    // spaced even when latestObserved falls on an :x5 minute.
+    // actualLatest so observed and +10m..+120m forecast steps stay evenly
+    // spaced even when actualLatest falls on an :x5 minute.
     const stepMinutes = KnmiRadarConstants.mapFrameIntervalMinutes;
     final selectedObserved = forecast.isEmpty
         ? observed
         : [
             for (final entry in observed)
-              if (latestObserved.difference(entry.time).inMinutes %
-                      stepMinutes ==
+              if (actualLatest.difference(entry.time).inMinutes % stepMinutes ==
                   0)
                 entry,
           ];
 
-    final frames = <RadarFrame>[
-      for (final entry in selectedObserved)
-        RadarFrame(
-          frameId: '$frameIdPrefix${entry.file}',
-          time: entry.time,
-          issuedAt: entry.time,
-        ),
-      for (final entry in forecast)
-        RadarFrame(
-          frameId: '$frameIdPrefix${entry.file}',
-          time: entry.time,
-          issuedAt: entry.baseTime ?? latestObserved,
-        ),
-    ]..sort((a, b) => a.time.compareTo(b.time));
+    final frameFiles = <String, String>{};
+    final framesById = <String, RadarFrame>{};
 
-    return (bounds: bounds, latestObserved: latestObserved, frames: frames);
+    for (final entry in selectedObserved) {
+      final id = _frameIdForTime(entry.time);
+      frameFiles[id] = entry.file;
+      framesById[id] = RadarFrame(
+        frameId: id,
+        time: entry.time,
+        issuedAt: entry.time,
+      );
+    }
+    for (final entry in forecast) {
+      final id = _frameIdForTime(entry.time);
+      // Do not overwrite an observed frame at the same timestamp.
+      if (framesById.containsKey(id)) continue;
+      frameFiles[id] = entry.file;
+      framesById[id] = RadarFrame(
+        frameId: id,
+        time: entry.time,
+        issuedAt: entry.baseTime,
+      );
+    }
+
+    final frames = framesById.values.toList()
+      ..sort((a, b) => a.time.compareTo(b.time));
+
+    return (
+      bounds: bounds,
+      freshnessBase: freshnessBase,
+      frames: frames,
+      frameFiles: frameFiles,
+    );
   }
+
+  static String _frameIdForTime(DateTime time) =>
+      '$frameIdPrefix${time.toIso8601String().split('.').first}Z';
 
   static bool _isValidFilename(String name) =>
       _validFilename.hasMatch(name) && !name.contains('..');

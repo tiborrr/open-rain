@@ -182,3 +182,46 @@ test "synthetic tiled AdobeDeflate float32 TIFF parses and reprojects" {
     assert dbz_quant_to_palette(out[0]) == 4
     assert dbz_quant_to_palette(out[1]) == 0
 }
+
+test "forecast base filename parser and grace pruning retain recent forecast bases" {
+    let parsed = parse_forecast_base_epoch("20261227T2100Z+010m.png")
+    assert parsed is .Some(_)
+    assert parse_forecast_base_epoch("20261227T2100Z.png") is .None
+    assert parse_forecast_base_epoch("frames.json") is .None
+
+    let (_, base_old) = parse_opera_stamp("20261227T2030")?
+    let (_, base_recent) = parse_opera_stamp("20261227T2100")?
+    let (_, base_now) = parse_opera_stamp("20261227T2105")?
+
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/out")?
+        std.sys.Fs.write_atomic("/out/20261227T2030Z+010m.png", [1, 2, 3])?
+        std.sys.Fs.write_atomic("/out/20261227T2100Z+010m.png", [1, 2, 3])?
+        std.sys.Fs.write_atomic("/out/20261227T2105Z+010m.png", [1, 2, 3])?
+
+        let keep: Set<str> = Set.new()
+        keep.insert("20261227T2105Z+010m.png")
+        let removed = prune_old_pngs("/out", keep, base_now - 1200)
+        assert removed == 1
+        assert !(std.sys.Fs.exists("/out/20261227T2030Z+010m.png")?)
+        assert std.sys.Fs.exists("/out/20261227T2100Z+010m.png")?
+        assert std.sys.Fs.exists("/out/20261227T2105Z+010m.png")?
+        assert base_recent > base_old
+    }
+}
+
+test "validate_opera_meta rejects unexpected grid dimensions" {
+    let bad = TiffMeta {
+        width: 1900,
+        height: 2200,
+        samples_per_pixel: 2,
+        tile_width: 512,
+        tile_height: 512,
+        tile_offsets: [0],
+        tile_counts: [0],
+        laea: opera_default_laea(),
+        has_laea: true,
+    }
+    let res = try validate_opera_meta(bad)
+    assert res.is_err()
+}

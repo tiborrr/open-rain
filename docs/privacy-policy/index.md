@@ -12,8 +12,8 @@ Vragen over privacy: Tibor Casteleijn, `tiborcasteleijn [at] gmail [dot] com`.
 ### In het kort
 
 - De app heeft geen account, geen advertenties, geen analytics en geen tracking cookies.
-- De app stuurt ons geen gegevens: hij haalt het weer rechtstreeks op bij de diensten hieronder.
-- Je locatie gaat alleen naar de diensten hieronder, om het weer op die plek te tonen.
+- De app stuurt geen locatie- of persoonsgegevens naar ons: hij haalt het weer op bij de diensten hieronder. Voor het Verenigd Koninkrijk en Ierland haalt hij statische radarbeelden op van onze eigen server (via Cloudflare), die je IP-adres alleen verwerkt om het bestand te leveren en niet opslaat.
+- Je locatie gaat alleen naar de diensten hieronder waarbij dat staat vermeld, om het weer op die plek te tonen.
 
 ### Gegevens op je apparaat
 
@@ -43,7 +43,7 @@ De website plaatst geen cookies, gebruikt geen analytics en laadt niets van ande
 
 ### Je rechten
 
-Je hebt recht op inzage, correctie en verwijdering van je persoonsgegevens. Omdat wij geen gegevens van app-gebruikers ontvangen, kunnen wij die niet inzien of verwijderen; dat doe je op je apparaat. Mail je ons, dan gebruiken wij je bericht alleen om je te antwoorden. Je kunt een klacht indienen bij de [Autoriteit Persoonsgegevens](https://autoriteitpersoonsgegevens.nl/).
+Je hebt recht op inzage, correctie en verwijdering van je persoonsgegevens. Omdat wij geen gebruikersgegevens of bezoekerslogboeken bewaren, kunnen wij die niet inzien of verwijderen; gegevens op je telefoon wis je op je apparaat zelf. Mail je ons, dan gebruiken wij je bericht alleen om je te antwoorden. Je kunt een klacht indienen bij de [Autoriteit Persoonsgegevens](https://autoriteitpersoonsgegevens.nl/).
 
 ---
 
@@ -55,8 +55,8 @@ Questions about privacy: Tibor Casteleijn, `tiborcasteleijn [at] gmail [dot] com
 ### In short
 
 - The app has no account, no advertising, no analytics and no tracking cookies.
-- The app sends us no data: it gets the weather straight from the services below.
-- Your location goes only to the services below, to show the weather there.
+- The app sends us no location or personal data: it fetches weather from the services below. For the United Kingdom and Ireland it downloads static radar images from our server (via Cloudflare), which processes your IP address only to deliver the file and does not log it.
+- Your location goes only to the services listed below that need it, to show the weather there.
 
 ### Data on your device
 
@@ -86,4 +86,4 @@ The website sets no cookies, uses no analytics and loads nothing from other site
 
 ### Your rights
 
-You have the right to access, correct and delete your personal data. We receive no data about app users, so we cannot look it up or delete it; you do that on your device. If you email us, we use your message only to answer you. You can file a complaint with the [Dutch Data Protection Authority](https://autoriteitpersoonsgegevens.nl/en).
+You have the right to access, correct and delete your personal data. Because we keep no user records or visitor logs, we cannot look up or delete your data; you clear app data on your own device. If you email us, we use your message only to answer you. You can file a complaint with the [Dutch Data Protection Authority](https://autoriteitpersoonsgegevens.nl/en).

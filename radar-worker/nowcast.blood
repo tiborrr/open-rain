@@ -65,6 +65,7 @@ priv fn block_sad(
 ) -> (i64, i64) {
     let sad: i64 = 0
     let active: i64 = 0
+    let samples: i64 = 0
     // Stride by 2 inside the 32x32 window for 4x speed with negligible accuracy loss.
     let y0 = cy - HALF_WIN
     let y1 = cy + HALF_WIN
@@ -82,6 +83,7 @@ priv fn block_sad(
                 if x >= 0 && x < dw && px >= 0 && px < dw {
                     let cv = curr[curr_row + x.to_u64()].to_i64()
                     let pv = prev[prev_row + px.to_u64()].to_i64()
+                    samples += 1
                     if cv > 0 || pv > 0 {
                         active += 1
                     }
@@ -93,7 +95,10 @@ priv fn block_sad(
         }
         y += 2
     }
-    (sad, active)
+    // Normalize by overlapping sample count (scaled to a full 16x16 = 256-sample window)
+    // so edge blocks are not biased toward shifts with smaller overlap.
+    let norm_sad = if samples >= 32 { (sad * 256) / samples } else { 1000000000 }
+    (norm_sad, active)
 }
 
 priv fn parabolic_offset(c_minus: f32, c_zero: f32, c_plus: f32) -> f32 {

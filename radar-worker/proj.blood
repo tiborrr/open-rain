@@ -20,6 +20,13 @@ pub const UK_NORTH_M: i64 = 8670316
 pub const UK_WIDTH: u64 = 896
 pub const UK_HEIGHT: u64 = 1428
 
+// Padding (in output pixels, ~160 km on each side) used during optical-flow
+// advection so rain entering from outside the cropped UK+IE box is never
+// artificially dried out near the edges.
+pub const PAD_PX: u64 = 160
+pub const PADDED_WIDTH: u64 = UK_WIDTH + PAD_PX * 2
+pub const PADDED_HEIGHT: u64 = UK_HEIGHT + PAD_PX * 2
+
 pub struct LaeaParams {
     pub lat0_deg: f64,
     pub lon0_deg: f64,
@@ -236,4 +243,17 @@ pub fn build_lut(
         min_row: min_row,
         max_row: max_row,
     }
+}
+
+// Build a padded Web Mercator LUT around UK & Ireland whose center [PAD_PX..PAD_PX+UK_WIDTH,
+// PAD_PX..PAD_PX+UK_HEIGHT] matches the exact UK_WEST_M..UK_EAST_M / UK_SOUTH_M..UK_NORTH_M grid.
+pub fn build_padded_uk_lut(c: LaeaConstants) -> ReprojectLut {
+    let dx = (UK_EAST_M - UK_WEST_M).to_f64() / UK_WIDTH.to_f64()
+    let dy = (UK_NORTH_M - UK_SOUTH_M).to_f64() / UK_HEIGHT.to_f64()
+    let pad_f = PAD_PX.to_f64()
+    let pad_west = std.f64.round(UK_WEST_M.to_f64() - pad_f * dx).to_i64()
+    let pad_east = std.f64.round(UK_EAST_M.to_f64() + pad_f * dx).to_i64()
+    let pad_south = std.f64.round(UK_SOUTH_M.to_f64() - pad_f * dy).to_i64()
+    let pad_north = std.f64.round(UK_NORTH_M.to_f64() + pad_f * dy).to_i64()
+    build_lut(c, pad_west, pad_south, pad_east, pad_north, PADDED_WIDTH, PADDED_HEIGHT)
 }
