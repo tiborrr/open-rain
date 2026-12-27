@@ -73,9 +73,14 @@ class OperaRadarService extends RadarProvider {
       frame.frameId.startsWith(frameIdPrefix);
 
   /// United Kingdom and Ireland where EUMETNET OPERA has live radar coverage
-  /// (excludes Shetland above 59.5°N where OPERA reports missing data).
+  /// (excludes Shetland above 59.5°N and far south-west Ireland west of
+  /// 9.3°W south of 52.5°N where OPERA reports missing data).
   static bool coversUkAndIreland(double lat, double lon) =>
-      lat >= 49.0 && lat <= 59.5 && lon >= -11.0 && lon <= 2.5;
+      lat >= 49.0 &&
+      lat <= 59.5 &&
+      lon >= -11.0 &&
+      lon <= 2.5 &&
+      !(lat < 52.5 && lon < -9.3);
 
   @override
   bool covers(double lat, double lon) => coversUkAndIreland(lat, lon);

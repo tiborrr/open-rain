@@ -13,8 +13,8 @@ A tiny, zero-dependency [Blood](https://blood-lang.org) native binary that turns
 ## Footprint
 
 - **Binary size:** ~800 KB standalone native executable (no Python, GDAL, NumPy, or OpenCV).
-- **Peak memory:** ~16–25 MiB RSS during cold start (12 live downloads + 12 optical-flow forecasts + 24 PNGs); runs comfortably inside a `64m` container limit.
-- **Cold start:** ~3.6 s for 24 frames; steady-state 5-minute update: ~350 ms.
+- **Live memory:** ~31 MiB RSS steady-state with the 160 km-padded advection grid (`1216×1748`), running inside a `96m` container limit (`docker-compose.radar.yml`).
+- **Throughput:** ~8.6 s warm restart / ~3.4 s per 5-minute update (1 new GeoTIFF + 12 padded optical-flow forecast PNGs).
 - **TLS:** Shells out to system `curl` (`std.sys.Process`) instead of Blood's unaudited pre-alpha TLS stack.
 
 ## Local development

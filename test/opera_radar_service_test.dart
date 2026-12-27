@@ -236,6 +236,7 @@ void main() {
     expect(service.covers(53.3498, -6.2603), isTrue); // Dublin
     expect(service.covers(55.9533, -3.1883), isTrue); // Edinburgh
     expect(service.covers(60.15, -1.15), isFalse); // Shetland (missing data)
+    expect(service.covers(52.06, -9.51), isFalse); // Killarney (missing data)
     expect(service.covers(40.71, -74.01), isFalse); // New York
     expect(service.covers(9.06, 7.49), isFalse); // Abuja
 
