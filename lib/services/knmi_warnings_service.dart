@@ -9,11 +9,12 @@ import '../providers/warnings_provider.dart';
 import '../utils/cache_store.dart';
 import 'knmi_warnings_parser.dart';
 
-/// Fetches official KNMI weather warnings (Code yellow, orange, red) via the
-/// public EUMETNET MeteoAlarm CAP v1.2 Atom feed for the Netherlands.
+/// Fetches official weather warnings (KNMI in the Netherlands, Met Office and
+/// Environment Agency in the United Kingdom) via the public EUMETNET
+/// MeteoAlarm CAP v1.2 Atom feeds.
 ///
-/// The feed covers the entire Netherlands in one cache entry, so coordinates
-/// are never sent to MeteoAlarm and switching Dutch cities requires no extra
+/// Each country feed is stored in one cache entry, so coordinates are never
+/// sent to MeteoAlarm and switching cities within a country requires no extra
 /// network requests.
 class KnmiWarningsService implements WeatherWarningsProvider {
   KnmiWarningsService({
@@ -29,7 +30,12 @@ class KnmiWarningsService implements WeatherWarningsProvider {
     'https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-netherlands',
   );
 
-  static const String _cacheKey = 'knmi_warnings_nl_v1';
+  /// Official public MeteoAlarm Atom index for UK Met Office / Environment
+  /// Agency CAP alerts.
+  static final Uri ukFeedUri = Uri.parse(
+    'https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-united-kingdom',
+  );
+
   static const Duration _timeout = Duration(seconds: 15);
 
   /// Cached warning snapshots older than this are dropped in case a warning
@@ -38,6 +44,23 @@ class KnmiWarningsService implements WeatherWarningsProvider {
 
   /// Safety cap on individual CAP alert fetches per refresh.
   static const int _maxAlertsToFetch = 30;
+
+  static final List<_WarningRegion> _regions = [
+    _WarningRegion(
+      feedUri: feedUri,
+      cacheKey: 'knmi_warnings_nl_v1',
+      defaultIssuer: 'KNMI',
+      allowedWebHosts: const {'knmi.nl'},
+      covers: coversNetherlands,
+    ),
+    _WarningRegion(
+      feedUri: ukFeedUri,
+      cacheKey: 'warnings_uk_v1',
+      defaultIssuer: 'Met Office',
+      allowedWebHosts: const {'metoffice.gov.uk', 'gov.uk'},
+      covers: coversUnitedKingdom,
+    ),
+  ];
 
   final http.Client _client;
   final CacheStore _cache;
@@ -48,6 +71,18 @@ class KnmiWarningsService implements WeatherWarningsProvider {
   static bool coversNetherlands(double lat, double lon) =>
       lat >= 50.7 && lat <= 53.7 && lon >= 2.2 && lon <= 7.3;
 
+  /// Coarse bounding box for the United Kingdom (Great Britain and Northern
+  /// Ireland, including London), disjoint from [coversNetherlands].
+  static bool coversUnitedKingdom(double lat, double lon) =>
+      lat >= 49.8 && lat <= 60.9 && lon >= -8.7 && lon <= 1.8;
+
+  static _WarningRegion? _regionFor(double lat, double lon) {
+    for (final region in _regions) {
+      if (region.covers(lat, lon)) return region;
+    }
+    return null;
+  }
+
   void close() => _client.close();
 
   @override
@@ -55,9 +90,10 @@ class KnmiWarningsService implements WeatherWarningsProvider {
     required double lat,
     required double lon,
   }) async {
-    if (_isWeb || !coversNetherlands(lat, lon)) return const [];
+    final region = _isWeb ? null : _regionFor(lat, lon);
+    if (region == null) return const [];
     try {
-      final cached = await _cache.readStaleDated(_cacheKey);
+      final cached = await _cache.readStaleDated(region.cacheKey);
       if (cached == null) return const [];
       return _matchSnapshot(cached, lat: lat, lon: lon);
     } catch (e) {
@@ -72,23 +108,27 @@ class KnmiWarningsService implements WeatherWarningsProvider {
     required double lon,
     bool forceRefresh = false,
   }) async {
-    if (_isWeb || !coversNetherlands(lat, lon)) return const [];
+    final region = _isWeb ? null : _regionFor(lat, lon);
+    if (region == null) return const [];
     try {
-      final previous = await _cache.readStaleDated(_cacheKey);
+      final previous = await _cache.readStaleDated(region.cacheKey);
       var hadPartialFailure = false;
       final cached = await _cache.getOrFetchDated(
-        key: _cacheKey,
+        key: region.cacheKey,
         forceRefresh: forceRefresh,
         expiresAt: CacheExpiration.alignedNext(10, 1),
         fetch: () async {
-          final result = await _fetchAllAlerts(_indexCachedEntries(previous));
+          final result = await _fetchAllAlerts(
+            region,
+            _indexCachedEntries(previous),
+          );
           hadPartialFailure = result.hadFailure;
           return result.entries;
         },
       );
       // Retry missing alerts on the next load instead of waiting 10 minutes.
       if (hadPartialFailure) {
-        await _cache.write(_cacheKey, cached.data, clock.now());
+        await _cache.write(region.cacheKey, cached.data, clock.now());
       }
       return _matchSnapshot(cached, lat: lat, lon: lon);
     } catch (e) {
@@ -98,9 +138,12 @@ class KnmiWarningsService implements WeatherWarningsProvider {
   }
 
   Future<({List<Map<String, dynamic>> entries, bool hadFailure})>
-      _fetchAllAlerts(Map<String, Map<String, dynamic>> previousByUrl) async {
+  _fetchAllAlerts(
+    _WarningRegion region,
+    Map<String, Map<String, dynamic>> previousByUrl,
+  ) async {
     final nowUtc = clock.now().toUtc();
-    final feedResponse = await _client.get(feedUri).timeout(_timeout);
+    final feedResponse = await _client.get(region.feedUri).timeout(_timeout);
     if (feedResponse.statusCode != 200) {
       throw Exception('MeteoAlarm feed HTTP ${feedResponse.statusCode}');
     }
@@ -120,7 +163,7 @@ class KnmiWarningsService implements WeatherWarningsProvider {
     }
 
     final outcomes = await Future.wait([
-      for (final uri in capUris) _fetchSingleAlert(uri),
+      for (final uri in capUris) _fetchSingleAlert(uri, region),
     ]);
 
     var hadSuccess = false;
@@ -155,7 +198,7 @@ class KnmiWarningsService implements WeatherWarningsProvider {
   }
 
   /// Fetches and parses one CAP alert without aborting sibling downloads.
-  Future<_CapOutcome> _fetchSingleAlert(Uri uri) async {
+  Future<_CapOutcome> _fetchSingleAlert(Uri uri, _WarningRegion region) async {
     try {
       final response = await _client.get(uri).timeout(_timeout);
       if (response.statusCode == 404 || response.statusCode == 410) {
@@ -168,7 +211,11 @@ class KnmiWarningsService implements WeatherWarningsProvider {
         return const _CapFailed();
       }
       try {
-        final alert = KnmiWarningsParser.parseCapAlert(response.body);
+        final alert = KnmiWarningsParser.parseCapAlert(
+          response.body,
+          allowedWebHosts: region.allowedWebHosts,
+          defaultIssuer: region.defaultIssuer,
+        );
         return alert == null ? const _CapGone() : _CapLoaded(alert);
       } catch (e) {
         debugPrint('KnmiWarningsService: failed to parse CAP $uri: $e');
@@ -247,6 +294,22 @@ class KnmiWarningsService implements WeatherWarningsProvider {
       });
     return warnings;
   }
+}
+
+class _WarningRegion {
+  const _WarningRegion({
+    required this.feedUri,
+    required this.cacheKey,
+    required this.defaultIssuer,
+    required this.allowedWebHosts,
+    required this.covers,
+  });
+
+  final Uri feedUri;
+  final String cacheKey;
+  final String defaultIssuer;
+  final Set<String> allowedWebHosts;
+  final bool Function(double lat, double lon) covers;
 }
 
 sealed class _CapOutcome {

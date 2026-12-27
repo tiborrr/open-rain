@@ -132,7 +132,7 @@ class KnmiWarningText {
       Object.hash(event, headline, description, instruction, areaName);
 }
 
-/// An official KNMI weather warning active or upcoming at a location.
+/// An official weather warning active or upcoming at a location.
 @immutable
 class KnmiWarning {
   const KnmiWarning({
@@ -144,6 +144,7 @@ class KnmiWarning {
     required this.texts,
     this.hasExplicitEnd = true,
     this.webUrl,
+    this.issuer,
   });
 
   final String id;
@@ -160,11 +161,21 @@ class KnmiWarning {
   /// 24-hour message expiry (`sent + 24h`) rather than an announced end time.
   final bool hasExplicitEnd;
 
-  /// Official KNMI texts keyed by 2-letter lowercase language code (`'nl'`, `'en'`).
+  /// Official texts keyed by 2-letter lowercase language code (`'nl'`, `'en'`).
   final Map<String, KnmiWarningText> texts;
 
-  /// Validated link to the official KNMI warning page, if provided.
+  /// Validated link to the official warning page, if provided.
   final String? webUrl;
+
+  /// Issuing agency (for example `'KNMI'`, `'Met Office'`, `'Environment Agency'`).
+  /// `null` defaults to `'KNMI'` for backwards compatibility.
+  final String? issuer;
+
+  /// Human-readable issuing agency label shown on the warning card.
+  String get displayIssuer => issuer ?? 'KNMI';
+
+  /// Whether this warning was issued by KNMI (uses Dutch Code yellow/orange/red).
+  bool get isKnmi => issuer == null || issuer == 'KNMI';
 
   /// Whether the warning is currently in effect at [nowUtc].
   bool isActiveAt(DateTime nowUtc) =>
@@ -213,7 +224,8 @@ class KnmiWarning {
           expires == other.expires &&
           hasExplicitEnd == other.hasExplicitEnd &&
           mapEquals(texts, other.texts) &&
-          webUrl == other.webUrl;
+          webUrl == other.webUrl &&
+          issuer == other.issuer;
 
   @override
   int get hashCode => Object.hash(
@@ -225,5 +237,6 @@ class KnmiWarning {
     hasExplicitEnd,
     Object.hashAllUnordered(texts.entries.map((e) => Object.hash(e.key, e.value))),
     webUrl,
+    issuer,
   );
 }

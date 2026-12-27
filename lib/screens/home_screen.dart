@@ -103,12 +103,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   List<RadarFrame> _syncedFrames = const [];
 
-  /// Radar frames arrive after the dashboard is already showing, once KNMI
-  /// has answered. Hand new ones to the animation as they come, and clear the
-  /// animation only when switching locations (when weatherData is cleared).
+  /// Radar frames arrive after the dashboard is already showing, once the
+  /// radar provider has answered. Hand new ones to the animation as they come,
+  /// keeping previous frames only while a reload is still in flight.
   void _syncRadarFrames() {
-    final frames = _viewModel?.radarFrames ?? const <RadarFrame>[];
-    if (frames.isEmpty && _viewModel?.weatherData != null) return;
+    final vm = _viewModel;
+    final frames = vm?.radarFrames ?? const <RadarFrame>[];
+    if (frames.isEmpty && vm?.weatherData != null && vm?.isRadarLoading == true) {
+      return;
+    }
     if (listEquals(frames, _syncedFrames)) return;
     _syncedFrames = frames;
     _radarController.updateFrames(frames, now: clock.now());
@@ -262,6 +265,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       null => null,
     };
     final refreshing = vm.loadDashboard.running || vm.isUserRefreshPending;
+    final radarProvider = context.read<RadarProvider>();
+    final hasPointNowcast = radarProvider.hasPointNowcast(
+      weather.current.lat,
+      weather.current.lon,
+    );
 
     return RefreshIndicator(
       onRefresh: vm.refresh,
@@ -285,19 +293,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             RainOutlookCard(
               weather: weather,
               units: vm.units,
-              isRadarLoading:
-                  vm.isRadarLoading &&
-                  KnmiRadarConstants.covers(
-                    weather.current.lat,
-                    weather.current.lon,
-                  ),
+              isRadarLoading: vm.isRadarLoading && hasPointNowcast,
             ),
             const SizedBox(height: 12),
             RadarMap(
               lat: weather.current.lat,
               lon: weather.current.lon,
               controller: _radarController,
-              provider: context.read<RadarProvider>(),
+              provider: radarProvider,
               isLoading: vm.isRadarLoading && vm.radarFrames.isEmpty,
               utcOffset: weather.utcOffset,
               units: vm.units,
@@ -311,6 +314,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               localNow: weather.localNow,
               utcOffset: weather.utcOffset,
               isRadarLoading: vm.isRadarLoading,
+              hasPointNowcast: hasPointNowcast,
+              radarPaletteOf: (frame) =>
+                  radarProvider.getLayerConfig(frame).legendPalette,
               outlookTitle: weatherOutlookTitle(context, weather),
             ),
             if (_buildAlertsOffer(context, vm) case final offer?) ...[

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/domain/models/radar_frame.dart';
 import 'package:flutter_weather/domain/models/radar_layer_config.dart';
@@ -95,6 +96,8 @@ class _OpenMeteoWithMinutely implements WeatherRepository {
 class _KnmiStyleRadar extends RadarProvider {
   @override
   Future<Result<List<RadarFrame>>> fetchRadarFrames({
+    double? lat,
+    double? lon,
     bool forceRefresh = false,
   }) async => Result.ok([
     RadarFrame(
@@ -140,10 +143,16 @@ class _DelayedRadar extends _KnmiStyleRadar {
 
   @override
   Future<Result<List<RadarFrame>>> fetchRadarFrames({
+    double? lat,
+    double? lon,
     bool forceRefresh = false,
   }) async {
     await gate.future;
-    return super.fetchRadarFrames(forceRefresh: forceRefresh);
+    return super.fetchRadarFrames(
+      lat: lat,
+      lon: lon,
+      forceRefresh: forceRefresh,
+    );
   }
 }
 
@@ -388,4 +397,52 @@ void main() {
     await vm.setManualLocation(51, 4, 'Elsewhere');
     expect(vm.weatherData!.minutely.isRadar, isFalse);
   });
+
+  test('clears stale radar frames after outage exceeds freshness window', () async {
+    final t0 = DateTime.utc(2026, 12, 27, 14, 20);
+    var returnFrames = true;
+    final radar = _ToggleRadar(() => returnFrames ? [
+      RadarFrame(frameId: 'rv:/v2/radar/a', time: t0, issuedAt: t0),
+    ] : const []);
+    final vm = HomeViewModel(
+      nowcastService: PrecipitationNowcastService(
+        radarProvider: radar,
+        weatherProvider: _OpenMeteoWithMinutely(),
+      ),
+      locationProvider: _FixedLocationProvider(),
+      radarProvider: radar,
+    );
+
+    await withClock(Clock.fixed(t0), () async {
+      await vm.loadDashboard.execute(
+        const LocationSelection(lat: 51.50853, lon: -0.12574, name: 'London'),
+      );
+      await pumpEventQueue();
+      expect(vm.radarFrames, hasLength(1));
+    });
+
+    // Outage 35 minutes later: stale frame must be cleared instead of staying.
+    returnFrames = false;
+    await withClock(Clock.fixed(t0.add(const Duration(minutes: 35))), () async {
+      await vm.poll();
+      await pumpEventQueue();
+      expect(vm.radarFrames, isEmpty);
+    });
+  });
+}
+
+class _ToggleRadar extends RadarProvider {
+  _ToggleRadar(this._frames);
+  final List<RadarFrame> Function() _frames;
+
+  @override
+  Future<Result<List<RadarFrame>>> fetchRadarFrames({
+    double? lat,
+    double? lon,
+    bool forceRefresh = false,
+  }) async => Result.ok(_frames());
+
+  @override
+  RadarLayerConfig getLayerConfig(RadarFrame frame) =>
+      RadarLayerConfig.tiles('https://example/{z}/{x}/{y}.png');
 }

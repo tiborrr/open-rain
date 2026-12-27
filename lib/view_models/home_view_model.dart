@@ -237,9 +237,17 @@ class HomeViewModel extends ChangeNotifier {
   Future<void> pollIfIncomplete() async {
     final weather = _weatherData;
     if (weather == null) return poll();
-    final lacksRadar =
+    final lat = weather.current.lat;
+    final lon = weather.current.lon;
+    final lacksSeries =
         !weather.minutely.isRadar &&
-        KnmiRadarConstants.covers(weather.current.lat, weather.current.lon);
+        (_radarProvider?.hasPointNowcast(lat, lon) ??
+            KnmiRadarConstants.covers(lat, lon));
+    final lacksFrames =
+        _radarFrames.isEmpty &&
+        (_radarProvider?.covers(lat, lon) ??
+            KnmiRadarConstants.covers(lat, lon));
+    final lacksRadar = lacksSeries || lacksFrames;
     final lastLoad = _lastLoadAt;
     if (!lacksRadar ||
         _isRadarLoading ||
@@ -512,6 +520,16 @@ class HomeViewModel extends ChangeNotifier {
             showPlace();
             if (nowcast.frames.isNotEmpty) {
               _radarFrames = nowcast.frames;
+            } else if (!nowcast.isRadarLoading && _radarFrames.isNotEmpty) {
+              final nowUtc = clock.now().toUtc();
+              final staleOrWrongProvider = _radarFrames.any(
+                (f) =>
+                    nowUtc.difference(f.issuedAt) > RadarFreshness.maxAge ||
+                    !(_radarProvider?.ownsFrame(f, lat, lon) ?? true),
+              );
+              if (staleOrWrongProvider) {
+                _radarFrames = const [];
+              }
             }
             _weatherData = nowcast.weather;
             _loadFailed = isStillOld;

@@ -47,7 +47,7 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
-  test('skips network outside the Netherlands and on web', () async {
+  test('skips network outside covered countries and on web', () async {
     var calls = 0;
     final client = MockClient((_) async {
       calls++;
@@ -55,15 +55,86 @@ void main() {
     });
 
     final service = KnmiWarningsService(httpClient: client, isWeb: false);
-    // London
-    expect(await service.fetchWarnings(lat: 51.5074, lon: -0.1278), isEmpty);
+    // Paris
+    expect(await service.fetchWarnings(lat: 48.8566, lon: 2.3522), isEmpty);
     // New York
     expect(await service.fetchWarnings(lat: 40.7128, lon: -74.0060), isEmpty);
     expect(calls, 0);
 
     final webService = KnmiWarningsService(httpClient: client, isWeb: true);
     expect(await webService.fetchWarnings(lat: 52.09, lon: 5.12), isEmpty);
+    expect(await webService.fetchWarnings(lat: 51.5074, lon: -0.1278), isEmpty);
     expect(calls, 0);
+  });
+
+  test('fetches official UK Met Office warnings for London via MeteoAlarm UK', () async {
+    final now = DateTime.utc(2026, 12, 27, 12);
+    var ukFeedCalls = 0;
+    const londonPoly = '51.28,-0.52 51.28,0.34 51.70,0.34 51.70,-0.52 51.28,-0.52';
+
+    final client = MockClient((request) async {
+      if (request.url == KnmiWarningsService.ukFeedUri) {
+        ukFeedCalls++;
+        return http.Response('''<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+  <entry>
+    <cap:status>Actual</cap:status>
+    <cap:severity>Severe</cap:severity>
+    <link type="application/cap+xml" href="https://feeds.meteoalarm.org/api/v1/warnings/feeds-united-kingdom/uk-amber"/>
+  </entry>
+</feed>''', 200);
+      }
+      if (request.url.pathSegments.last == 'uk-amber') {
+        return http.Response('''<?xml version="1.0" encoding="utf-8"?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>uk-amber-1</identifier>
+  <status>Actual</status>
+  <msgType>Alert</msgType>
+  <scope>Public</scope>
+  <info>
+    <language>en-GB</language>
+    <onset>2026-12-27T11:00:00Z</onset>
+    <expires>2026-12-27T18:00:00Z</expires>
+    <senderName>UK Met Office</senderName>
+    <headline>Heavy rain across London</headline>
+    <description>Persistent heavy rain may cause travel disruption.</description>
+    <web>https://www.metoffice.gov.uk/weather/warnings-and-advice/uk-warnings</web>
+    <parameter>
+      <valueName>awareness_level</valueName>
+      <value>3; amber; Severe</value>
+    </parameter>
+    <parameter>
+      <valueName>awareness_type</valueName>
+      <value>10; Rain</value>
+    </parameter>
+    <area>
+      <areaDesc>London &amp; South East England</areaDesc>
+      <polygon>$londonPoly</polygon>
+    </area>
+  </info>
+</alert>''', 200);
+      }
+      return http.Response('Not found', 404);
+    });
+
+    await withClock(Clock.fixed(now), () async {
+      final service = KnmiWarningsService(httpClient: client, isWeb: false);
+      final london = await service.fetchWarnings(lat: 51.5074, lon: -0.1278);
+      expect(london, hasLength(1));
+      expect(london.single.id, 'uk-amber-1');
+      expect(london.single.displayIssuer, 'Met Office');
+      expect(london.single.isKnmi, isFalse);
+      expect(
+        london.single.webUrl,
+        'https://www.metoffice.gov.uk/weather/warnings-and-advice/uk-warnings',
+      );
+      expect(ukFeedCalls, 1);
+
+      // Switching to Edinburgh reuses the UK cache with 0 extra requests.
+      final edinburgh = await service.fetchWarnings(lat: 55.9533, lon: -3.1883);
+      expect(edinburgh, isEmpty);
+      expect(ukFeedCalls, 1);
+    });
   });
 
   test('caches NL snapshot across cities and sorts by severity then active', () async {

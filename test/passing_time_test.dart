@@ -9,6 +9,7 @@ import 'package:flutter_weather/screens/home_screen.dart';
 import 'package:flutter_weather/services/rain_notification_service.dart';
 import 'package:flutter_weather/utils/rain_intensity_scale.dart';
 import 'package:flutter_weather/view_models/home_view_model.dart';
+import 'package:flutter_weather/widgets/attribution_footer.dart';
 import 'package:flutter_weather/widgets/current_conditions_card.dart';
 import 'package:flutter_weather/widgets/knmi_warning_card.dart';
 import 'package:flutter_weather/widgets/rain_outlook_card.dart';
@@ -69,6 +70,37 @@ void main() {
       await closeWholeApp(tester);
     });
   }
+
+  testWidgets('the page stays right for an hour in London', (tester) async {
+    setUpWholeApp(place: london, name: 'London');
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 4000);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      CannedApp(
+        CannedWeather.thunderstorm,
+        rainNotifications: RainNotificationService(),
+      ),
+    );
+    await runFor(tester, const Duration(seconds: 5));
+    expect(find.byType(RainOutlookCard), findsOne);
+    expect(find.byIcon(Icons.play_arrow), findsOne);
+    expect(find.text('Amber warning'), findsOne);
+
+    for (var minutes = 0; minutes <= 60; minutes += 5) {
+      _expectSoundPage(
+        tester,
+        CannedWeather.thunderstorm,
+        'London $minutes minutes on',
+      );
+      await runFor(
+        tester,
+        const Duration(minutes: 5),
+        step: const Duration(seconds: 30),
+      );
+    }
+    await closeWholeApp(tester);
+  });
 }
 
 void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
@@ -104,8 +136,17 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
     reason: 'the rain chart starts at now, $when',
   );
 
-  // Labels that say rain for everything that falls.
-  final general = {l10n.currentRainLabel, l10n.rainAlertsOffer};
+  final footerTexts = find
+      .descendant(
+        of: find.byType(AttributionFooter),
+        matching: find.byType(Text),
+      )
+      .evaluate()
+      .map((e) => (e.widget as Text).data)
+      .whereType<String>()
+      .toSet();
+  // Labels that say rain for everything that falls, plus provider names.
+  final general = {l10n.currentRainLabel, l10n.rainAlertsOffer, ...footerTexts};
   final wrong = weather.fallsAs == CannedFall.snow ? 'rain' : 'snow';
   expect(
     texts.where(

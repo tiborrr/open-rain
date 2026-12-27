@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show ZLibCodec;
+import 'dart:io' show HttpDate, ZLibCodec;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -58,10 +58,23 @@ class CannedServer {
           'feeds.meteoalarm.org',
           '/feeds/meteoalarm-legacy-atom-netherlands',
         ) =>
-          _meteoAlarmFeed(),
+          _meteoAlarmFeed(uk: false),
+        (
+          'feeds.meteoalarm.org',
+          '/feeds/meteoalarm-legacy-atom-united-kingdom',
+        ) =>
+          _meteoAlarmFeed(uk: true),
         ('feeds.meteoalarm.org', final path)
             when path.startsWith('/api/v1/warnings/feeds-netherlands/') =>
-          _meteoAlarmCap(path),
+          _meteoAlarmCap(path, uk: false),
+        ('feeds.meteoalarm.org', final path)
+            when path.startsWith('/api/v1/warnings/feeds-united-kingdom/') =>
+          _meteoAlarmCap(path, uk: true),
+        ('api.rainviewer.com', '/public/weather-maps.json') =>
+          await _rainViewerMaps(),
+        ('tilecache.rainviewer.com', final path)
+            when path.startsWith('/v2/radar/') =>
+          await _rainViewerTile(path),
         _ => throw _BadRequest('No canned answer for $url'),
       };
     } on _BadRequest catch (e) {
@@ -471,16 +484,25 @@ class CannedServer {
     });
   }
 
-  // MeteoAlarm Netherlands feed carrying official KNMI CAP alerts.
+  // MeteoAlarm Netherlands (KNMI) & United Kingdom (Met Office) CAP feeds.
 
   /// Polygon around Utrecht: includes Utrecht (52.09, 5.12), excludes Groningen.
   static const _utrechtPolygon =
       '51.90000,4.85000 51.90000,5.55000 52.30000,5.55000 '
       '52.30000,4.85000 51.90000,4.85000';
 
-  http.Response _meteoAlarmFeed() {
+  /// Polygon around Greater London: includes London (51.51, -0.13), excludes Edinburgh.
+  static const _londonPolygon =
+      '51.28000,-0.52000 51.28000,0.34000 51.70000,0.34000 '
+      '51.70000,-0.52000 51.28000,-0.52000';
+
+  http.Response _meteoAlarmFeed({required bool uk}) {
     final warning = weather.knmiWarning;
     final updated = _wmsTime(_now);
+    final feedPath = uk ? 'feeds-united-kingdom' : 'feeds-netherlands';
+    final areaDesc = uk ? 'London &amp; South East England' : 'Utrecht';
+    final countryId = uk ? 'UK' : 'NL';
+    final idPrefix = uk ? '2.49.0.0.826.0.GB' : '2.49.0.0.528.0.NL';
     final entries = warning == null
         ? ''
         : () {
@@ -491,13 +513,13 @@ class CannedServer {
               _start.add(Duration(minutes: warning.expiresMinutes)),
             );
             final capUrl =
-                'https://feeds.meteoalarm.org/api/v1/warnings/feeds-netherlands/${warning.slug}';
-            // Mirror the real feed: one entry per language pointing to one CAP file.
+                'https://feeds.meteoalarm.org/api/v1/warnings/$feedPath/${warning.slug}';
+            final count = uk ? 1 : 2;
             return [
-              for (var i = 0; i < 2; i++)
+              for (var i = 0; i < count; i++)
                 '''
   <entry>
-    <cap:areaDesc>Utrecht</cap:areaDesc>
+    <cap:areaDesc>$areaDesc</cap:areaDesc>
     <cap:event>${warning.eventEn}</cap:event>
     <cap:sent>$updated</cap:sent>
     <cap:onset>$onset</cap:onset>
@@ -506,7 +528,7 @@ class CannedServer {
     <cap:scope>Public</cap:scope>
     <cap:message_type>Alert</cap:message_type>
     <cap:status>Actual</cap:status>
-    <cap:identifier>2.49.0.0.528.0.NL.${warning.slug}</cap:identifier>
+    <cap:identifier>$idPrefix.${warning.slug}</cap:identifier>
     <link type="application/cap+xml" href="$capUrl"/>
     <id>$capUrl?index_info=$i</id>
     <title>${warning.headlineEn}</title>
@@ -518,7 +540,7 @@ class CannedServer {
     return http.Response(
       '''<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
-  <id>tag:meteoalarm.org,2021-02-19:NL</id>
+  <id>tag:meteoalarm.org,2021-02-19:$countryId</id>
   <title>MeteoAlarm - Alerting Europe for Extreme Weather</title>
   <updated>$updated</updated>
 $entries
@@ -528,9 +550,12 @@ $entries
     );
   }
 
-  http.Response _meteoAlarmCap(String path) {
+  http.Response _meteoAlarmCap(String path, {required bool uk}) {
     final warning = weather.knmiWarning;
-    final slug = path.substring('/api/v1/warnings/feeds-netherlands/'.length);
+    final prefix = uk
+        ? '/api/v1/warnings/feeds-united-kingdom/'
+        : '/api/v1/warnings/feeds-netherlands/';
+    final slug = path.substring(prefix.length);
     if (warning == null || warning.slug != slug) {
       return http.Response('Not Found', 404);
     }
@@ -539,6 +564,49 @@ $entries
     final expires = _wmsTime(
       _start.add(Duration(minutes: warning.expiresMinutes)),
     );
+    if (uk) {
+      return http.Response(
+        '''<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>2.49.0.0.826.0.GB.${warning.slug}</identifier>
+  <sender>https://www.metoffice.gov.uk/weather/warnings-and-advice/uk-warnings</sender>
+  <sent>$sent</sent>
+  <status>Actual</status>
+  <msgType>Alert</msgType>
+  <scope>Public</scope>
+  <code>MCP:v2.0</code>
+  <info>
+    <language>en-GB</language>
+    <category>Met</category>
+    <event>${warning.eventEn}</event>
+    <urgency>Expected</urgency>
+    <severity>${warning.severity}</severity>
+    <certainty>Observed</certainty>
+    <onset>$onset</onset>
+    <expires>$expires</expires>
+    <senderName>UK Met Office</senderName>
+    <headline>${warning.headlineEn}</headline>
+    <description>${warning.descriptionEn}</description>
+    <instruction>${warning.instructionEn}</instruction>
+    <web>https://www.metoffice.gov.uk/weather/warnings-and-advice/uk-warnings</web>
+    <parameter>
+      <valueName>awareness_level</valueName>
+      <value>${warning.awarenessLevel}</value>
+    </parameter>
+    <parameter>
+      <valueName>awareness_type</valueName>
+      <value>${warning.awarenessType}</value>
+    </parameter>
+    <area>
+      <areaDesc>London &amp; South East England</areaDesc>
+      <polygon>$_londonPolygon</polygon>
+    </area>
+  </info>
+</alert>''',
+        200,
+        headers: {'content-type': 'text/xml; charset=utf-8'},
+      );
+    }
     return http.Response(
       '''<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
 <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
@@ -615,6 +683,137 @@ $entries
       200,
       headers: {'content-type': 'text/xml; charset=utf-8'},
     );
+  }
+
+  // RainViewer global observed radar (past 2 hours in 10-minute steps).
+
+  static const _step10 = Duration(minutes: 10);
+
+  DateTime get _newestRainViewer {
+    final step = _step10.inMilliseconds;
+    final time = DateTime.fromMillisecondsSinceEpoch(
+      _now.millisecondsSinceEpoch ~/ step * step,
+      isUtc: true,
+    );
+    return weather.fault == CannedFault.radarOutdated
+        ? time.subtract(const Duration(hours: 2))
+        : time;
+  }
+
+  Future<http.Response> _rainViewerMaps() async {
+    if (weather.fault == CannedFault.radarSlow) {
+      return Completer<http.Response>().future;
+    }
+    if (weather.fault == CannedFault.radarDown) {
+      return http.Response('Service Unavailable', 503);
+    }
+    final newest = _newestRainViewer;
+    final past = [
+      for (var i = 12; i >= 0; i--)
+        () {
+          final time = newest.subtract(_step10 * i);
+          final seconds = time.millisecondsSinceEpoch ~/ 1000;
+          return {'time': seconds, 'path': '/v2/radar/canned_$seconds'};
+        }(),
+    ];
+    return _json({
+      'version': '2.0',
+      'generated': newest.millisecondsSinceEpoch ~/ 1000,
+      'host': 'https://tilecache.rainviewer.com',
+      'radar': {'past': past, 'nowcast': const <Object>[]},
+    });
+  }
+
+  static final RegExp _rvTilePath = RegExp(
+    r'^/v2/radar/canned_(\d+)/(256|512)/(\d+)/(\d+)/(\d+)/(\d+)/(\d_\d)\.png$',
+  );
+
+  Future<http.Response> _rainViewerTile(String path) async {
+    if (weather.fault == CannedFault.radarSlow) {
+      return Completer<http.Response>().future;
+    }
+    if (weather.fault == CannedFault.radarDown) {
+      return http.Response('Service Unavailable', 503);
+    }
+    final match = _rvTilePath.firstMatch(path);
+    if (match == null) {
+      throw _BadRequest('Invalid RainViewer tile path: $path');
+    }
+    final seconds = int.parse(match.group(1)!);
+    final zoom = int.parse(match.group(3)!);
+    final color = int.parse(match.group(6)!);
+    if (zoom > 7) {
+      throw _BadRequest('RainViewer public tiles cap at zoom 7, got $zoom');
+    }
+    if (color != 2) {
+      throw _BadRequest('RainViewer public tiles only support color 2');
+    }
+    final tileX = int.parse(match.group(4)!);
+    final tileY = int.parse(match.group(5)!);
+    final time = DateTime.fromMillisecondsSinceEpoch(
+      seconds * 1000,
+      isUtc: true,
+    );
+    return http.Response.bytes(
+      _rainViewerPng(zoom: zoom, tileX: tileX, tileY: tileY, time: time),
+      200,
+      headers: {
+        'content-type': 'image/png',
+        'cache-control': 'max-age=172800',
+        'date': HttpDate.format(_now),
+      },
+    );
+  }
+
+  /// Small Universal Blue PNG tile representing the same rain band shifted to
+  /// London so widget tests and screenshots show real radar imagery.
+  Uint8List _rainViewerPng({
+    required int zoom,
+    required int tileX,
+    required int tileY,
+    required DateTime time,
+  }) {
+    const size = 64;
+    const colors = [
+      0x000000,
+      0xCEC087,
+      0x88DDEE,
+      0x0088BF,
+      0x005180,
+      0xFFB700,
+    ];
+    final pixels = Uint8List(size * (size + 1));
+    if (!_band.isEmpty) {
+      const worldHalf = 20037508.342789244;
+      final n = 1 << zoom;
+      final tileSpan = (worldHalf * 2) / n;
+      final west = -worldHalf + tileX * tileSpan;
+      final north = worldHalf - tileY * tileSpan;
+      // Offset the Utrecht rain band over London (~584 km west, ~106 km south)
+      // so London screenshots display visible radar returns.
+      const shiftX = 584000.0;
+      const shiftY = 106000.0;
+      final moved = _minutes(time) * _RainBand.metresPerMinute;
+      for (var row = 0; row < size; row++) {
+        final start = row * (size + 1);
+        final y = north - (row + 0.5) * tileSpan / size + shiftY;
+        final cellY = _RainBand.cellOf(y);
+        for (var col = 0; col < size; col++) {
+          final x = west + (col + 0.5) * tileSpan / size + shiftX - moved;
+          pixels[start + 1 + col] = _band.levelAt(_RainBand.cellOf(x), cellY);
+        }
+      }
+    }
+    return Uint8List.fromList([
+      ...const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+      ..._chunk('IHDR', [..._int32(size), ..._int32(size), 8, 3, 0, 0, 0]),
+      ..._chunk('PLTE', [
+        for (final c in colors) ...[c >> 16, c >> 8 & 0xFF, c & 0xFF],
+      ]),
+      ..._chunk('tRNS', [0, 220, 255, 255, 255, 255]),
+      ..._chunk('IDAT', ZLibCodec(level: 1).encode(pixels)),
+      ..._chunk('IEND', []),
+    ]);
   }
 
   // KNMI's radar server.

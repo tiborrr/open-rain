@@ -488,9 +488,9 @@
   "@radarUnavailable": {
     "description": "On the map when no radar images could be loaded. Without it the map would look dry."
   },
-  "radarNoCoverage": "Radar covers the Netherlands and surroundings only",
+  "radarNoCoverage": "Radar covers the Netherlands, UK and surroundings only",
   "@radarNoCoverage": {
-    "description": "On the map for places outside the reach of the Dutch radar."
+    "description": "On the map for places outside the reach of the supported radars."
   },
   "rainAlertsOffer": "Get a notification shortly before it rains here. Your device decides when the app may check, so it can be late.",
   "@rainAlertsOffer": {
@@ -1110,8 +1110,33 @@
   "@knmiPhenomenonWeather": {
     "description": "Fallback title for a KNMI warning of another type when no headline is given."
   },
-  "attributionWarnings": "Weather warnings by KNMI via MeteoAlarm",
+  "attributionWarnings": "Weather warnings via MeteoAlarm (KNMI, Met Office)",
   "@attributionWarnings": {
-    "description": "Footer sources dialog: link to MeteoAlarm for KNMI weather warnings."
+    "description": "Footer sources dialog: link to MeteoAlarm for official weather warnings."
+  },
+  "attributionRainViewer": "Weather data by RainViewer",
+  "@attributionRainViewer": {
+    "description": "Footer sources dialog: mandatory attribution link to RainViewer for radar imagery outside KNMI coverage."
+  },
+  "warningLevelYellow": "Yellow warning",
+  "@warningLevelYellow": {
+    "description": "Badge on a non-KNMI official weather warning card for awareness level 2 (Moderate)."
+  },
+  "warningLevelAmber": "Amber warning",
+  "@warningLevelAmber": {
+    "description": "Badge on a non-KNMI official weather warning card for awareness level 3 (Severe)."
+  },
+  "warningLevelRed": "Red warning",
+  "@warningLevelRed": {
+    "description": "Badge on a non-KNMI official weather warning card for awareness level 4 (Extreme)."
+  },
+  "warningMoreInfo": "More on {source}",
+  "@warningMoreInfo": {
+    "description": "Button inside an expanded non-KNMI weather warning card opening the official source page.",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
   }
 }

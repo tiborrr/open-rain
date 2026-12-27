@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
 import 'package:flutter_weather/screens/home_screen.dart';
-import 'package:flutter_weather/services/knmi_service.dart';
 import 'package:flutter_weather/utils/radar_image.dart';
+import 'package:flutter_weather/widgets/radar_map.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart'
     show MapLibreMapState, MapLibrePlatform;
 import 'package:material_ui/material_ui.dart';
@@ -15,19 +15,28 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 /// Lets a test show `CannedApp`, the whole app, without a device: it is in
-/// Utrecht and has no background map.
-void setUpWholeApp() {
+/// Utrecht (or [place]) and has no background map.
+void setUpWholeApp({
+  ({double lat, double lon}) place = utrecht,
+  String name = 'Utrecht',
+}) {
   SharedPreferencesAsyncPlatform.instance =
       InMemorySharedPreferencesAsync.withData({
         'location_last_place': json.encode({
-          'lat': utrecht.lat,
-          'lon': utrecht.lon,
-          'name': 'Utrecht',
+          'lat': place.lat,
+          'lon': place.lon,
+          'name': name,
         }),
         // The test device is American.
         'use_imperial_units': false,
       });
   MapLibrePlatform.instance = _NoBasemap();
+  final position = {
+    'latitude': place.lat,
+    'longitude': place.lon,
+    'timestamp': 0,
+    'accuracy': 100.0,
+  };
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
     ..setMockStreamHandler(
       const EventChannel('flutter.baseflow.com/geolocator_updates'),
@@ -38,7 +47,7 @@ void setUpWholeApp() {
       (call) async => switch (call.method) {
         'isLocationServiceEnabled' => true,
         'checkPermission' || 'requestPermission' => 2, // while in use
-        _ => _position,
+        _ => position,
       },
     );
 }
@@ -63,8 +72,9 @@ Future<void> closeWholeApp(WidgetTester tester) async {
   final provider = tester
       .element(find.byType(HomeScreen))
       .read<RadarProvider>();
-  (provider as KNMIService).close();
+  provider.close();
   RadarImageCache.instance.clear();
+  RadarTileCache.instance.clear();
   await tester.pumpWidget(const SizedBox());
   // Until a request that KNMI never answers has timed out.
   await runFor(
@@ -91,13 +101,7 @@ class _NoBasemapState extends MapLibreMapState {
 
 /// Where the device is.
 const utrecht = (lat: 52.0907, lon: 5.1214);
-
-final _position = {
-  'latitude': utrecht.lat,
-  'longitude': utrecht.lon,
-  'timestamp': 0,
-  'accuracy': 100.0,
-};
+const london = (lat: 51.50853, lon: -0.12574);
 
 /// Fails when a text lies over another text or over the rain chart. What the
 /// chart itself writes on its plot is not checked.

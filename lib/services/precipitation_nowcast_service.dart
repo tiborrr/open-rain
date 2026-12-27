@@ -75,8 +75,14 @@ class PrecipitationNowcastService {
   }
 
   /// Fetch radar frames directly from the underlying provider.
-  Future<List<RadarFrame>> getRadarFrames({bool forceRefresh = false}) async {
+  Future<List<RadarFrame>> getRadarFrames({
+    double? lat,
+    double? lon,
+    bool forceRefresh = false,
+  }) async {
     final result = await _radarProvider.fetchRadarFrames(
+      lat: lat,
+      lon: lon,
       forceRefresh: forceRefresh,
     );
     return switch (result) {
@@ -186,7 +192,12 @@ class PrecipitationNowcastService {
     Future<void> loadRadar() async {
       try {
         final allFrames =
-            preloadedFrames ?? await getRadarFrames(forceRefresh: forceRefresh);
+            preloadedFrames ??
+            await getRadarFrames(
+              lat: lat,
+              lon: lon,
+              forceRefresh: forceRefresh,
+            );
         if (done() || allFrames.isEmpty) return;
         final center = await _fetchCenterSeries(
           lat: lat,
@@ -300,6 +311,9 @@ class PrecipitationNowcastService {
       ];
     }
     if (frames.isEmpty || minutely.times.isEmpty) return frames;
+    // Observed-only radar (e.g. RainViewer) has only past frames: keep its
+    // full loop instead of trimming to the short KNMI pre-nowcast history.
+    if (frames.every((f) => f.isMeasured)) return frames;
     // Also what was measured just before the series starts: it shows where the
     // rain comes from.
     final start = minutely.times.first.subtract(

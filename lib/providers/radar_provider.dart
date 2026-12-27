@@ -17,7 +17,17 @@ abstract final class RadarFreshness {
 /// the build phase. Network-bound methods return [Result] so callers cannot
 /// silently lose exceptions through async boundaries.
 abstract class RadarProvider {
-  /// Fetch the current frame timeline.
+  /// Whether this provider has radar map imagery for ([lat], [lon]).
+  bool covers(double lat, double lon) => true;
+
+  /// Whether this provider supplies a radar-derived point precipitation series
+  /// for ([lat], [lon]) (as opposed to map imagery only).
+  bool hasPointNowcast(double lat, double lon) => false;
+
+  /// Whether [frame] belongs to the provider responsible for ([lat], [lon]).
+  bool ownsFrame(RadarFrame frame, double lat, double lon) => covers(lat, lon);
+
+  /// Fetch the current frame timeline, optionally scoped to ([lat], [lon]).
   ///
   /// Implementations must:
   /// * bypass any on-disk cache when [forceRefresh] is true (user-initiated
@@ -25,6 +35,8 @@ abstract class RadarProvider {
   /// * return no frames when the newest nowcast is older than
   ///   [RadarFreshness.maxAge], so that old rain never looks current.
   Future<Result<List<RadarFrame>>> fetchRadarFrames({
+    double? lat,
+    double? lon,
     bool forceRefresh = false,
   });
 
@@ -56,4 +68,7 @@ abstract class RadarProvider {
 
   /// Called on a manual refresh, so images that are missing load at once.
   void invalidateCaches() {}
+
+  /// Releases underlying HTTP resources.
+  void close() {}
 }

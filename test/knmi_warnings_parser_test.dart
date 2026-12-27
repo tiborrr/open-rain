@@ -250,6 +250,46 @@ void main() {
       );
       expect(warning?.webUrl, isNull);
     });
+
+    test('preserves unknown UK senderName instead of overriding with default', () {
+      const capXml = '''<?xml version="1.0" encoding="utf-8"?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>uk-sepa-1</identifier>
+  <status>Actual</status>
+  <msgType>Alert</msgType>
+  <scope>Public</scope>
+  <info>
+    <language>en-GB</language>
+    <onset>2026-12-24T11:00:00Z</onset>
+    <expires>2026-12-25T16:00:00Z</expires>
+    <senderName>SEPA</senderName>
+    <headline>Flood warning</headline>
+    <parameter>
+      <valueName>awareness_level</valueName>
+      <value>2; yellow; Moderate</value>
+    </parameter>
+    <parameter>
+      <valueName>awareness_type</valueName>
+      <value>12; Flooding</value>
+    </parameter>
+    <area>
+      <areaDesc>Scotland</areaDesc>
+      <polygon>55.0,-4.0 55.0,-2.0 57.0,-2.0 57.0,-4.0 55.0,-4.0</polygon>
+    </area>
+  </info>
+</alert>''';
+      final parsed = KnmiWarningsParser.parseCapAlert(
+        capXml,
+        allowedWebHosts: const {'metoffice.gov.uk', 'gov.uk'},
+        defaultIssuer: 'Met Office',
+      );
+      final warning = parsed?.matchLocation(
+        56.0,
+        -3.0,
+        nowUtc: DateTime.utc(2026, 12, 24, 18),
+      );
+      expect(warning?.displayIssuer, 'SEPA');
+    });
   });
 
   group('KnmiWarningsParser.pointInPolygon', () {

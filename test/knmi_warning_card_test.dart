@@ -131,4 +131,35 @@ void main() {
       expect(find.textContaining('Until'), findsNothing);
     });
   });
+
+  testWidgets('shows Amber warning badge and Met Office source for UK warnings', (
+    tester,
+  ) async {
+    final ukWarning = KnmiWarning(
+      id: 'uk-1',
+      level: KnmiWarningLevel.orange,
+      phenomenon: KnmiWarningPhenomenon.rain,
+      onset: DateTime.utc(2026, 12, 24, 11),
+      expires: DateTime.utc(2026, 12, 24, 18),
+      issuer: 'Met Office',
+      texts: const {
+        'en': KnmiWarningText(
+          event: 'Amber rain warning',
+          headline: 'Heavy rain across London',
+          description: 'Flooding of a few homes and businesses is possible.',
+          areaName: 'London & South East England',
+        ),
+      },
+      webUrl: 'https://www.metoffice.gov.uk/weather/warnings-and-advice/uk-warnings',
+    );
+    await withClock(Clock.fixed(DateTime.utc(2026, 12, 24, 12)), () async {
+      await pumpCard(tester, warning: ukWarning);
+      expect(find.text('Amber warning'), findsOneWidget);
+      expect(find.text('Met Office · London & South East England'), findsOneWidget);
+
+      await tester.tap(find.byType(KnmiWarningCard));
+      await tester.pumpAndSettle();
+      expect(find.text('More on Met Office'), findsOneWidget);
+    });
+  });
 }

@@ -24,6 +24,8 @@ class _FakeRadarProvider extends RadarProvider {
 
   @override
   Future<Result<List<RadarFrame>>> fetchRadarFrames({
+    double? lat,
+    double? lon,
     bool forceRefresh = false,
   }) async {
     return Result.ok(frames);
@@ -54,10 +56,16 @@ class _SlowRadarProvider extends _FakeRadarProvider {
 
   @override
   Future<Result<List<RadarFrame>>> fetchRadarFrames({
+    double? lat,
+    double? lon,
     bool forceRefresh = false,
   }) async {
     await answer;
-    return super.fetchRadarFrames(forceRefresh: forceRefresh);
+    return super.fetchRadarFrames(
+      lat: lat,
+      lon: lon,
+      forceRefresh: forceRefresh,
+    );
   }
 }
 

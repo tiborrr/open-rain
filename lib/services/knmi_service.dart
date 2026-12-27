@@ -16,6 +16,7 @@ import '../utils/radar_image.dart';
 import '../utils/result.dart';
 import 'knmi_capabilities.dart';
 import 'knmi_gfi.dart';
+import 'rainviewer_service.dart';
 
 /// KNMI WMS radar provider.
 ///
@@ -79,7 +80,19 @@ class KNMIService extends RadarProvider {
   @override
   void invalidateCaches() => RadarImageCache.instance.refreshes++;
 
+  @override
+  bool covers(double lat, double lon) => KnmiRadarConstants.covers(lat, lon);
+
+  @override
+  bool hasPointNowcast(double lat, double lon) =>
+      KnmiRadarConstants.covers(lat, lon);
+
+  @override
+  bool ownsFrame(RadarFrame frame, double lat, double lon) =>
+      covers(lat, lon) && !RainViewerService.handlesFrame(frame);
+
   /// Closes the underlying HTTP client.
+  @override
   void close() {
     _client.close();
   }
@@ -100,8 +113,13 @@ class KNMIService extends RadarProvider {
 
   @override
   Future<Result<List<RadarFrame>>> fetchRadarFrames({
+    double? lat,
+    double? lon,
     bool forceRefresh = false,
   }) async {
+    if (lat != null && lon != null && !covers(lat, lon)) {
+      return const Result.ok([]);
+    }
     try {
       var times = await _discoverAvailableTimes(forceRefresh: forceRefresh);
       if (_isOutdated(times)) {

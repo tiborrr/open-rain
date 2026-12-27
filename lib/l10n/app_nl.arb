@@ -105,7 +105,7 @@
   "chooseCity": "Kies een plaats",
   "locationUnavailable": "Je locatie is niet beschikbaar. Dit is het weer in {city}.",
   "radarUnavailable": "Radar nu niet beschikbaar",
-  "radarNoCoverage": "Radar dekt alleen Nederland en omgeving",
+  "radarNoCoverage": "Radar dekt alleen Nederland, het VK en omgeving",
   "rainAlertsOffer": "Krijg een melding kort voordat het hier gaat regenen. Je apparaat bepaalt wanneer de app mag kijken, dus soms komt die te laat.",
   "rainAlertsTurnOn": "Aanzetten",
   "notNow": "Niet nu",
@@ -211,5 +211,10 @@
   "knmiPhenomenonForestFire": "Natuurbrandwaarschuwing",
   "knmiPhenomenonRain": "Regenwaarschuwing",
   "knmiPhenomenonWeather": "Weerwaarschuwing",
-  "attributionWarnings": "Weerwaarschuwingen van KNMI via MeteoAlarm"
+  "attributionWarnings": "Weerwaarschuwingen via MeteoAlarm (KNMI, Met Office)",
+  "attributionRainViewer": "Weerdata van RainViewer",
+  "warningLevelYellow": "Gele waarschuwing",
+  "warningLevelAmber": "Oranje waarschuwing",
+  "warningLevelRed": "Rode waarschuwing",
+  "warningMoreInfo": "Meer op {source}"
 }
