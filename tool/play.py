@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Publishes to Google Play, and rolls a production release out in steps.
+"""Publishes to Google Play, updates store listings, and rolls a release out.
 
     tool/play.py publish <aab> <version> <internal|production>
     tool/play.py rollout <show|advance|halt|resume|complete>
+    tool/play.py listings [metadata-dir]
 
-release.yml and rollout.yml run it; PLAY_TOKEN is a Google access token. With
-DRY_RUN=true Google checks the change, but it is thrown away.
+release.yml, rollout.yml and listings.yml run it; PLAY_TOKEN is a Google access
+token. With DRY_RUN=true Google checks the change, but it is thrown away.
 
 Everything happens in one Play "edit": all of it goes live, or nothing.
 """
@@ -16,10 +17,18 @@ import sys
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 PACKAGE = "com.casteleijn.openrain"
 API = "https://androidpublisher.googleapis.com"
 APP = f"/androidpublisher/v3/applications/{PACKAGE}"
+
+# Play Store character limits per locale.
+LISTING_LIMITS = {
+    "title": ("title.txt", 30),
+    "shortDescription": ("short_description.txt", 80),
+    "fullDescription": ("full_description.txt", 4000),
+}
 
 # How old a release must be for each share of the users. A new one starts with
 # the first; the daily run of rollout.yml does the rest.
@@ -124,7 +133,69 @@ def describe(releases):
     )
 
 
+def load_listings(directory="fastlane/metadata/android"):
+    """Reads Play Store listing texts from a fastlane metadata directory."""
+    root = Path(directory)
+    if not root.is_dir():
+        raise ValueError(f"Metadata directory not found: {directory}")
+    listings = {}
+    for lang_dir in sorted(p for p in root.iterdir() if p.is_dir()):
+        entry = {"language": lang_dir.name}
+        for field, (filename, limit) in LISTING_LIMITS.items():
+            path = lang_dir / filename
+            if not path.is_file():
+                raise ValueError(f"Missing {path}")
+            text = path.read_text(encoding="utf-8").strip()
+            if not text:
+                raise ValueError(f"Empty {path}")
+            if len(text) > limit:
+                raise ValueError(f"{path} is {len(text)} chars (max {limit})")
+            entry[field] = text
+        listings[lang_dir.name] = entry
+    if not listings:
+        raise ValueError(f"No locale folders found in {directory}")
+    return listings
+
+
+def changed_listings(current, desired):
+    """Listings in [desired] that differ from [current], preserving extra fields
+    such as an existing promo video URL."""
+    by_lang = {item["language"]: item for item in current if "language" in item}
+    updates = []
+    for lang, want in sorted(desired.items()):
+        existing = by_lang.get(lang, {})
+        diffs = [
+            field
+            for field in LISTING_LIMITS
+            if existing.get(field, "").strip() != want[field]
+        ]
+        if diffs:
+            updates.append(({**existing, **want}, diffs))
+    return updates
+
+
 def main(command, *args):
+    if command == "listings":
+        directory = args[0] if args else "fastlane/metadata/android"
+        desired = load_listings(directory)
+        edit = f"{APP}/edits/{call('POST', f'{APP}/edits')['id']}"
+        current = call("GET", f"{edit}/listings").get("listings", [])
+        updates = changed_listings(current, desired)
+        if not updates:
+            print("Listings are already up to date.")
+            return
+        for body, diffs in updates:
+            lang = body["language"]
+            print(f"{lang}: updating {', '.join(diffs)}")
+            call("PUT", f"{edit}/listings/{lang}", body)
+        call("POST", f"{edit}:validate")
+        if os.environ.get("DRY_RUN") == "true":
+            print("Dry run: Google accepts these listings, and nothing was published.")
+            return
+        call("POST", f"{edit}:commit")
+        print("Listings updated.")
+        return
+
     edit = f"{APP}/edits/{call('POST', f'{APP}/edits')['id']}"
     current = call("GET", f"{edit}/tracks/production").get("releases", [])
     print(f"Production now: {describe(current)}")

@@ -29,7 +29,7 @@ Before marking any task complete or notifying the user:
 ## Website and Google Play Listing
 - The website is `website/` (see README). `website/deploy.sh` puts it live at once; there is no staging. When you change texts, change the date that search engines get: `UPDATED` in `build.py` for the home pages, `updated:` at the top of an article. The deploy reports pages dated today to Bing.
 - `buienradar-zonder-reclame` and its English version compare other apps, with prices. Check those at the source before you change the date in the text.
-- When a feature changes, also check the website's texts (4 languages) and `fastlane/metadata/android/`. After changing the latter, enter it in Play Console.
+- When a feature changes, also check the website's texts (4 languages) and `fastlane/metadata/android/`. After changing the latter, run `gh workflow run listings.yml` (or enter it in Play Console).
 - Google Play forbids naming other apps in the listing, so no "Buienalarm" or "Buienradar" in `fastlane/`. The website may name them.
 - The privacy policy (`docs/privacy-policy/index.md`) promises: no cookies, analytics, visitor logs or third-party files on the website. Keep it true.
 

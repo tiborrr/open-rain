@@ -69,7 +69,7 @@ python3 website/graphics.py   # makes the website's images, and the Play images 
 website/deploy.sh             # builds the website and puts it live
 ```
 
-Play Console has no automatic upload for the texts and images: enter them there by hand.
+Run the **Play Listings** workflow (`gh workflow run listings.yml`) to upload the texts in `fastlane/metadata/android/` to Google Play; images are still uploaded in Play Console by hand.
 
 ## Releasing
 
