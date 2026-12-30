@@ -87,7 +87,6 @@ void main() {
         )
         .hourlyFrom(now);
     expect(hourly.weatherCodes, [3, 51, 71]);
-    expect(hourly.onRadar, isEmpty);
   });
 
   group('the forecast agrees with the headline', () {
@@ -130,9 +129,9 @@ void main() {
         radar: [for (var i = 0; i < 24; i++) i < 12 ? 0.0 : 3.0],
       ).hourlyFrom(now);
       expect((hourly.weatherCodes[12], hourly.rainChanceAt(12)), (3, 0));
-      expect((hourly.weatherCodes[13], hourly.rainChanceAt(13)), (63, null));
+      expect((hourly.weatherCodes[13], hourly.rainChanceAt(13)), (63, 100));
       // The radar ends at 14:30, in the rain.
-      expect((hourly.weatherCodes[14], hourly.rainChanceAt(14)), (61, null));
+      expect((hourly.weatherCodes[14], hourly.rainChanceAt(14)), (61, 100));
       expect((hourly.weatherCodes[15], hourly.rainChanceAt(15)), (61, 60));
     });
 
@@ -162,13 +161,22 @@ void main() {
       expect((hourly.weatherCodes[14], hourly.rainChanceAt(14)), (61, 60));
     });
 
-    test('rain on the radar today is no longer a chance', () {
+    test('rain on the radar today is certain', () {
       final daily = weather(
         hours: {12: (3, 10, 0)},
         radar: [for (var i = 0; i < 24; i++) i < 6 ? 3.0 : 0.0],
       ).dailyFrom(now);
-      expect(daily.rainChances, [null, 40]);
+      expect(daily.rainChances, [100, 40]);
       expect(daily.precipitationSums.first, closeTo(1.5, 0.01));
+    });
+
+    test('drops on the radar keep the chance of real rain', () {
+      final data = weather(
+        hours: {12: (3, 10, 0), 18: (61, 25, 1)},
+        radar: List.filled(24, 0.12),
+      );
+      expect(data.hourlyFrom(now).rainChanceAt(12), 10);
+      expect(data.dailyFrom(now).rainChances.first, 25);
     });
 
     test('today is about the rest of the day', () {

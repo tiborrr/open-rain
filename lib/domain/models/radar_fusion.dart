@@ -65,7 +65,6 @@ extension RadarFusion on WeatherData {
       for (var i = 0; i < codes.length; i++) hourly.rainChanceAt(i),
     ];
     final amounts = [...hourly.precipitation];
-    final onRadar = <int>{};
     for (var i = 0; i < codes.length; i++) {
       final code = codes[i];
       if (code >= _firstThunderCode) continue;
@@ -97,9 +96,13 @@ extension RadarFusion on WeatherData {
           hourly.temperatures[i],
           iceCode: _iceCodeAround(i),
         );
-        // The radar sees the rain, so the model's chance says nothing more.
-        chances[i] = isDry ? 0 : null;
-        if (!isDry) onRadar.add(i);
+        // The radar knows better than the model's chance. Only drops on the
+        // radar still leave the chance of real rain.
+        if (isDry) {
+          chances[i] = 0;
+        } else if (RainIntensity.isRain(peak)) {
+          chances[i] = 100;
+        }
         if (isWhole && i < amounts.length) {
           amounts[i] = minutely.amountBetween(from, end);
         }
@@ -119,7 +122,6 @@ extension RadarFusion on WeatherData {
       rainChances: chances,
       precipitation: amounts,
       daylight: hourly.daylight,
-      onRadar: onRadar,
     );
   }
 
@@ -139,15 +141,8 @@ extension RadarFusion on WeatherData {
     ];
     if (rest.isEmpty) return daily;
     final hasAmounts = rest.last < hours.precipitation.length;
-    // Drops on the radar still leave the chance of real rain.
-    final isOnRadar = rest.any(
-      (i) =>
-          hours.onRadar.contains(i) &&
-          hours.weatherCodes[i] > _heaviestDrizzleCode,
-    );
     return DailyForecast(
       times: daily.times,
-      onRadar: {if (isOnRadar) today},
       maxTemps: daily.maxTemps,
       minTemps: daily.minTemps,
       weatherCodes: [...daily.weatherCodes]
@@ -162,18 +157,13 @@ extension RadarFusion on WeatherData {
       rainChances: [
         for (final (i, chance) in daily.rainChances.indexed)
           i == today
-              ? isOnRadar
-                    ? null
-                    : rest
-                          .map((i) => hours.rainChanceAt(i) ?? 0)
-                          .reduce(math.max)
+              ? rest.map((i) => hours.rainChanceAt(i) ?? 0).reduce(math.max)
               : chance,
       ],
     );
   }
 
   static const _overcastCode = 3;
-  static const _heaviestDrizzleCode = 57;
 
   /// Drizzle, and everything after it is wet too.
   static const _firstWetCode = 51;

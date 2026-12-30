@@ -114,10 +114,7 @@ class HourlyForecastList extends StatelessWidget {
               semanticLabel: WeatherUtils.getWeatherDescription(l10n, code),
             ),
             const SizedBox(height: 2),
-            _RainChance(
-              forecast.rainChanceAt(index),
-              radarCode: forecast.onRadar.contains(index) ? code : null,
-            ),
+            _RainChance(forecast.rainChanceAt(index)),
             const SizedBox(height: 6),
             Text(
               '${units.degrees(forecast.temperatures[index])}°',
@@ -132,37 +129,21 @@ class HourlyForecastList extends StatelessWidget {
   }
 }
 
-/// The chance of rain, or just "Rain" when the radar sees it. An empty line of
-/// the same height when the chance is small.
+/// The chance of rain. An empty line of the same height when it is small.
 class _RainChance extends StatelessWidget {
-  const _RainChance(this.chance, {required this.radarCode});
+  const _RainChance(this.chance);
 
   final int? chance;
-
-  /// The weather code, when that comes from the radar.
-  final int? radarCode;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final (text, label) = switch ((radarCode, chance)) {
-      (final code?, _) => switch (PrecipitationType.ofCode(code)) {
-        PrecipitationType.snow => (
-          l10n.snowShort,
-          '${l10n.snowShort}, ${l10n.seenOnRadar}',
-        ),
-        _ => (l10n.rainShort, '${l10n.rainShort}, ${l10n.seenOnRadar}'),
-      },
-      (_, final chance?) when chance >= _minShownRainChance => (
-        WeatherUtils.formatPercent(l10n, chance),
-        l10n.rainChance(chance),
-      ),
-      _ => ('', null),
-    };
+    final chance = this.chance;
+    final isShown = chance != null && chance >= _minShownRainChance;
     return Text(
-      text,
-      semanticsLabel: label,
+      isShown ? WeatherUtils.formatPercent(l10n, chance) : '',
+      semanticsLabel: isShown ? l10n.rainChance(chance) : null,
       style: theme.textTheme.bodySmall?.copyWith(
         fontWeight: FontWeight.w600,
         color: theme.colorScheme.primary,
@@ -276,10 +257,7 @@ class _DailyForecastListState extends State<DailyForecastList> {
       size: 26,
       semanticLabel: WeatherUtils.getWeatherDescription(l10n, code),
     );
-    final chance = _RainChance(
-      forecast.rainChanceAt(index),
-      radarCode: forecast.onRadar.contains(index) ? code : null,
-    );
+    final chance = _RainChance(forecast.rainChanceAt(index));
     final rain = Wrap(
       spacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,

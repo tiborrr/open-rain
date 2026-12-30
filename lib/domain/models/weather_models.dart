@@ -181,9 +181,6 @@ class HourlyForecast {
   /// Whether each of [times] is in daylight; may be shorter than [times].
   final List<bool> daylight;
 
-  /// The hours in which the radar sees rain, so that a chance says nothing.
-  final Set<int> onRadar;
-
   HourlyForecast({
     required this.times,
     required this.temperatures,
@@ -191,7 +188,6 @@ class HourlyForecast {
     this.rainChances = const [],
     this.precipitation = const [],
     this.daylight = const [],
-    this.onRadar = const {},
   });
 
   int? rainChanceAt(int index) =>
@@ -376,9 +372,6 @@ class DailyForecast {
   /// Highest chance of precipitation (%) per day; may be shorter than [times].
   final List<int?> rainChances;
 
-  /// The days on which the radar sees rain, so that a chance says nothing.
-  final Set<int> onRadar;
-
   DailyForecast({
     required this.times,
     required this.maxTemps,
@@ -386,7 +379,6 @@ class DailyForecast {
     required this.weatherCodes,
     this.precipitationSums = const [],
     this.rainChances = const [],
-    this.onRadar = const {},
   });
 
   double? precipitationSumAt(int index) =>
