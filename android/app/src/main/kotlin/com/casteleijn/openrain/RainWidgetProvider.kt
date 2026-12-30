@@ -13,8 +13,12 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -121,8 +125,10 @@ class RainWidgetProvider : HomeWidgetProvider() {
                 else -> R.drawable.widget_ic_umbrella
             },
         )
-        views.setTextViewText(R.id.widget_title, text.getString("title"))
-        views.setTextViewText(R.id.widget_detail, text.getString("detail"))
+        val title = text.getString("title")
+        val detail = text.getString("detail")
+        views.setTextViewText(R.id.widget_title, title)
+        views.setTextViewText(R.id.widget_detail, detail)
         views.setViewVisibility(R.id.widget_detail, View.VISIBLE)
         views.setTextViewText(
             R.id.widget_updated,
@@ -135,49 +141,80 @@ class RainWidgetProvider : HomeWidgetProvider() {
         val fontScale = context.resources.configuration.fontScale
         val room = height / fontScale
         val isLarge = room >= CHART_MIN_HEIGHT && width >= LARGE_TEXT_MIN_WIDTH
-        views.setTextViewTextSize(
-            R.id.widget_title,
-            TypedValue.COMPLEX_UNIT_SP,
-            if (isLarge) 20f else 16f,
-        )
-        views.setTextViewTextSize(
-            R.id.widget_detail,
-            TypedValue.COMPLEX_UNIT_SP,
-            if (isLarge) 14f else 13f,
-        )
+        val titleSp = if (isLarge) 20f else 16f
+        val detailSp = if (isLarge) 14f else 13f
+        views.setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, titleSp)
+        views.setTextViewTextSize(R.id.widget_detail, TypedValue.COMPLEX_UNIT_SP, detailSp)
+        val showFooter = room >= FOOTER_MIN_HEIGHT
         views.setViewVisibility(
             R.id.widget_footer,
-            if (room >= FOOTER_MIN_HEIGHT) View.VISIBLE else View.GONE,
+            if (showFooter) View.VISIBLE else View.GONE,
         )
-        // Estimate the non-plot chrome (padding, margin, footer + scaled header and hours)
-        // so the line bitmap matches its slot height and does not stretch on tall widgets.
-        val textHeight = if (isLarge) LARGE_TEXT_HEIGHT else SMALL_TEXT_HEIGHT
-        val chromeHeight = FIXED_CHROME_HEIGHT + (textHeight * fontScale).toInt()
-        val chartHeightDp = (height - chromeHeight).coerceAtLeast(MIN_CHART_HEIGHT)
+        // Measure the header so the plot bitmap matches its slot height and level labels do not
+        // stretch on tall or compact widgets.
+        val dp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 1f, context.resources.displayMetrics)
+        val headerTextWidthPx = ((width - PADDING - HEADER_ICON_WIDTH) * dp).toInt().coerceAtLeast(1)
+        val headerHeightPx =
+            maxOf(
+                (HEADER_ICON_SIZE * dp).toInt(),
+                measuredTextHeight(context, title, titleSp, bold = true, headerTextWidthPx, maxLines = 2) +
+                    measuredTextHeight(context, detail, detailSp, bold = false, headerTextWidthPx, maxLines = 2),
+            )
+        val fixedHeightDp = VERTICAL_PADDING + if (showFooter) FOOTER_HEIGHT else 0
+        val availableHeightPx = (height * dp).toInt() - (fixedHeightDp * dp).toInt() - headerHeightPx
         val chart =
             if (room >= CHART_MIN_HEIGHT) {
-                chart(context, content, now, width - PADDING, chartHeightDp)
+                chart(context, content, now, width - PADDING, availableHeightPx)
             } else {
                 null
             }
         views.setViewVisibility(R.id.widget_chart, if (chart == null) View.GONE else View.VISIBLE)
-        chart?.let { (line, hours) ->
+        chart?.let { (grid, line, hours) ->
+            views.setImageViewBitmap(R.id.widget_grid, grid)
             views.setImageViewBitmap(R.id.widget_line, line)
             views.setImageViewBitmap(R.id.widget_hours, hours)
         }
     }
 
+    private data class ChartBitmaps(val grid: Bitmap, val line: Bitmap, val hours: Bitmap)
+
+    private fun measuredTextHeight(
+        context: Context,
+        text: String,
+        sp: Float,
+        bold: Boolean,
+        widthPx: Int,
+        maxLines: Int,
+    ): Int {
+        if (text.isEmpty() || widthPx <= 0) return 0
+        val paint =
+            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize =
+                    TypedValue.applyDimension(
+                        TypedValue.COMPLEX_UNIT_SP,
+                        sp,
+                        context.resources.displayMetrics,
+                    )
+                if (bold) typeface = Typeface.DEFAULT_BOLD
+            }
+        return StaticLayout.Builder.obtain(text, 0, text.length, paint, widthPx)
+            .setMaxLines(maxLines)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .build()
+            .height
+    }
+
     /**
-     * The rain line and the clock times below it, or null when it stays dry. White: the layout
-     * gives them their color, which follows the dark theme.
+     * The intensity guide lines, rain line and clock times below it, or null when it stays dry.
+     * White: the layout gives them their color, which follows the dark theme.
      */
     private fun chart(
         context: Context,
         content: JSONObject,
         now: Long,
         widthDp: Int,
-        heightDp: Int,
-    ): Pair<Bitmap, Bitmap>? {
+        availableHeightPx: Int,
+    ): ChartBitmaps? {
         val step = content.getLong("stepMs")
         val points = content.getJSONArray("bars").objects().filter { it.getLong("at") + step > now }
         if (points.none { it.getDouble("height") > 0 }) return null
@@ -186,11 +223,41 @@ class RainWidgetProvider : HomeWidgetProvider() {
         fun px(unit: Int, value: Float) = TypedValue.applyDimension(unit, value, metrics)
         val dp = px(TypedValue.COMPLEX_UNIT_DIP, 1f)
         val width = (widthDp * dp).toInt().coerceAtLeast(1)
+
+        val hoursTextPaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = px(TypedValue.COMPLEX_UNIT_SP, 11f)
+            }
+        val hoursHeightPx = hoursTextPaint.fontMetrics.run { bottom - top }.toInt() + 1
+
+        val levels =
+            content.optJSONArray("levels")?.objects()?.mapNotNull { obj ->
+                val label = obj.optString("label", "")
+                val h = obj.optDouble("height", Double.NaN)
+                if (label.isEmpty() || h.isNaN() || h <= 0.0 || h >= 1.0) null
+                else h.toFloat() to label
+            } ?: emptyList()
+
+        val fontScale = context.resources.configuration.fontScale
+        val levelTextPaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = LEVEL_TEXT_SP * dp * fontScale.coerceAtMost(MAX_LEVEL_FONT_SCALE)
+            }
+        val labelGap = 6f * dp
+        val maxLabelWidth = levels.maxOfOrNull { levelTextPaint.measureText(it.second) } ?: 0f
+        val showLevelLabels =
+            levels.isNotEmpty() && width - maxLabelWidth - labelGap >= MIN_PLOT_WIDTH * dp
+        val plotWidth =
+            if (showLevelLabels) width - maxLabelWidth - labelGap else width.toFloat()
+
         val start = points.first().getLong("at")
         val end = if (points.size == 1) start + step else points.last().getLong("at")
-        fun x(time: Long) = (time - start).toFloat() / (end - start) * width
+        fun x(time: Long) = (time - start).toFloat() / (end - start) * plotWidth
 
-        val chartHeightPx = (heightDp * dp).toInt().coerceAtLeast(1)
+        val chartHeightPx =
+            (availableHeightPx - hoursHeightPx).coerceAtLeast((MIN_CHART_HEIGHT * dp).toInt())
         val chartHeight = chartHeightPx.toFloat()
         val strokeWidth = 2.5f * dp
         val halfStroke = strokeWidth / 2f
@@ -199,11 +266,42 @@ class RainWidgetProvider : HomeWidgetProvider() {
         val plotHeight = bottomY - topPad
         fun y(height: Float) = bottomY - height.coerceIn(0f, 1f) * plotHeight
 
+        val gridBitmap = Bitmap.createBitmap(width, chartHeightPx, Bitmap.Config.ARGB_8888)
+        if (showLevelLabels) {
+            val gridLinePaint =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(64, 255, 255, 255)
+                    style = Paint.Style.STROKE
+                    this.strokeWidth = 1f * dp
+                }
+            val fm = levelTextPaint.fontMetrics
+            val minLabelHeight = fm.bottom - fm.top
+            val minGap = 1f * dp
+            var lastBottom = Float.NEGATIVE_INFINITY
+            Canvas(gridBitmap).run {
+                if (chartHeight >= minLabelHeight) {
+                    for ((levelHeight, label) in levels.sortedByDescending { it.first }) {
+                        val ly = y(levelHeight)
+                        val baseline =
+                            (ly - (fm.ascent + fm.descent) / 2f).coerceIn(
+                                -fm.top,
+                                chartHeight - fm.bottom,
+                            )
+                        val ascentTop = baseline + fm.ascent
+                        if (ascentTop < lastBottom + minGap) continue
+                        drawLine(0f, ly, plotWidth, ly, gridLinePaint)
+                        drawText(label, plotWidth + labelGap, baseline, levelTextPaint)
+                        lastBottom = baseline + fm.descent
+                    }
+                }
+            }
+        }
+
         val xs: FloatArray
         val ys: FloatArray
         if (points.size == 1) {
             val singleY = y(points.first().getDouble("height").toFloat())
-            xs = floatArrayOf(0f, width.toFloat())
+            xs = floatArrayOf(0f, plotWidth)
             ys = floatArrayOf(singleY, singleY)
         } else {
             xs = FloatArray(points.size) { x(points[it].getLong("at")) }
@@ -247,26 +345,19 @@ class RainWidgetProvider : HomeWidgetProvider() {
             drawPath(linePath, strokePaint)
         }
 
-        val textPaint =
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                textSize = px(TypedValue.COMPLEX_UNIT_SP, 11f)
-            }
-        val lineHeight = textPaint.fontMetrics.run { bottom - top }
-        val hoursBitmap =
-            Bitmap.createBitmap(width, lineHeight.toInt() + 1, Bitmap.Config.ARGB_8888)
+        val hoursBitmap = Bitmap.createBitmap(width, hoursHeightPx, Bitmap.Config.ARGB_8888)
         Canvas(hoursBitmap).run {
             var free = 0f
             for (hour in content.getJSONArray("hours").objects()) {
                 val label = hour.getString("label")
-                val labelWidth = textPaint.measureText(label)
+                val labelWidth = hoursTextPaint.measureText(label)
                 val left = x(hour.getLong("at")) - labelWidth / 2
                 if (left < free || left + labelWidth > width) continue
-                drawText(label, left, -textPaint.fontMetrics.top, textPaint)
+                drawText(label, left, -hoursTextPaint.fontMetrics.top, hoursTextPaint)
                 free = left + labelWidth + 8 * dp
             }
         }
-        return lineBitmap to hoursBitmap
+        return ChartBitmaps(gridBitmap, lineBitmap, hoursBitmap)
     }
 
     /**
@@ -356,12 +447,17 @@ class RainWidgetProvider : HomeWidgetProvider() {
 
         // In dp.
         const val PADDING = 28
+        const val VERTICAL_PADDING = 26 // 10dp top + 10dp bottom + 6dp chart top margin
+        const val HEADER_ICON_SIZE = 28
+        const val HEADER_ICON_WIDTH = 38 // 28dp icon + 10dp marginEnd
+        const val FOOTER_HEIGHT = 36
         const val MIN_CHART_HEIGHT = 24
-        const val FIXED_CHROME_HEIGHT = 62
-        const val LARGE_TEXT_HEIGHT = 82
-        const val SMALL_TEXT_HEIGHT = 68
+        const val MIN_PLOT_WIDTH = 56
         const val FOOTER_MIN_HEIGHT = 100
         const val CHART_MIN_HEIGHT = 150
         const val LARGE_TEXT_MIN_WIDTH = 250
+
+        const val LEVEL_TEXT_SP = 10f
+        const val MAX_LEVEL_FONT_SCALE = 1.5f
     }
 }
