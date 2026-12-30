@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -109,27 +110,32 @@ class RainWidgetProvider : HomeWidgetProvider() {
         val texts = content.getJSONArray("texts").objects()
         val text = texts.lastOrNull { it.getLong("from") <= now } ?: texts.first()
         val kind = text.getString("kind")
-        val isWet = kind == "rainNow" || kind == "rainLater"
-
-        views.setInt(
-            android.R.id.background,
-            "setBackgroundResource",
-            if (isWet) R.drawable.widget_wet else R.drawable.widget_dry,
-        )
-        views.setImageViewResource(
+        views.setImageViewBitmap(
             R.id.widget_icon,
-            when (kind) {
-                "dry" -> R.drawable.widget_ic_dry
-                "drops" -> R.drawable.widget_ic_drops
-                "unknown" -> R.drawable.widget_ic_unknown
-                else -> R.drawable.widget_ic_umbrella
-            },
+            icon(
+                context,
+                when {
+                    kind == "dry" -> R.drawable.widget_ic_dry
+                    kind == "drops" -> R.drawable.widget_ic_drops
+                    kind == "unknown" -> R.drawable.widget_ic_unknown
+                    text.optBoolean("isSnow") -> R.drawable.widget_ic_snow
+                    else -> R.drawable.widget_ic_umbrella
+                },
+                HEADER_ICON_SIZE,
+            ),
+        )
+        views.setImageViewBitmap(
+            R.id.widget_refresh,
+            icon(context, R.drawable.widget_ic_refresh, REFRESH_ICON_SIZE),
         )
         val title = text.getString("title")
         val detail = text.getString("detail")
         views.setTextViewText(R.id.widget_title, title)
         views.setTextViewText(R.id.widget_detail, detail)
-        views.setViewVisibility(R.id.widget_detail, View.VISIBLE)
+        views.setViewVisibility(
+            R.id.widget_detail,
+            if (detail.isEmpty()) View.GONE else View.VISIBLE,
+        )
         views.setTextViewText(
             R.id.widget_updated,
             listOf(content.getString("place"), content.getString("updated"))
@@ -176,6 +182,38 @@ class RainWidgetProvider : HomeWidgetProvider() {
         }
     }
 
+    /** A white icon with a shadow, so it shows on a light wallpaper too. */
+    private fun icon(context: Context, id: Int, sizeDp: Int): Bitmap {
+        val dp = context.resources.displayMetrics.density
+        val size = (sizeDp * dp).toInt()
+        val shape = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        context.getDrawable(id)?.run {
+            // Room for the shadow. The vectors have a margin of their own.
+            setBounds(0, 0, size, size)
+            draw(Canvas(shape))
+        }
+        return withShadow(shape, dp)
+    }
+
+    /** Puts a soft dark edge behind what is drawn on [shape]. */
+    private fun withShadow(shape: Bitmap, dp: Float): Bitmap {
+        val result = Bitmap.createBitmap(shape.width, shape.height, Bitmap.Config.ARGB_8888)
+        val offset = IntArray(2)
+        val blur =
+            Paint().apply { maskFilter = BlurMaskFilter(SHADOW_RADIUS * dp, BlurMaskFilter.Blur.NORMAL) }
+        val shadow = shape.extractAlpha(blur, offset)
+        Canvas(result).run {
+            drawBitmap(
+                shadow,
+                offset[0].toFloat(),
+                offset[1] + SHADOW_OFFSET * dp,
+                Paint().apply { color = SHADOW_COLOR },
+            )
+            drawBitmap(shape, 0f, 0f, null)
+        }
+        return result
+    }
+
     private data class ChartBitmaps(val grid: Bitmap, val line: Bitmap, val hours: Bitmap)
 
     private fun measuredTextHeight(
@@ -206,7 +244,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
 
     /**
      * The intensity guide lines, rain line and clock times below it, or null when it stays dry.
-     * White: the layout gives them their color, which follows the dark theme.
+     * White with a shadow, like the texts: they lie on the wallpaper.
      */
     private fun chart(
         context: Context,
@@ -270,7 +308,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
         if (showLevelLabels) {
             val gridLinePaint =
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.argb(64, 255, 255, 255)
+                    color = Color.argb(110, 255, 255, 255)
                     style = Paint.Style.STROKE
                     this.strokeWidth = 1f * dp
                 }
@@ -357,7 +395,11 @@ class RainWidgetProvider : HomeWidgetProvider() {
                 free = left + labelWidth + 8 * dp
             }
         }
-        return ChartBitmaps(gridBitmap, lineBitmap, hoursBitmap)
+        return ChartBitmaps(
+            withShadow(gridBitmap, dp),
+            withShadow(lineBitmap, dp),
+            withShadow(hoursBitmap, dp),
+        )
     }
 
     /**
@@ -449,6 +491,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
         const val PADDING = 28
         const val VERTICAL_PADDING = 26 // 10dp top + 10dp bottom + 6dp chart top margin
         const val HEADER_ICON_SIZE = 28
+        const val REFRESH_ICON_SIZE = 24
         const val HEADER_ICON_WIDTH = 38 // 28dp icon + 10dp marginEnd
         const val FOOTER_HEIGHT = 36
         const val MIN_CHART_HEIGHT = 24
@@ -459,5 +502,10 @@ class RainWidgetProvider : HomeWidgetProvider() {
 
         const val LEVEL_TEXT_SP = 10f
         const val MAX_LEVEL_FONT_SCALE = 1.5f
+
+        // As in rain_widget.xml.
+        const val SHADOW_RADIUS = 2f
+        const val SHADOW_OFFSET = 0.5f
+        const val SHADOW_COLOR = 0xB3000000.toInt()
     }
 }

@@ -36,16 +36,19 @@ Map<String, Object?> rainWidgetContent({
     final text = RainOutlookText.of(l10n, clock, weather, nowUtc: moment);
     final last = texts.lastOrNull;
     final kind = text.outlook.kind.name;
+    final isSnow = text.type == PrecipitationType.snow;
     if (last?['title'] == text.title &&
-        last?['detail'] == text.detail &&
-        last?['kind'] == kind) {
+        last?['detail'] == text.brief &&
+        last?['kind'] == kind &&
+        last?['isSnow'] == isSnow) {
       continue;
     }
     texts.add({
       'from': moment.millisecondsSinceEpoch,
       'kind': kind,
+      'isSnow': isSnow,
       'title': text.title,
-      'detail': text.detail,
+      'detail': text.brief,
     });
   }
 
@@ -62,12 +65,7 @@ Map<String, Object?> rainWidgetContent({
   final updated = minutely.issuedAt ?? weather.updatedAt;
   return {
     'place': placeName ?? l10n.currentLocation,
-    'updated': updated == null
-        ? ''
-        : l10n.updatedFrom(
-            formatTime(updated),
-            minutely.isRadar ? l10n.sourceRadar : 'Open-Meteo',
-          ),
+    'updated': updated == null ? '' : formatTime(updated),
     'texts': texts,
     'stepMs': step.inMilliseconds,
     // How high the chart is at each step, from 0 to 1. What is less than a few
@@ -76,8 +74,7 @@ Map<String, Object?> rainWidgetContent({
       for (final i in ahead)
         {
           'at': minutely.times[i].millisecondsSinceEpoch,
-          'height':
-              minutely.precipitation[i] < RainIntensity.dropsMinMmPerHour
+          'height': minutely.precipitation[i] < RainIntensity.dropsMinMmPerHour
               ? 0
               : (RainIntensityScale.toChartY(minutely.precipitation[i]) / top)
                     .clamp(0.0, 1.0),
@@ -103,7 +100,9 @@ Map<String, Object?> rainWidgetContent({
         if (minutely.times[i].add(weather.utcOffset).minute % 30 == 0)
           {
             'at': minutely.times[i].millisecondsSinceEpoch,
-            'label': clock.time(minutely.times[i].toUtc().add(weather.utcOffset)),
+            'label': clock.time(
+              minutely.times[i].toUtc().add(weather.utcOffset),
+            ),
           },
     ],
   };

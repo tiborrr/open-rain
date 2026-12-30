@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/services/rain_notification_service.dart';
+import 'package:flutter_weather/widgets/forecast_widgets.dart';
 import 'package:flutter_weather/widgets/radar_map.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,6 +38,7 @@ void main() {
     Brightness brightness = Brightness.light,
     ({double lat, double lon}) place = utrecht,
     String placeName = 'Utrecht',
+    bool opensDay = false,
   }) {
     testWidgets(name, (tester) async {
       setUpWholeApp(place: place, name: placeName);
@@ -62,6 +64,17 @@ void main() {
         await runFor(tester, const Duration(milliseconds: 100));
       }
       expect(until(), findsWidgets);
+      if (opensDay) {
+        final day = find
+            .descendant(
+              of: find.byType(DailyForecastList),
+              matching: find.byType(InkWell),
+            )
+            .first;
+        await tester.ensureVisible(day);
+        await tester.tap(day);
+        await tester.pump();
+      }
 
       // Tall enough for the whole page, so nothing needs scrolling.
       if (find.byType(Scrollable).evaluate().isNotEmpty) {
@@ -74,12 +87,16 @@ void main() {
         );
       }
       await tester.pump();
-      await runFor(tester, const Duration(milliseconds: 1500)); // the radar image
+      await runFor(
+        tester,
+        const Duration(milliseconds: 1500),
+      ); // the radar image
 
       await tester.runAsync(() async {
-        final image = await (boundary.currentContext!.findRenderObject()!
-                as RenderRepaintBoundary)
-            .toImage(pixelRatio: 2);
+        final image =
+            await (boundary.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary)
+                .toImage(pixelRatio: 2);
         final png = await image.toByteData(format: ui.ImageByteFormat.png);
         final file = File('build/screens/$name.png');
         await file.create(recursive: true);
@@ -124,6 +141,14 @@ void main() {
     until: radar,
     locale: const Locale('de'),
     textScale: 2,
+    opensDay: true,
+  );
+  screen(
+    'day_dutch',
+    CannedWeather.snow,
+    until: radar,
+    locale: const Locale('nl'),
+    opensDay: true,
   );
   screen(
     'london_rain',
@@ -143,7 +168,9 @@ void main() {
 
 /// Tests draw text as boxes unless the real fonts are loaded.
 Future<void> _loadFonts() async {
-  final manifest = json.decode(await rootBundle.loadString('FontManifest.json'));
+  final manifest = json.decode(
+    await rootBundle.loadString('FontManifest.json'),
+  );
   for (final font in manifest as List) {
     final loader = FontLoader(font['family'] as String);
     for (final file in font['fonts'] as List) {

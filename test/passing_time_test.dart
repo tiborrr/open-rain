@@ -11,6 +11,7 @@ import 'package:flutter_weather/utils/rain_intensity_scale.dart';
 import 'package:flutter_weather/view_models/home_view_model.dart';
 import 'package:flutter_weather/widgets/attribution_footer.dart';
 import 'package:flutter_weather/widgets/current_conditions_card.dart';
+import 'package:flutter_weather/widgets/forecast_widgets.dart';
 import 'package:flutter_weather/widgets/knmi_warning_card.dart';
 import 'package:flutter_weather/widgets/rain_outlook_card.dart';
 import 'package:flutter_weather/widgets/severe_alert_card.dart';
@@ -43,6 +44,15 @@ void main() {
       // Not longer: the page must not wait for KNMI.
       await runFor(tester, const Duration(seconds: 5));
       expect(find.byType(RainOutlookCard), findsOne);
+      // The details of today must stay right too.
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(DailyForecastList),
+              matching: find.byType(InkWell),
+            )
+            .first,
+      );
 
       // Between two pumps too, so not by looking at the page.
       final model = tester
@@ -58,7 +68,9 @@ void main() {
         if (minutes == 30) await tester.tap(find.byIcon(Icons.refresh));
         if (minutes == 45) {
           // The same place as a chosen city, which the app loads differently.
-          unawaited(model.setManualLocation(utrecht.lat, utrecht.lon, 'Utrecht'));
+          unawaited(
+            model.setManualLocation(utrecht.lat, utrecht.lon, 'Utrecht'),
+          );
         }
         await runFor(
           tester,
@@ -125,12 +137,26 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
       )
       .data!;
 
+  // "A few drops already, then a few drops" reads as a mistake.
+  final outlookTexts = tester
+      .widgetList<Text>(
+        find.descendant(
+          of: find.byType(RainOutlookCard),
+          matching: find.byType(Text),
+        ),
+      )
+      .map((text) => text.data ?? '')
+      .join(' ');
+  expect(
+    'drops'.allMatches(outlookTexts).length,
+    lessThan(2),
+    reason: '"$outlookTexts" repeats itself, $when',
+  );
+
   expect(
     clock
         .now()
-        .difference(
-          DateTime.fromMillisecondsSinceEpoch(chart.minX.toInt()),
-        )
+        .difference(DateTime.fromMillisecondsSinceEpoch(chart.minX.toInt()))
         .inSeconds,
     inInclusiveRange(-60, 120),
     reason: 'the rain chart starts at now, $when',
@@ -149,9 +175,7 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
   final general = {l10n.currentRainLabel, l10n.rainAlertsOffer, ...footerTexts};
   final wrong = weather.fallsAs == CannedFall.snow ? 'rain' : 'snow';
   expect(
-    texts.where(
-      (t) => t.toLowerCase().contains(wrong) && !general.contains(t),
-    ),
+    texts.where((t) => t.toLowerCase().contains(wrong) && !general.contains(t)),
     isEmpty,
     reason: 'no $wrong in ${weather.name}, $when',
   );
@@ -161,8 +185,7 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
   }
   // Without the radar, "Currently" is about the last 15 minutes.
   if (conditions.radarMmPerHour case final mmPerHour?) {
-    final isRainNow =
-        headline.endsWith(' now') && !headline.contains('drops');
+    final isRainNow = headline.endsWith(' now') && !headline.contains('drops');
     expect(
       isRainNow,
       RainIntensity.isRain(mmPerHour),

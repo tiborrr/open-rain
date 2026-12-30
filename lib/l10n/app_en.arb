@@ -1126,5 +1126,73 @@
         "type": "String"
       }
     }
+  },
+  "uvIndexLabel": "UV index",
+  "@uvIndexLabel": {
+    "description": "Label of the UV index"
+  },
+  "uvLow": "low",
+  "@uvLow": {
+    "description": "Level of UV index 0 to 2"
+  },
+  "uvModerate": "moderate",
+  "@uvModerate": {
+    "description": "Level of UV index 3 to 5"
+  },
+  "uvHigh": "high",
+  "@uvHigh": {
+    "description": "Level of UV index 6 and 7"
+  },
+  "uvVeryHigh": "very high",
+  "@uvVeryHigh": {
+    "description": "Level of UV index 8 to 10"
+  },
+  "uvExtreme": "extreme",
+  "@uvExtreme": {
+    "description": "Level of UV index 11 and higher"
+  },
+  "sunriseLabel": "Sunrise",
+  "@sunriseLabel": {
+    "description": "Label of the time the sun rises"
+  },
+  "sunsetLabel": "Sunset",
+  "@sunsetLabel": {
+    "description": "Label of the time the sun sets"
+  },
+  "windFrom": "{direction, select, n{N} ne{NE} e{E} se{SE} s{S} sw{SW} w{W} nw{NW} other{}} {speed}",
+  "@windFrom": {
+    "description": "Where the wind comes from and its speed, such as \"SW 18 km/h\"",
+    "placeholders": {
+      "direction": {
+        "type": "String"
+      },
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "rainUntilAbout": "Until about {time}",
+  "@rainUntilAbout": {
+    "description": "Under the headline: when the rain ends, without saying that it is dry after that",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dropsBeforeAndThen": "A few drops before that and {from}–{until}, then {precipitation}",
+  "@dropsBeforeAndThen": {
+    "description": "Like dropsThen, when a few drops also fall before the rain in the headline",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "until": {
+        "type": "String"
+      },
+      "precipitation": {
+        "type": "String"
+      }
+    }
   }
 }

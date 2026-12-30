@@ -256,6 +256,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       heading: _conditionsHeading(context, weather),
       units: vm.units,
       weatherCode: weather.codeNow(now),
+      today: weather.daily.detailsOn(now),
+      utcOffset: weather.utcOffset,
       radarMmPerHour: weather.minutely.isRadar
           ? weather.minutely.intensityAt(now)
           : null,

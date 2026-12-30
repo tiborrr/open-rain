@@ -51,17 +51,26 @@ String _lowerFirst(String text) =>
 class RainOutlookText {
   const RainOutlookText._({
     required this.outlook,
+    required this.type,
     required this.title,
     required this.detail,
+    required this.brief,
   });
 
   final RainOutlook outlook;
+
+  /// What falls, for the icon.
+  final PrecipitationType type;
 
   /// Such as "Light rain from 11:05".
   final String title;
 
   /// What comes after that, such as "Dry from about 11:40".
   final String detail;
+
+  /// Only when the rain is over, for the home screen widget. Empty when the
+  /// title says enough.
+  final String brief;
 
   /// The outlook for [weather] at [nowUtc], with what the hourly forecast
   /// knows: whether it is snow or ice, and how likely it is.
@@ -78,11 +87,12 @@ class RainOutlookText {
     final isLater = outlook.kind == RainOutlookKind.rainLater;
     final hour = isLater ? weather.hourly.indexAt(outlook.start!) : null;
     final chance = hour == null ? null : weather.hourly.rainChanceAt(hour);
+    final type = weather.typeAt(isLater ? outlook.start! : nowUtc);
     final title = rainOutlookTitle(
       l10n,
       outlook,
       formatTime: formatTime,
-      type: weather.typeAt(isLater ? outlook.start! : nowUtc),
+      type: type,
       isRadar: weather.minutely.isRadar,
       // The radar sees the rain coming, whatever the model's chance.
       isUncertain:
@@ -134,6 +144,8 @@ class RainOutlookText {
           : l10n.precipitationUntil(precipitation, formatTime(end));
     }
 
+    // Drops before and after the rain are one fact, not two.
+    final hasDropsAround = outlook.dropsStart != null && outlook.hasDropsAfter;
     final after = switch (outlook) {
       RainOutlook(kind: RainOutlookKind.unknown) =>
         l10n.rainOutlookUnknownDetail,
@@ -144,13 +156,19 @@ class RainOutlookText {
         otherwise: l10n.dropsDetail(formatTime(horizon!)),
       ),
       RainOutlook(:final end?, :final next?) =>
-        (outlook.hasDropsAfter ? l10n.dropsThen : l10n.dryThen)(
+        (hasDropsAround
+            ? l10n.dropsBeforeAndThen
+            : outlook.hasDropsAfter
+            ? l10n.dropsThen
+            : l10n.dryThen)(
           formatTime(end),
           formatTime(next.start),
           shower(next.intensity, next.start, next.end),
         ),
       RainOutlook(:final end?) =>
-        outlook.hasDropsAfter
+        hasDropsAround
+            ? l10n.rainUntilAbout(formatTime(end))
+            : outlook.hasDropsAfter
             ? l10n.untilThenDrops(formatTime(end))
             : [l10n.dryFrom(formatTime(end)), ?likelyRain()].join(' · '),
       RainOutlook(:final horizon) => l10n.rainLastsUntil(formatTime(horizon!)),
@@ -163,10 +181,26 @@ class RainOutlookText {
       null when isGettingHeavier =>
         '${l10n.heavierAround(precipitationName(l10n, outlook.intensity, type: weather.typeAt(outlook.peakAt!)), formatTime(outlook.peakAt!))} · $after',
       null => after,
+      _ when hasDropsAround && outlook.next != null => after,
       final start when start.isAfter(nowUtc) =>
         '${l10n.dropsBeforeFrom(formatTime(start))} · $after',
       _ => '${l10n.dropsBefore} · $after',
     };
-    return RainOutlookText._(outlook: outlook, title: title, detail: detail);
+    final brief = switch (outlook) {
+      RainOutlook(kind: RainOutlookKind.unknown) => detail,
+      RainOutlook(kind: RainOutlookKind.dry || RainOutlookKind.drops) => '',
+      RainOutlook(:final end?) =>
+        (outlook.hasDropsAfter ? l10n.rainUntilAbout : l10n.dryFrom)(
+          formatTime(end),
+        ),
+      _ => after,
+    };
+    return RainOutlookText._(
+      outlook: outlook,
+      type: type,
+      title: title,
+      detail: detail,
+      brief: brief,
+    );
   }
 }

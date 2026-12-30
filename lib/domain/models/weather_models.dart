@@ -127,6 +127,9 @@ class CurrentWeather {
   final double? feelsLike;
   final bool isDay;
 
+  /// The UV index now, when known.
+  final double? uvIndex;
+
   /// The coordinates the weather was requested for.
   final double lat;
   final double lon;
@@ -142,6 +145,7 @@ class CurrentWeather {
     this.windSpeed,
     this.feelsLike,
     this.isDay = true,
+    this.uvIndex,
   });
 
   /// [precipitation] as an intensity in mm/h, like the rain chart.
@@ -158,6 +162,7 @@ class CurrentWeather {
       windSpeed: (json['wind_speed_10m'] as num?)?.toDouble(),
       feelsLike: (json['apparent_temperature'] as num?)?.toDouble(),
       isDay: json['is_day'] != 0,
+      uvIndex: (json['uv_index'] as num?)?.toDouble(),
       lat: (json['latitude'] as num).toDouble(),
       lon: (json['longitude'] as num).toDouble(),
     );
@@ -372,6 +377,9 @@ class DailyForecast {
   /// Highest chance of precipitation (%) per day; may be shorter than [times].
   final List<int?> rainChances;
 
+  /// The rest about each day; may be shorter than [times].
+  final List<DayDetails> details;
+
   DailyForecast({
     required this.times,
     required this.maxTemps,
@@ -379,6 +387,7 @@ class DailyForecast {
     required this.weatherCodes,
     this.precipitationSums = const [],
     this.rainChances = const [],
+    this.details = const [],
   });
 
   double? precipitationSumAt(int index) =>
@@ -386,6 +395,32 @@ class DailyForecast {
 
   int? rainChanceAt(int index) =>
       index < rainChances.length ? rainChances[index] : null;
+
+  DayDetails detailsAt(int index) =>
+      index < details.length ? details[index] : const DayDetails();
+
+  /// The details of the day that [utc] is in.
+  DayDetails detailsOn(DateTime utc) {
+    final index = times.lastIndexWhere((t) => !t.isAfter(utc));
+    return index < 0 || utc.difference(times[index]).inHours >= 24
+        ? const DayDetails()
+        : detailsAt(index);
+  }
+
+  /// The same days with other weather or rain.
+  DailyForecast copyWith({
+    List<int>? weatherCodes,
+    List<double?>? precipitationSums,
+    List<int?>? rainChances,
+  }) => DailyForecast(
+    times: times,
+    maxTemps: maxTemps,
+    minTemps: minTemps,
+    weatherCodes: weatherCodes ?? this.weatherCodes,
+    precipitationSums: precipitationSums ?? this.precipitationSums,
+    rainChances: rainChances ?? this.rainChances,
+    details: details,
+  );
 
   factory DailyForecast.fromJson(
     Map<String, dynamic> json, [
@@ -413,9 +448,112 @@ class DailyForecast {
             in json['precipitation_probability_max'] as List? ?? const [])
           (c as num?)?.round(),
       ],
+      details: [
+        for (var i = 0; i < (json['time'] as List).length; i++)
+          DayDetails._fromJson(json, i, offsetSeconds),
+      ],
     );
   }
 }
+
+/// What the outlook shows about a day when it is opened. A value is `null`
+/// when the forecast does not have it.
+class DayDetails {
+  /// UTC. Both are `null` on a day on which the sun does not rise or set.
+  final DateTime? sunrise;
+  final DateTime? sunset;
+
+  /// The highest of the day.
+  final double? uvIndex;
+
+  /// The average (%).
+  final int? humidity;
+
+  /// The strongest wind and gusts of the day (km/h).
+  final double? windSpeed;
+  final double? windGust;
+
+  /// Where the wind mostly comes from.
+  final WindDirection? windDirection;
+
+  const DayDetails({
+    this.sunrise,
+    this.sunset,
+    this.uvIndex,
+    this.humidity,
+    this.windSpeed,
+    this.windGust,
+    this.windDirection,
+  });
+
+  factory DayDetails._fromJson(
+    Map<String, dynamic> json,
+    int index,
+    int offsetSeconds,
+  ) {
+    Object? value(String name) =>
+        (json[name] as List?)?.elementAtOrNull(index);
+    num? number(String name) => value(name) as num?;
+    DateTime? time(String name) => switch (value(name)) {
+      final String text => WeatherData.parseTime(text, offsetSeconds),
+      _ => null,
+    };
+    final sunrise = time('sunrise');
+    final sunset = time('sunset');
+    // In the polar night Open-Meteo gives midnight twice, and midnight of today
+    // and tomorrow when the sun never sets.
+    final daylight = sunrise == null || sunset == null
+        ? Duration.zero
+        : sunset.difference(sunrise);
+    final hasSunTimes =
+        daylight > Duration.zero && daylight < const Duration(hours: 24);
+    return DayDetails(
+      sunrise: hasSunTimes ? sunrise : null,
+      sunset: hasSunTimes ? sunset : null,
+      uvIndex: number('uv_index_max')?.toDouble(),
+      humidity: number('relative_humidity_2m_mean')?.round(),
+      windSpeed: number('wind_speed_10m_max')?.toDouble(),
+      windGust: number('wind_gusts_10m_max')?.toDouble(),
+      windDirection: switch (number('wind_direction_10m_dominant')) {
+        final degrees? => WindDirection.of(degrees),
+        null => null,
+      },
+    );
+  }
+}
+
+/// Where the wind comes from, clockwise from the north.
+enum WindDirection {
+  n,
+  ne,
+  e,
+  se,
+  s,
+  sw,
+  w,
+  nw;
+
+  static WindDirection of(num degrees) =>
+      values[(degrees / 45).round() % values.length];
+}
+
+/// The World Health Organization's bands of the UV index.
+enum UvLevel {
+  low,
+  moderate,
+  high,
+  veryHigh,
+  extreme;
+
+  static UvLevel of(int index) => switch (index) {
+    <= 2 => low,
+    <= 5 => moderate,
+    <= 7 => high,
+    <= 10 => veryHigh,
+    _ => extreme,
+  };
+}
+
 
 /// What an alert warns about. The UI shows a translated title and message
 /// for each kind.

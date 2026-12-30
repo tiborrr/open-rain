@@ -54,10 +54,7 @@ class CannedServer {
           '/wms/adaguc-server',
         ) =>
           await _knmi(request),
-        (
-          'feeds.meteoalarm.org',
-          '/feeds/meteoalarm-legacy-atom-netherlands',
-        ) =>
+        ('feeds.meteoalarm.org', '/feeds/meteoalarm-legacy-atom-netherlands') =>
           _meteoAlarmFeed(uk: false),
         (
           'feeds.meteoalarm.org',
@@ -94,10 +91,8 @@ class CannedServer {
   late final _band = _RainBand(weather);
 
   /// mm/h at a point of the map, in Web Mercator metres.
-  double _radarRate(double x, double y, DateTime time) => _band.rate(
-    x - _minutes(time) * _RainBand.metresPerMinute,
-    y,
-  );
+  double _radarRate(double x, double y, DateTime time) =>
+      _band.rate(x - _minutes(time) * _RainBand.metresPerMinute, y);
 
   /// mm/h as Open-Meteo's model sees it.
   double _modelRate(_Place place, DateTime time) {
@@ -264,20 +259,14 @@ class CannedServer {
           for (var i = -past; i < next; i++)
             quarter.add(Duration(minutes: 15 * i)),
         ],
-        (name, t) => _step(
-          name,
-          place,
-          t.subtract(offset),
-          const Duration(minutes: 15),
-        ),
+        (name, t) =>
+            _step(name, place, t.subtract(offset), const Duration(minutes: 15)),
       );
     }
     if (query['hourly'] case final variables?) {
       body['hourly'] = block(
         variables,
-        [
-          for (var i = 0; i < 24 * days; i++) midnight.add(Duration(hours: i)),
-        ],
+        [for (var i = 0; i < 24 * days; i++) midnight.add(Duration(hours: i))],
         (name, t) =>
             _step(name, place, t.subtract(offset), const Duration(hours: 1)),
       );
@@ -298,6 +287,7 @@ class CannedServer {
         'relative_humidity_2m' => weather.humidity,
         'wind_speed_10m' => weather.windSpeed,
         'wind_gusts_10m' => weather.windGust,
+        'uv_index' => _uvIndex(place, utc),
         'apparent_temperature' => _round(_feelsLike(_temperature(place, utc))),
         _ => _step(variable, place, utc, const Duration(minutes: 15))!,
       };
@@ -310,18 +300,18 @@ class CannedServer {
         'precipitation' =>
           _isGap(utc) ? null : _round(_amount(place, utc, length), 2),
         // In cm, of which 7 are 10 mm of water.
-        'snowfall' => weather.fallsAs == CannedFall.snow
-            ? _round(_amount(place, utc, length) * 0.7, 2)
-            : 0.0,
+        'snowfall' =>
+          weather.fallsAs == CannedFall.snow
+              ? _round(_amount(place, utc, length) * 0.7, 2)
+              : 0.0,
         'weather_code' => _code(place, utc, length),
-        'precipitation_probability' =>
-          _isGap(utc) ? null : _chance(place, utc),
+        'precipitation_probability' => _isGap(utc) ? null : _chance(place, utc),
         'is_day' => _isDay(place, utc) ? 1 : 0,
         _ => _unknown(variable),
       };
 
   /// A day is what its hours add up to, from [start], its midnight.
-  num? _day(String variable, _Place place, DateTime start) {
+  Object? _day(String variable, _Place place, DateTime start) {
     const hour = Duration(hours: 1);
     Iterable<num> hours(String name, {int first = 0}) => [
       for (var i = first; i < first + 24; i++)
@@ -341,8 +331,18 @@ class CannedServer {
         2,
       ),
       'weather_code' => hours('weather_code', first: 1).reduce(math.max),
-      'precipitation_probability_max' =>
-        hours('precipitation_probability', first: 1).fold<num>(0, math.max),
+      'precipitation_probability_max' => hours(
+        'precipitation_probability',
+        first: 1,
+      ).fold<num>(0, math.max),
+      'sunrise' || 'sunset' => _sunTime(place, start, variable),
+      'uv_index_max' => [
+        for (var i = 0; i < 24; i++) _uvIndex(place, start.add(hour * i)),
+      ].reduce(math.max),
+      'relative_humidity_2m_mean' => weather.humidity,
+      'wind_speed_10m_max' => weather.windSpeed,
+      'wind_gusts_10m_max' => weather.windGust,
+      'wind_direction_10m_dominant' => 222,
       _ => _unknown(variable),
     };
   }
@@ -398,7 +398,44 @@ class CannedServer {
   }
 
   /// Whether the sun is up.
-  static bool _isDay(_Place place, DateTime utc) {
+  static bool _isDay(_Place place, DateTime utc) =>
+      _sunHeight(place, utc) > math.sin(-0.833 * math.pi / 180);
+
+  /// The first minute of the day from [start] with the sun up, or the first
+  /// after that without it. Open-Meteo gives midnight twice when the sun does
+  /// not rise, and midnight of this and the next day when it does not set.
+  String _sunTime(_Place place, DateTime start, String variable) {
+    const minutes = 24 * 60;
+    bool isUp(int minute) =>
+        _isDay(place, start.add(Duration(minutes: minute)));
+    var minute = 0;
+    while (minute < minutes && !isUp(minute)) {
+      minute++;
+    }
+    if (minute == minutes) minute = 0;
+    if (variable == 'sunset') {
+      while (minute < minutes && isUp(minute)) {
+        minute++;
+      }
+    }
+    final offset = utcOffsetOf(place.timezone, _now);
+    return _isoMinute(
+      start.add(offset + Duration(minutes: minute)),
+    ).substring(0, 16);
+  }
+
+  /// About 7 on a clear summer day in Utrecht, and less through clouds.
+  double _uvIndex(_Place place, DateTime utc) {
+    final height = math.max(0.0, _sunHeight(place, utc));
+    final isClear = _code(place, utc, const Duration(hours: 1)) < 3;
+    return _round(
+      12 * math.pow(height, 2.4) * (isClear ? 1 : 0.4),
+      2,
+    ).toDouble();
+  }
+
+  /// The sine of how high the sun is.
+  static double _sunHeight(_Place place, DateTime utc) {
     const radians = math.pi / 180;
     final day = utc.difference(DateTime.utc(utc.year)).inMinutes / 1440;
     final tilt = -23.44 * radians * math.cos(2 * math.pi * (day + 10) / 365.25);
@@ -406,14 +443,11 @@ class CannedServer {
     final b = 2 * math.pi * (day - 81) / 364;
     final equation =
         9.87 * math.sin(2 * b) - 7.53 * math.cos(b) - 1.5 * math.sin(b);
-    final hours =
-        utc.hour + (utc.minute + equation) / 60 + place.lon / 15 - 12;
-    final height =
-        math.sin(place.lat * radians) * math.sin(tilt) +
+    final hours = utc.hour + (utc.minute + equation) / 60 + place.lon / 15 - 12;
+    return math.sin(place.lat * radians) * math.sin(tilt) +
         math.cos(place.lat * radians) *
             math.cos(tilt) *
             math.cos(hours * 15 * radians);
-    return height > math.sin(-0.833 * radians);
   }
 
   http.Response _air(Uri url) {
@@ -771,7 +805,8 @@ $entries
     final lead = int.tryParse(match.group(6) ?? '') ?? 0;
     // Mirror the worker's 20-minute grace window: superseded forecast bases
     // older than 20 minutes are pruned and return 404.
-    if (lead > 0 && _newest.difference(baseTime) > const Duration(minutes: 20)) {
+    if (lead > 0 &&
+        _newest.difference(baseTime) > const Duration(minutes: 20)) {
       return http.Response('Not Found', 404);
     }
     final frameTime = baseTime.add(Duration(minutes: lead));
@@ -904,10 +939,7 @@ $entries
             times.any((t) => t.isAfter(nowcast.add(_nowcast)))) {
           return _unknownTime();
         }
-        final (x, y) = image.at(
-          int.parse(query['i']!),
-          int.parse(query['j']!),
-        );
+        final (x, y) = image.at(int.parse(query['i']!), int.parse(query['j']!));
         return _json([
           {
             'name': 'precipitation_nowcast',
@@ -1070,8 +1102,7 @@ class _Image {
 }
 
 /// Rain that starts and ends gently, with [peak] halfway.
-double _wave(double at, num from, num to, double peak) =>
-    at <= from || at >= to
+double _wave(double at, num from, num to, double peak) => at <= from || at >= to
     ? 0
     : peak * math.sin(math.pi * (at - from) / (to - from));
 
@@ -1098,19 +1129,24 @@ class _RainBand {
   bool get isEmpty => _weather.nearRain.isEmpty && !_weather.looseShowers;
 
   /// mm/h over Utrecht, [minutes] from the start.
-  double overUtrecht(double minutes) => _weather.nearRain.fold(0, (sum, shower) {
-    final (from, to, peak) = shower;
-    return sum + _wave(minutes, from, to, peak);
-  });
+  double overUtrecht(double minutes) =>
+      _weather.nearRain.fold(0, (sum, shower) {
+        final (from, to, peak) = shower;
+        return sum + _wave(minutes, from, to, peak);
+      });
 
   static int cellOf(double metres) => (metres / _cell).floor();
 
   /// Which of KNMI's intensities it is in a square. 0 is dry.
   int levelAt(int column, int row) {
     // The key is unique: there are fewer rows than that.
-    return _levels[column * 100000 + row] ??= const [0.1, 0.3, 1.0, 3.0, 10.0]
-        .where((from) => rate(column * _cell, row * _cell) >= from)
-        .length;
+    return _levels[column * 100000 + row] ??= const [
+      0.1,
+      0.3,
+      1.0,
+      3.0,
+      10.0,
+    ].where((from) => rate(column * _cell, row * _cell) >= from).length;
   }
 
   /// mm/h at a point.

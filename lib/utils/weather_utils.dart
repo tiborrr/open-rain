@@ -2,11 +2,12 @@ import 'package:intl/intl.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
 
 /// Open-Meteo uses [WMO weather interpretation codes](https://open-meteo.com/en/docs).
 /// Icons are drawn from the Material Symbols font (rounded variant) to get
-/// dedicated weather glyphs (`rainy_light`, `rainy_heavy`, `snowing_heavy`,
+/// dedicated weather glyphs (`rainy_light`, `rainy_heavy`,
 /// `weather_mix`, `weather_hail`, …) instead of overloaded Material Icons.
 class WeatherUtils {
   static IconData getWeatherIcon(int code, {bool isDay = true}) {
@@ -24,15 +25,12 @@ class WeatherUtils {
       63 => Symbols.rainy_rounded,
       65 => Symbols.rainy_heavy_rounded,
       66 || 67 => Symbols.weather_mix_rounded,
-      71 => Symbols.weather_snowy_rounded,
-      73 => Symbols.snowing_rounded,
-      75 => Symbols.snowing_heavy_rounded,
+      // Snow's own glyphs are dots, which look like rain or drizzle this small.
+      71 || 73 || 75 || 85 || 86 => Symbols.ac_unit_rounded,
       77 => Symbols.grain_rounded,
       80 => Symbols.rainy_light_rounded,
       81 => Symbols.rainy_rounded,
       82 => Symbols.rainy_heavy_rounded,
-      85 => Symbols.weather_snowy_rounded,
-      86 => Symbols.snowing_heavy_rounded,
       95 => Symbols.thunderstorm_rounded,
       96 || 99 => Symbols.weather_hail_rounded,
       _ => Symbols.cloud_rounded,
@@ -113,6 +111,19 @@ class WeatherUtils {
   /// Whole percents in the language's notation (`68%`, `68 %`).
   static String formatPercent(AppLocalizations l10n, int percent) =>
       NumberFormat.percentPattern(l10n.localeName).format(percent / 100);
+
+  /// Such as `3 (moderate)`.
+  static String formatUvIndex(AppLocalizations l10n, double uvIndex) {
+    final index = uvIndex.round();
+    final level = switch (UvLevel.of(index)) {
+      UvLevel.low => l10n.uvLow,
+      UvLevel.moderate => l10n.uvModerate,
+      UvLevel.high => l10n.uvHigh,
+      UvLevel.veryHigh => l10n.uvVeryHigh,
+      UvLevel.extreme => l10n.uvExtreme,
+    };
+    return '$index ($level)';
+  }
 
   /// A number with [digits] decimals in the language's notation (`1.2`,
   /// `1,2`).

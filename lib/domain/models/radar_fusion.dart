@@ -141,10 +141,7 @@ extension RadarFusion on WeatherData {
     ];
     if (rest.isEmpty) return daily;
     final hasAmounts = rest.last < hours.precipitation.length;
-    return DailyForecast(
-      times: daily.times,
-      maxTemps: daily.maxTemps,
-      minTemps: daily.minTemps,
+    return daily.copyWith(
       weatherCodes: [...daily.weatherCodes]
         // The codes go up with how bad the weather is.
         ..[today] = rest.map((i) => hours.weatherCodes[i]).reduce(math.max),
@@ -205,12 +202,7 @@ extension RadarFusion on WeatherData {
       ? (temperature <= _snowMaxC ? 71 : 51)
       : code;
 
-  static DailyForecast _withChances(DailyForecast daily) => DailyForecast(
-    times: daily.times,
-    maxTemps: daily.maxTemps,
-    minTemps: daily.minTemps,
-    precipitationSums: daily.precipitationSums,
-    rainChances: daily.rainChances,
+  static DailyForecast _withChances(DailyForecast daily) => daily.copyWith(
     weatherCodes: [
       for (final (i, code) in daily.weatherCodes.indexed)
         _codeWithChance(code, daily.rainChanceAt(i), daily.maxTemps[i]),

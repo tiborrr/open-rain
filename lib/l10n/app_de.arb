@@ -213,5 +213,16 @@
   "warningLevelYellow": "Gelbe Warnung",
   "warningLevelAmber": "Orange Warnung",
   "warningLevelRed": "Rote Warnung",
-  "warningMoreInfo": "Mehr bei {source}"
+  "warningMoreInfo": "Mehr bei {source}",
+  "uvIndexLabel": "UV-Index",
+  "uvLow": "niedrig",
+  "uvModerate": "mäßig",
+  "uvHigh": "hoch",
+  "uvVeryHigh": "sehr hoch",
+  "uvExtreme": "extrem",
+  "sunriseLabel": "Sonnenaufgang",
+  "sunsetLabel": "Sonnenuntergang",
+  "windFrom": "{direction, select, n{N} ne{NO} e{O} se{SO} s{S} sw{SW} w{W} nw{NW} other{}} {speed}",
+  "rainUntilAbout": "Bis etwa {time}",
+  "dropsBeforeAndThen": "Ein paar Tropfen davor und {from}–{until}, danach {precipitation}"
 }

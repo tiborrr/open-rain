@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- No background: white with a shadow is readable on any wallpaper. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_dry"
+    android:background="@android:color/transparent"
     android:gravity="center_vertical"
     android:orientation="vertical"
     android:paddingStart="14dp"
@@ -23,8 +24,7 @@
             android:layout_height="28dp"
             android:layout_marginEnd="10dp"
             android:importantForAccessibility="no"
-            android:src="@drawable/widget_ic_unknown"
-            android:tint="@color/widget_accent" />
+            android:src="@drawable/widget_ic_unknown" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -39,6 +39,9 @@
                 android:ellipsize="end"
                 android:maxLines="2"
                 android:text="@string/widget_empty"
+                android:shadowColor="@color/widget_shadow"
+                android:shadowDy="1"
+                android:shadowRadius="6"
                 android:textColor="@color/widget_text"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -49,7 +52,10 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="2"
-                android:textColor="@color/widget_text_soft"
+                android:shadowColor="@color/widget_shadow"
+                android:shadowDy="1"
+                android:shadowRadius="6"
+                android:textColor="@color/widget_text"
                 android:textSize="13sp"
                 android:visibility="gone" />
         </LinearLayout>
@@ -74,16 +80,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:importantForAccessibility="no"
-                android:scaleType="fitXY"
-                android:tint="@color/widget_text_soft" />
+                android:scaleType="fitXY" />
 
             <ImageView
                 android:id="@+id/widget_line"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:importantForAccessibility="no"
-                android:scaleType="fitXY"
-                android:tint="@color/widget_accent" />
+                android:scaleType="fitXY" />
         </FrameLayout>
 
         <ImageView
@@ -91,8 +95,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:adjustViewBounds="true"
-            android:importantForAccessibility="no"
-            android:tint="@color/widget_text_soft" />
+            android:importantForAccessibility="no" />
     </LinearLayout>
 
     <LinearLayout
@@ -110,7 +113,10 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/widget_text_soft"
+            android:shadowColor="@color/widget_shadow"
+            android:shadowDy="1"
+            android:shadowRadius="6"
+            android:textColor="@color/widget_text"
             android:textSize="12sp" />
 
         <ImageView
@@ -120,7 +126,6 @@
             android:layout_marginEnd="-14dp"
             android:contentDescription="@string/widget_refresh"
             android:scaleType="center"
-            android:src="@drawable/widget_ic_refresh"
-            android:tint="@color/widget_text_soft" />
+            android:src="@drawable/widget_ic_refresh" />
     </LinearLayout>
 </LinearLayout>

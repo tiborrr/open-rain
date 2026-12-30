@@ -33,6 +33,11 @@ class OpenMeteoService implements WeatherRepository {
   final CacheStore _cache;
   final OpenMeteoApiClient _client;
 
+  /// Not 'weather_daily_': what an older version of the app saved has no sun
+  /// times, UV index, humidity or wind, and counts as fresh for hours.
+  static String _dailyKey(double lat, double lon) =>
+      'weather_days_${lat}_$lon';
+
   /// Closes underlying network client.
   void close() {
     _client.close();
@@ -48,7 +53,7 @@ class OpenMeteoService implements WeatherRepository {
     final forecastSteps = _forecastMinutelyStepsFor(endTime);
     final minutelyKey = 'weather_minutely_${lat}_${lon}_$forecastSteps';
     final hourlyKey = 'weather_hourly_${lat}_$lon';
-    final dailyKey = 'weather_daily_${lat}_$lon';
+    final dailyKey = _dailyKey(lat, lon);
     final airQualityKey = 'weather_air_quality_${lat}_$lon';
 
     // 1. Optimistic / SWR: check if cached entries exist for core weather data.
@@ -274,7 +279,7 @@ class OpenMeteoService implements WeatherRepository {
     bool forceRefresh = false,
   }) =>
       _cache.getOrFetchDated(
-        key: 'weather_daily_${lat}_$lon',
+        key: _dailyKey(lat, lon),
         expiresAt: CacheExpiration.alignedNext(360, 5),
         forceRefresh: forceRefresh,
         fetch: () => _client.fetchDaily(lat: lat, lon: lon),

@@ -54,7 +54,17 @@ void main() {
     );
     expect(rainWidgetChanges(widget), [start, at(10), at(20), at(40)]);
     expect(widget['place'], 'Utrecht');
-    expect(widget['updated'], contains('15:00'));
+    expect(widget['updated'], '15:00');
+    expect(
+      [for (final t in list(widget, 'texts')) t['detail']],
+      [
+        'Dry from about 15:20',
+        'Dry from about 15:20',
+        '',
+        l10n.rainOutlookUnknownDetail,
+      ],
+      reason: 'no more than the title needs',
+    );
   });
 
   test('says what the app says at every moment', () {
@@ -68,10 +78,28 @@ void main() {
       final app = RainOutlookText.of(l10n, clock, rain, nowUtc: now);
       expect(
         (shown['title'], shown['detail']),
-        (app.title, app.detail),
+        (app.title, app.brief),
         reason: '$minute minutes later',
       );
     }
+  });
+
+  test('drops around the rain are told once', () {
+    String detail(List<double> mmPerHour) => RainOutlookText.of(
+      l10n,
+      clock,
+      weather(mmPerHour),
+      nowUtc: start,
+    ).detail;
+
+    expect(
+      detail([0.2, 0.2, 0.2, 0.2, 1, 0.2, 0.2, 0.2, 0.2]),
+      'A few drops already · Until about 15:25',
+    );
+    expect(
+      detail([0.2, 0.2, 0.2, 0.2, 1, 0.2, 0.2, 0.2, 0.2, 1, 0, 0, 0]),
+      'A few drops before that and 15:25–15:45, then light rain until 15:50',
+    );
   });
 
   test('snow that comes later is not called rain', () {
