@@ -562,9 +562,9 @@
   "@currentRainLabel": {
     "description": "Label of how hard it rains now, in mm/h."
   },
-  "rainChance": "{chance}% chance of rain",
+  "rainChance": "{chance}% chance of precipitation",
   "@rainChance": {
-    "description": "Read aloud: the chance of rain in an hour or day.",
+    "description": "Read aloud: the chance of rain or snow in an hour or day.",
     "placeholders": {
       "chance": {
         "type": "int"
@@ -888,18 +888,6 @@
         "type": "int"
       }
     }
-  },
-  "rainShort": "Rain",
-  "@rainShort": {
-    "description": "In place of the chance of rain, when the radar sees rain coming. At most 7 letters."
-  },
-  "snowShort": "Snow",
-  "@snowShort": {
-    "description": "Like rainShort, for snow."
-  },
-  "seenOnRadar": "seen on the radar",
-  "@seenOnRadar": {
-    "description": "Screen readers, after \"Rain\" or \"Snow\" in the hourly and daily forecast."
   },
   "radarMeasured": "Measured",
   "@radarMeasured": {
