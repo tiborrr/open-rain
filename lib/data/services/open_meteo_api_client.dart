@@ -31,7 +31,7 @@ class OpenMeteoApiClient {
       'longitude': _coordinate(lon),
       'current':
           'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,'
-          'weather_code,wind_speed_10m,wind_gusts_10m,is_day',
+          'weather_code,wind_speed_10m,wind_gusts_10m,is_day,uv_index',
       'minutely_15': 'precipitation,snowfall,weather_code',
       'timezone': 'auto',
       'past_minutely_15': '0',
@@ -74,7 +74,9 @@ class OpenMeteoApiClient {
         'longitude': _coordinate(lon),
         'daily':
             'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,'
-            'precipitation_probability_max',
+            'precipitation_probability_max,sunrise,sunset,uv_index_max,'
+            'relative_humidity_2m_mean,wind_speed_10m_max,wind_gusts_10m_max,'
+            'wind_direction_10m_dominant',
         'timezone': 'auto',
         'forecast_days': '14',
       }),

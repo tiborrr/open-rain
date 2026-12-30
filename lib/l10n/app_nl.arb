@@ -213,5 +213,16 @@
   "warningLevelYellow": "Gele waarschuwing",
   "warningLevelAmber": "Oranje waarschuwing",
   "warningLevelRed": "Rode waarschuwing",
-  "warningMoreInfo": "Meer op {source}"
+  "warningMoreInfo": "Meer op {source}",
+  "uvIndexLabel": "UV-index",
+  "uvLow": "laag",
+  "uvModerate": "matig",
+  "uvHigh": "hoog",
+  "uvVeryHigh": "zeer hoog",
+  "uvExtreme": "extreem",
+  "sunriseLabel": "Zonsopkomst",
+  "sunsetLabel": "Zonsondergang",
+  "windFrom": "{direction, select, n{N} ne{NO} e{O} se{ZO} s{Z} sw{ZW} w{W} nw{NW} other{}} {speed}",
+  "rainUntilAbout": "Tot ongeveer {time}",
+  "dropsBeforeAndThen": "Een paar druppels ervoor en {from}–{until}, daarna {precipitation}"
 }

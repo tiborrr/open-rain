@@ -110,6 +110,57 @@ void main() {
     expect(find.text('9.9 mm'), findsNothing);
   });
 
+  testWidgets('a tap opens the details of a day, and closes them', (
+    tester,
+  ) async {
+    // As Open-Meteo answers, here for a place in UTC+1. The sun does not rise on
+    // the second day, and does not set on the third.
+    final forecast = DailyForecast.fromJson({
+      'time': ['2026-12-21', '2026-12-22', '2026-12-23'],
+      'temperature_2m_max': [6, 6, 6],
+      'temperature_2m_min': [2, 2, 2],
+      'weather_code': [3, 3, 3],
+      'sunrise': ['2026-12-21T08:45', '2026-12-22T00:00', '2026-12-23T00:00'],
+      'sunset': ['2026-12-21T16:31', '2026-12-22T00:00', '2026-12-24T00:00'],
+      'uv_index_max': [2.6, null, 0],
+      'relative_humidity_2m_mean': [91, null, 80],
+      'wind_speed_10m_max': [21.4, null, 10],
+      'wind_gusts_10m_max': [40, null, 20],
+      'wind_direction_10m_dominant': [222, null, 350],
+    }, 3600);
+    await tester.pumpWidget(
+      _app(
+        DailyForecastList(
+          forecast: forecast,
+          utcOffset: const Duration(hours: 1),
+          nowUtc: DateTime.utc(2026, 12, 21, 9),
+        ),
+      ),
+    );
+    expect(find.text('Sunrise'), findsNothing);
+
+    await tester.tap(find.text('Today'));
+    await tester.pump();
+    expect(find.text('8:45\u202fAM'), findsOneWidget);
+    expect(find.text('4:31\u202fPM'), findsOneWidget);
+    expect(find.text('3 (moderate)'), findsOneWidget);
+    expect(find.text('91%'), findsOneWidget);
+    expect(find.text('SW 21 km/h'), findsOneWidget);
+
+    await tester.tap(find.text('Tomorrow'));
+    await tester.pump();
+    expect(find.text('Sunrise'), findsNothing);
+    expect(find.text('Humidity'), findsNothing);
+    expect(forecast.detailsAt(2).sunset, isNull);
+    expect(forecast.detailsAt(2).windDirection, WindDirection.n);
+
+    await tester.tap(find.text('Today'));
+    await tester.pump();
+    await tester.tap(find.text('Today'));
+    await tester.pump();
+    expect(find.text('Sunrise'), findsNothing);
+  });
+
   testWidgets('clock times follow the device and the language', (
     tester,
   ) async {

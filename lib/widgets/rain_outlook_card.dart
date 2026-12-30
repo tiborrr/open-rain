@@ -48,7 +48,7 @@ class RainOutlookCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final now = nowUtc ?? clock.now().toUtc();
     final format = ClockFormat.of(context);
-    final RainOutlookText(:outlook, :title, :detail) = RainOutlookText.of(
+    final RainOutlookText(:outlook, :type, :title, :detail) = RainOutlookText.of(
       l10n,
       format,
       weather,
@@ -72,6 +72,7 @@ class RainOutlookCard extends StatelessWidget {
       RainOutlookKind.unknown => Symbols.help_rounded,
       RainOutlookKind.dry => Symbols.check_circle_rounded,
       RainOutlookKind.drops => Symbols.water_drop_rounded,
+      _ when type == PrecipitationType.snow => Symbols.ac_unit_rounded,
       _ => Icons.umbrella,
     };
 
@@ -86,7 +87,7 @@ class RainOutlookCard extends StatelessWidget {
         ? Text(
             '${units.degrees(weather.current.temperature)}°',
             semanticsLabel: units.temperature(weather.current.temperature),
-            style: text.headlineMedium?.copyWith(
+            style: text.displaySmall?.copyWith(
               fontWeight: FontWeight.w600,
               color: foreground,
             ),
@@ -125,7 +126,9 @@ class RainOutlookCard extends StatelessWidget {
               if (isRadarLoading && !weather.minutely.isRadar)
                 l10n.loadingRadar,
             ].join(' · '),
-            style: text.bodySmall?.copyWith(
+            style: text.labelSmall?.copyWith(
+              fontSize: 10,
+              fontWeight: FontWeight.w400,
               color: isWet ? foreground : colors.onSurfaceVariant,
             ),
           ),

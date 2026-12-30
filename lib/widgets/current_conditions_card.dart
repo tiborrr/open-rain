@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../utils/weather_units.dart';
 import '../utils/weather_utils.dart';
 import 'section_header.dart';
+import 'weather_stats.dart';
 
 class CurrentConditionsCard extends StatelessWidget {
   final CurrentWeather current;
@@ -21,6 +22,10 @@ class CurrentConditionsCard extends StatelessWidget {
   /// The weather to show when the radar knows better than [current].
   final int? weatherCode;
 
+  /// For the sun times of today.
+  final DayDetails today;
+  final Duration utcOffset;
+
   const CurrentConditionsCard({
     super.key,
     required this.current,
@@ -28,6 +33,8 @@ class CurrentConditionsCard extends StatelessWidget {
     this.units = WeatherUnits.metric,
     this.radarMmPerHour,
     this.weatherCode,
+    this.today = const DayDetails(),
+    this.utcOffset = Duration.zero,
   });
 
   @override
@@ -40,17 +47,17 @@ class CurrentConditionsCard extends StatelessWidget {
 
     final stats = [
       if (current.windSpeed case final wind?)
-        _ConditionStat(
+        WeatherStat(
           icon: Symbols.air_rounded,
           label: l10n.windLabel,
           value: units.speed(l10n, wind),
         ),
-      _ConditionStat(
+      WeatherStat(
         icon: Symbols.airwave_rounded,
         label: l10n.gustsLabel,
         value: units.speed(l10n, current.windGust),
       ),
-      _ConditionStat(
+      WeatherStat(
         icon: Symbols.rainy_rounded,
         label: l10n.currentRainLabel,
         value: units.rainRate(
@@ -58,11 +65,18 @@ class CurrentConditionsCard extends StatelessWidget {
           radarMmPerHour ?? current.precipitationMmPerHour,
         ),
       ),
-      _ConditionStat(
+      WeatherStat(
         icon: Symbols.humidity_percentage_rounded,
         label: l10n.humidityLabel,
         value: WeatherUtils.formatPercent(l10n, current.humidity),
       ),
+      ...sunTimeStats(context, today, utcOffset),
+      if (current.uvIndex case final uvIndex?)
+        WeatherStat(
+          icon: Symbols.light_mode_rounded,
+          label: l10n.uvIndexLabel,
+          value: WeatherUtils.formatUvIndex(l10n, uvIndex),
+        ),
     ];
 
     return Container(
@@ -122,70 +136,7 @@ class CurrentConditionsCard extends StatelessWidget {
           const SizedBox(height: 16),
           const Divider(),
           const SizedBox(height: 16),
-          // Two columns, or one when large text needs the width.
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final scale = MediaQuery.textScalerOf(context).scale(1);
-              final columns = constraints.maxWidth >= 240 * scale ? 2 : 1;
-              const gap = 12.0;
-              final width =
-                  (constraints.maxWidth - gap * (columns - 1)) / columns;
-              return Wrap(
-                spacing: gap,
-                runSpacing: 16,
-                children: [
-                  for (final stat in stats) SizedBox(width: width, child: stat),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A plain label and value. Deliberately no pill or tinted background: it is
-/// information, not a button.
-class _ConditionStat extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-
-  const _ConditionStat({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return MergeSemantics(
-      child: Row(
-        children: [
-          Icon(icon, size: 24, color: theme.colorScheme.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                Text(
-                  value,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          WeatherStatGrid(stats),
         ],
       ),
     );

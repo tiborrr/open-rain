@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:intl/intl.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/models/weather_models.dart';
@@ -11,6 +12,7 @@ import '../utils/clock_format.dart';
 import '../utils/weather_units.dart';
 import '../utils/weather_utils.dart';
 import 'section_header.dart';
+import 'weather_stats.dart';
 
 /// Below this chance (%) the forecast shows no rain chance: a column of
 /// zeros hides the hours that matter.
@@ -176,6 +178,9 @@ class _DailyForecastListState extends State<DailyForecastList> {
   static const _collapsedCount = 5;
   bool _isExpanded = false;
 
+  /// The day whose details are shown.
+  DateTime? _openDay;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -198,15 +203,21 @@ class _DailyForecastListState extends State<DailyForecastList> {
         SectionHeader(l10n.dailyOutlookHeading),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
           decoration: AppTheme.card(context),
-          child: Column(
-            children: [
-              for (final (row, index) in shown.indexed) ...[
-                if (row > 0) const Divider(),
-                _buildDay(context, index, today),
+          clipBehavior: Clip.antiAlias,
+          // Shows the ripple of a tapped day on top of the card.
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              children: [
+                for (final (row, index) in shown.indexed) ...[
+                  if (row > 0) const Divider(indent: 20, endIndent: 20),
+                  _buildDay(context, index, today),
+                  if (widget.forecast.times[index] == _openDay)
+                    _buildDetails(context, index),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         if (hiddenCount > 0)
@@ -317,36 +328,118 @@ class _DailyForecastListState extends State<DailyForecastList> {
       ),
     );
 
-    return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: isLargeText
-            ? SizedBox(
-                width: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    nameText,
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 12,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [icon, temperatures, rain],
-                    ),
-                  ],
-                ),
-              )
-            : Row(
+    final isOpen = forecast.times[index] == _openDay;
+    final arrow = Icon(
+      isOpen ? Icons.expand_less : Icons.expand_more,
+      size: 20,
+      color: colors.onSurfaceVariant,
+    );
+    final content = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
+      child: isLargeText
+          ? SizedBox(
+              width: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _cell(4, Alignment.centerLeft, nameText),
-                  const SizedBox(width: 8),
-                  icon,
-                  const SizedBox(width: 8),
-                  _cell(5, Alignment.centerLeft, rain),
-                  const SizedBox(width: 8),
-                  _cell(3, Alignment.centerRight, temperatures),
+                  Row(
+                    children: [
+                      Expanded(child: nameText),
+                      arrow,
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [icon, temperatures, rain],
+                  ),
                 ],
               ),
+            )
+          : Row(
+              children: [
+                _cell(4, Alignment.centerLeft, nameText),
+                const SizedBox(width: 8),
+                icon,
+                const SizedBox(width: 8),
+                _cell(5, Alignment.centerLeft, rain),
+                const SizedBox(width: 8),
+                _cell(3, Alignment.centerRight, temperatures),
+                const SizedBox(width: 4),
+                arrow,
+              ],
+            ),
+    );
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        expanded: isOpen,
+        child: InkWell(
+          onTap: () =>
+              setState(() => _openDay = isOpen ? null : forecast.times[index]),
+          child: content,
+        ),
+      ),
+    );
+  }
+
+  /// Everything about one day, under its row.
+  Widget _buildDetails(BuildContext context, int index) {
+    final l10n = context.l10n;
+    final units = widget.units;
+    final forecast = widget.forecast;
+    final day = forecast.detailsAt(index);
+    final chance = forecast.rainChanceAt(index);
+    final summary = [
+      WeatherUtils.getWeatherDescription(l10n, forecast.weatherCodes[index]),
+      l10n.highAndLow(
+        units.temperature(forecast.maxTemps[index]),
+        units.temperature(forecast.minTemps[index]),
+      ),
+      if (chance != null) l10n.rainChance(chance),
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(summary, style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 16),
+          WeatherStatGrid([
+            if (day.windSpeed case final wind?)
+              WeatherStat(
+                icon: Symbols.air_rounded,
+                label: l10n.windLabel,
+                value: switch (day.windDirection) {
+                  final direction? => l10n.windFrom(
+                    direction.name,
+                    units.speed(l10n, wind),
+                  ),
+                  null => units.speed(l10n, wind),
+                },
+              ),
+            if (day.windGust case final gust?)
+              WeatherStat(
+                icon: Symbols.airwave_rounded,
+                label: l10n.gustsLabel,
+                value: units.speed(l10n, gust),
+              ),
+            if (day.humidity case final humidity?)
+              WeatherStat(
+                icon: Symbols.humidity_percentage_rounded,
+                label: l10n.humidityLabel,
+                value: WeatherUtils.formatPercent(l10n, humidity),
+              ),
+            if (day.uvIndex case final uvIndex?)
+              WeatherStat(
+                icon: Symbols.light_mode_rounded,
+                label: l10n.uvIndexLabel,
+                value: WeatherUtils.formatUvIndex(l10n, uvIndex),
+              ),
+            ...sunTimeStats(context, day, widget.utcOffset),
+          ]),
+        ],
       ),
     );
   }
