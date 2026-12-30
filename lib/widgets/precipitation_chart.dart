@@ -339,7 +339,8 @@ class _RainPlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final shown = [
       nowUtc,
       for (final (time, _) in points) time,
@@ -379,20 +380,14 @@ class _RainPlot extends StatelessWidget {
                     ],
               isCurved: true,
               preventCurveOverShooting: true,
-              color: colors.primary,
-              barWidth: 3,
+              // Neutral, so it stands out from every colour below it.
+              color: colors.onSurfaceVariant,
+              barWidth: 2,
               isStrokeCapRound: true,
               dotData: const FlDotData(show: false),
               belowBarData: BarAreaData(
                 show: true,
-                gradient: LinearGradient(
-                  colors: [
-                    colors.primary.withValues(alpha: 0.45),
-                    colors.primary.withValues(alpha: 0.15),
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
+                gradient: _fill(RadarPalette.of(theme.brightness)),
               ),
             ),
           ],
@@ -405,6 +400,37 @@ class _RainPlot extends StatelessWidget {
         Expanded(child: chart),
         const SizedBox(width: 6),
         _buildLevels(context),
+      ],
+    );
+  }
+
+  /// The map's colours, each from the height of the amount it starts at.
+  LinearGradient _fill(RadarPalette palette) {
+    // The chart stretches this from the baseline to the highest point.
+    final top = RainIntensityScale.toChartY(
+      points.fold(0.0, (best, point) => math.max(best, point.$2)),
+    );
+    final bands = [
+      for (final (i, (from, color)) in palette.legend.indexed)
+        // The first colour starts at the baseline, so no gap is left there.
+        if (i == 0)
+          (0.0, color)
+        else if (RainIntensityScale.toChartY(from) case final y when y < top)
+          (y / top, color),
+    ];
+    return LinearGradient(
+      begin: Alignment.bottomCenter,
+      end: Alignment.topCenter,
+      // Each colour from its start to the next one: sharp edges, as in the
+      // legend.
+      colors: [
+        for (final (_, color) in bands) ...[color, color],
+      ],
+      stops: [
+        for (final (i, (start, _)) in bands.indexed) ...[
+          start,
+          i + 1 < bands.length ? bands[i + 1].$1 : 1.0,
+        ],
       ],
     );
   }
@@ -512,7 +538,7 @@ class _RainPlot extends StatelessWidget {
       getTouchedSpotIndicator: (_, indexes) => [
         for (final _ in indexes)
           TouchedSpotIndicatorData(
-            FlLine(color: colors.primary, dashArray: [4, 4]),
+            FlLine(color: colors.onSurface, dashArray: [4, 4]),
             FlDotData(
               getDotPainter: (_, _, _, _) => FlDotCirclePainter(
                 radius: 6,
@@ -586,7 +612,8 @@ class _RainPlot extends StatelessWidget {
         if (frame != null && _x(frame.time) >= minX)
           VerticalLine(
             x: _x(frame.time),
-            color: colors.primary,
+            // Not blue: it runs through the colours of the rain.
+            color: colors.onSurface,
             strokeWidth: 2.5,
           ),
       ],
