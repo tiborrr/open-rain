@@ -356,6 +356,9 @@ class _RainPlot extends StatelessWidget {
 
     final chart = LayoutBuilder(
       builder: (context, constraints) => LineChart(
+        // Between two gradients, Flutter blurs the sharp edges of the colours:
+        // they would flicker at every step of the radar.
+        duration: Duration.zero,
         LineChartData(
           minX: minX,
           maxX: maxX,

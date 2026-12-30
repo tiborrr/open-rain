@@ -165,9 +165,14 @@ void main() {
       ),
     );
 
-    final data = tester.widget<LineChart>(find.byType(LineChart)).data;
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
+    expect(
+      chart.duration,
+      Duration.zero,
+      reason: 'an animation blurs the edges between the colours',
+    );
     final fill =
-        data.lineBarsData.single.belowBarData.gradient! as LinearGradient;
+        chart.data.lineBarsData.single.belowBarData.gradient! as LinearGradient;
     double height(double mm) =>
         RainIntensityScale.toChartY(mm) / RainIntensityScale.toChartY(5);
     // Not the colours of 10 and 30 mm/h: it does not rain that hard.
