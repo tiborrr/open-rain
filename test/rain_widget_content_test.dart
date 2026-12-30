@@ -131,4 +131,26 @@ void main() {
     final hours = list(content(weather(List.filled(13, 1))), 'hours');
     expect([for (final h in hours) h['label']], ['15:00', '15:30', '16:00']);
   });
+
+  test('levels match the chart scale for light and heavy rain', () {
+    final lightLevels = list(content(weather([0, 0.8, 0.8, 0])), 'levels');
+    expect([for (final l in lightLevels) l['label']], ['Light', 'Moderate']);
+    final lightHeights = [
+      for (final l in lightLevels) (l['height']! as num).toDouble(),
+    ];
+    expect(lightHeights[0], inExclusiveRange(0, lightHeights[1]));
+    expect(lightHeights[1], lessThan(1));
+
+    final moderateLevels = list(content(weather([0, 3.0, 3.0, 0])), 'levels');
+    expect(
+      [for (final l in moderateLevels) l['label']],
+      ['Light', 'Moderate', 'Heavy'],
+    );
+    final moderateHeights = [
+      for (final l in moderateLevels) (l['height']! as num).toDouble(),
+    ];
+    expect(moderateHeights[0], inExclusiveRange(0, moderateHeights[1]));
+    expect(moderateHeights[1], inExclusiveRange(0, moderateHeights[2]));
+    expect(moderateHeights[2], lessThan(1));
+  });
 }

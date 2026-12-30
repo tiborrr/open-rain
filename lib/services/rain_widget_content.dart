@@ -83,6 +83,21 @@ Map<String, Object?> rainWidgetContent({
                     .clamp(0.0, 1.0),
         },
     ],
+    // Intensity reference lines (Light / Moderate / Heavy) that fit below the
+    // chart top, on the same 0..1 scale as 'bars'.
+    'levels': [
+      for (final level in RainIntensity.values)
+        if (RainIntensityScale.toChartY(level.minMmPerHour) case final y
+            when y < top)
+          {
+            'height': y / top,
+            'label': switch (level) {
+              RainIntensity.light => l10n.rainLight,
+              RainIntensity.moderate => l10n.rainModerate,
+              RainIntensity.heavy => l10n.rainHeavy,
+            },
+          },
+    ],
     'hours': [
       for (final i in ahead)
         if (minutely.times[i].add(weather.utcOffset).minute % 30 == 0)
