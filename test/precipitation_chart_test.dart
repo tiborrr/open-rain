@@ -4,6 +4,8 @@ import 'package:flutter_weather/controllers/radar_controller.dart';
 import 'package:flutter_weather/domain/models/radar_frame.dart';
 import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/l10n/l10n.dart';
+import 'package:flutter_weather/utils/radar_palette.dart';
+import 'package:flutter_weather/utils/rain_intensity_scale.dart';
 import 'package:flutter_weather/widgets/precipitation_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -146,6 +148,45 @@ void main() {
     expect(find.text('Drag to move the radar'), findsNothing);
     expect(find.text('Drag to see the amounts'), findsOneWidget);
     controller.pause();
+  });
+
+  testWidgets('fills the rain with the colours of the map, up to its peak', (
+    tester,
+  ) async {
+    final controller = RadarController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _app(
+        PrecipitationChart(
+          forecast: _forecast([0.0, 5.0, 0.0]),
+          controller: controller,
+          localNow: DateTime.utc(2026, 12, 21, 19),
+        ),
+      ),
+    );
+
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
+    expect(
+      chart.duration,
+      Duration.zero,
+      reason: 'an animation blurs the edges between the colours',
+    );
+    final fill =
+        chart.data.lineBarsData.single.belowBarData.gradient! as LinearGradient;
+    double height(double mm) =>
+        RainIntensityScale.toChartY(mm) / RainIntensityScale.toChartY(5);
+    // Not the colours of 10 and 30 mm/h: it does not rain that hard.
+    expect(fill.colors, [
+      for (final (_, color) in RadarPalette.light.legend.take(4)) ...[
+        color,
+        color,
+      ],
+    ]);
+    expect(fill.stops, [
+      0.0,
+      for (final mm in [0.3, 1.0, 3.0]) ...[height(mm), height(mm)],
+      1.0,
+    ]);
   });
 
   testWidgets('advances chart window with time and drops past rain', (
