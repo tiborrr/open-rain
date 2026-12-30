@@ -190,9 +190,10 @@ class RainOutlookText {
       RainOutlook(kind: RainOutlookKind.unknown) => detail,
       RainOutlook(kind: RainOutlookKind.dry || RainOutlookKind.drops) => '',
       RainOutlook(:final end?) =>
-        (outlook.hasDropsAfter ? l10n.rainUntilAbout : l10n.dryFrom)(
-          formatTime(end),
-        ),
+        // Not "dry" when another shower follows.
+        (outlook.hasDropsAfter || outlook.next != null
+            ? l10n.rainUntilAbout
+            : l10n.dryFrom)(formatTime(end)),
       _ => after,
     };
     return RainOutlookText._(

@@ -84,6 +84,14 @@ void main() {
     }
   });
 
+  test('the widget does not promise dry weather before another shower', () {
+    final texts = list(
+      content(weather([1, 1, 0, 0, 0, 0, 1, 1, 0, 0])),
+      'texts',
+    );
+    expect(texts.first['detail'], 'Until about 15:10');
+  });
+
   test('drops around the rain are told once', () {
     String detail(List<double> mmPerHour) => RainOutlookText.of(
       l10n,
