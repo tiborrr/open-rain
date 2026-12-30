@@ -239,7 +239,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
             .setMaxLines(maxLines)
             .setEllipsize(TextUtils.TruncateAt.END)
             .build()
-            .height
+            .height + (2 * TEXT_PADDING * context.resources.displayMetrics.density).toInt()
     }
 
     /**
@@ -503,9 +503,10 @@ class RainWidgetProvider : HomeWidgetProvider() {
         const val LEVEL_TEXT_SP = 10f
         const val MAX_LEVEL_FONT_SCALE = 1.5f
 
-        // As in rain_widget.xml.
+        // As in rain_widget.xml. The padding keeps the shadow from being cut off.
+        const val TEXT_PADDING = 2
         const val SHADOW_RADIUS = 2f
         const val SHADOW_OFFSET = 0.5f
-        const val SHADOW_COLOR = 0xB3000000.toInt()
+        const val SHADOW_COLOR = 0xFF000000.toInt()
     }
 }

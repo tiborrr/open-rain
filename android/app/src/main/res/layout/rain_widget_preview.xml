@@ -40,9 +40,10 @@
                 android:ellipsize="end"
                 android:maxLines="2"
                 android:text="@string/widget_preview_title"
+                android:padding="2dp"
                 android:shadowColor="@color/widget_shadow"
                 android:shadowDy="1"
-                android:shadowRadius="6"
+                android:shadowRadius="5"
                 android:textColor="@color/widget_text"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -54,9 +55,10 @@
                 android:ellipsize="end"
                 android:maxLines="2"
                 android:text="@string/widget_preview_detail"
+                android:padding="2dp"
                 android:shadowColor="@color/widget_shadow"
                 android:shadowDy="1"
-                android:shadowRadius="6"
+                android:shadowRadius="5"
                 android:textColor="@color/widget_text"
                 android:textSize="13sp" />
         </LinearLayout>
@@ -102,9 +104,10 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="Utrecht"
+            android:padding="2dp"
             android:shadowColor="@color/widget_shadow"
             android:shadowDy="1"
-            android:shadowRadius="6"
+            android:shadowRadius="5"
             android:textColor="@color/widget_text"
             android:textSize="12sp" />
 

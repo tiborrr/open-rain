@@ -3,6 +3,6 @@
     <color name="app_background">#FFF7F9FB</color>
     <!-- The home screen widget lies on the wallpaper, so the same in both themes. -->
     <color name="widget_text">#FFFFFFFF</color>
-    <color name="widget_shadow">#B3000000</color>
+    <color name="widget_shadow">#FF000000</color>
     <color name="widget_preview">#FF1D3F70</color>
 </resources>
