@@ -13,7 +13,7 @@ REGENMELDING VOORDAT JE NAT WORDT
 
 WIDGET OP JE STARTSCHERM
 • Zie zonder de app te openen wanneer de regen begint of stopt
-• Met een grafiek zodra er de komende twee uur regen aankomt
+• Met de temperatuur, en een grafiek zodra er de komende twee uur regen aankomt
 • Zonder achtergrond: de regen valt gewoon over je eigen achtergrondfoto
 
 WEERBERICHT VOOR UREN EN DAGEN
