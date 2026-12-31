@@ -147,10 +147,6 @@ class RainWidgetProvider : HomeWidgetProvider() {
         val detail = text.getString("detail")
         views.setTextViewText(R.id.widget_title, title)
         views.setTextViewText(R.id.widget_detail, detail)
-        views.setViewVisibility(
-            R.id.widget_detail,
-            if (detail.isEmpty()) View.GONE else View.VISIBLE,
-        )
         // Large text needs the room.
         val fontScale = context.resources.configuration.fontScale
         val room = height / fontScale
@@ -201,6 +197,22 @@ class RainWidgetProvider : HomeWidgetProvider() {
                 .joinToString(" · "),
         )
         val headerTextWidthPx = if (isTemperatureBeside) besideTemperaturePx else fullTextWidthPx
+        val titleHeightPx =
+            measuredTextHeight(context, title, titleSp, bold = true, headerTextWidthPx, maxLines = 2)
+        val detailHeightPx =
+            measuredTextHeight(context, detail, detailSp, bold = false, headerTextWidthPx, maxLines = 2)
+        // One row of the home screen can be too low for the usual padding, or for both texts.
+        val verticalPaddingPx = ((if (showFooter) 10 else LOW_PADDING) * dp).toInt()
+        val sidePaddingPx = (PADDING / 2 * dp).toInt()
+        views.setViewPadding(
+            R.id.widget_content, sidePaddingPx, verticalPaddingPx, sidePaddingPx, verticalPaddingPx)
+        val hasRoomForDetail =
+            showFooter ||
+                titleHeightPx + detailHeightPx <= (height * dp).toInt() - 2 * verticalPaddingPx
+        views.setViewVisibility(
+            R.id.widget_detail,
+            if (detail.isNotEmpty() && hasRoomForDetail) View.VISIBLE else View.GONE,
+        )
         val headerHeightPx =
             maxOf(
                 (HEADER_ICON_SIZE * dp).toInt(),
@@ -210,8 +222,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
                 } else {
                     0
                 },
-                measuredTextHeight(context, title, titleSp, bold = true, headerTextWidthPx, maxLines = 2) +
-                    measuredTextHeight(context, detail, detailSp, bold = false, headerTextWidthPx, maxLines = 2),
+                titleHeightPx + detailHeightPx,
             )
         val fixedHeightDp = VERTICAL_PADDING + if (showFooter) FOOTER_HEIGHT else 0
         val availableHeightPx = (height * dp).toInt() - (fixedHeightDp * dp).toInt() - headerHeightPx
@@ -560,6 +571,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
         // In dp.
         private const val PADDING = 28
         private const val VERTICAL_PADDING = 26 // 10dp top + 10dp bottom + 6dp chart top margin
+        private const val LOW_PADDING = 4 // top and bottom, without the footer
         private const val HEADER_ICON_SIZE = 28
         private const val REFRESH_ICON_SIZE = 24
         private const val HEADER_ICON_WIDTH = 38 // 28dp icon + 10dp marginEnd
