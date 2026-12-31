@@ -6,9 +6,9 @@ import 'png_palette.dart';
 /// The radar's colours on the map.
 ///
 /// KNMI draws rain in white, greys, pink, red and black, which the map hides.
-/// Each of those gets a colour that stands out more the heavier the rain is:
-/// darker on the light map, brighter on the dark one. The legend uses the same
-/// colours.
+/// Each of those gets a colour of our own: the heavier the rain, the darker the
+/// blue, then purple, red and the darkest red. That holds on the dark map too:
+/// people read darker as heavier. The legend uses the same colours.
 enum RadarPalette {
   /// Pale blue, blue, dark blue, purple, red, maroon.
   light([
@@ -20,14 +20,15 @@ enum RadarPalette {
     Color(0xFF5C0011),
   ]),
 
-  /// Deep blue, blue, light blue, purple, red, yellow.
+  /// The same order. The lightest blue is not so pale that the map's white
+  /// names are lost on it, and the darkest red still shows on the dark map.
   dark([
-    Color(0xFF17459B),
-    Color(0xFF2A6CD8),
-    Color(0xFF5AA5FF),
-    Color(0xFFC862E0),
-    Color(0xFFFF4B4B),
-    Color(0xFFFFE34D),
+    Color(0xFF78B8F2),
+    Color(0xFF3B84E2),
+    Color(0xFF1C4FB5),
+    Color(0xFFA32BB5),
+    Color(0xFFE0182D),
+    Color(0xFF8F0014),
   ]);
 
   const RadarPalette(this._colors);
