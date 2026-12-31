@@ -287,6 +287,7 @@ class CannedServer {
         'relative_humidity_2m' => weather.humidity,
         'wind_speed_10m' => weather.windSpeed,
         'wind_gusts_10m' => weather.windGust,
+        'wind_direction_10m' => 222,
         'uv_index' => _uvIndex(place, utc),
         'apparent_temperature' => _round(_feelsLike(_temperature(place, utc))),
         _ => _step(variable, place, utc, const Duration(minutes: 15))!,

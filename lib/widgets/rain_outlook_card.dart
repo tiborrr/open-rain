@@ -2,13 +2,17 @@ import 'package:clock/clock.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/models/radar_fusion.dart';
 import '../domain/models/rain_outlook.dart';
 import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../utils/clock_format.dart';
 import '../utils/rain_outlook_text.dart';
+import '../utils/sky_scene.dart';
 import '../utils/weather_units.dart';
+import '../utils/weather_utils.dart';
+import 'sky_backdrop.dart';
 
 /// The headline for [weather], for screen readers of the chart.
 String weatherOutlookTitle(
@@ -32,6 +36,9 @@ class RainOutlookCard extends StatelessWidget {
     this.isRadarLoading = false,
   });
 
+  /// The answer itself, for tests.
+  static const titleKey = ValueKey('rain-outlook-title');
+
   final WeatherData weather;
   final WeatherUnits units;
 
@@ -44,28 +51,16 @@ class RainOutlookCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final now = nowUtc ?? clock.now().toUtc();
     final format = ClockFormat.of(context);
-    final RainOutlookText(:outlook, :type, :title, :detail) = RainOutlookText.of(
-      l10n,
-      format,
-      weather,
-      nowUtc: now,
-    );
+    final RainOutlookText(:outlook, :type, :title, :detail) =
+        RainOutlookText.of(l10n, format, weather, nowUtc: now);
     String formatTime(DateTime utc) =>
         format.at(utc, utcOffset: weather.utcOffset, nowUtc: now);
 
     // Old weather says nothing about the temperature now.
     final isCurrent = weather.currentUntil?.isAfter(now) ?? true;
-
-    final isWet =
-        outlook.kind == RainOutlookKind.rainLater ||
-        outlook.kind == RainOutlookKind.rainNow;
-    final (background, foreground) = isWet
-        ? (colors.primaryContainer, colors.onPrimaryContainer)
-        : (colors.surfaceContainerLowest, colors.onSurface);
     final icon = switch (outlook.kind) {
       RainOutlookKind.unknown => Symbols.help_rounded,
       RainOutlookKind.dry => Symbols.check_circle_rounded,
@@ -76,21 +71,7 @@ class RainOutlookCard extends StatelessWidget {
 
     // Large text needs the width.
     final isLargeText = MediaQuery.textScalerOf(context).scale(10) > 13;
-    final outlookIcon = Icon(
-      icon,
-      size: 36,
-      color: isWet ? foreground : colors.primary,
-    );
-    final temperature = isCurrent
-        ? Text(
-            '${units.degrees(weather.current.temperature)}°',
-            semanticsLabel: units.temperature(weather.current.temperature),
-            style: text.displaySmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: foreground,
-            ),
-          )
-        : null;
+    final outlookIcon = Icon(icon, size: 30, color: Colors.white);
     final answer = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -99,19 +80,15 @@ class RainOutlookCard extends StatelessWidget {
           liveRegion: true,
           child: Text(
             title,
+            key: titleKey,
             style: text.titleLarge?.copyWith(
               fontWeight: FontWeight.w700,
-              color: foreground,
+              color: Colors.white,
             ),
           ),
         ),
         const SizedBox(height: 2),
-        Text(
-          detail,
-          style: text.bodyMedium?.copyWith(
-            color: isWet ? foreground : colors.onSurfaceVariant,
-          ),
-        ),
+        Text(detail, style: text.bodyMedium?.copyWith(color: _softWhite)),
         if (weather.minutely.issuedAt ?? weather.updatedAt
             case final updated?) ...[
           const SizedBox(height: 4),
@@ -127,7 +104,7 @@ class RainOutlookCard extends StatelessWidget {
             style: text.labelSmall?.copyWith(
               fontSize: 10,
               fontWeight: FontWeight.w400,
-              color: isWet ? foreground : colors.onSurfaceVariant,
+              color: _softWhite,
             ),
           ),
         ],
@@ -138,32 +115,125 @@ class RainOutlookCard extends StatelessWidget {
       container: true,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: AppTheme.card(context).copyWith(color: background),
-        child: isLargeText
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [outlookIcon, ?temperature],
+        decoration: AppTheme.card(context),
+        clipBehavior: Clip.antiAlias,
+        child: SkyBackdrop(
+          scene: SkyScene.from(
+            weather,
+            outlook: outlook,
+            type: type,
+            nowUtc: now,
+          ),
+          artSize: _artSize,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (isCurrent)
+                // At least as high as the sky next to it.
+                Container(
+                  constraints: BoxConstraints(minHeight: _artSize.height),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 156, 14),
+                  child: _now(
+                    context,
+                    now,
+                    isRaining: outlook.kind == RainOutlookKind.rainNow,
                   ),
-                  const SizedBox(height: 8),
-                  answer,
-                ],
-              )
-            : Row(
-                children: [
-                  outlookIcon,
-                  const SizedBox(width: 16),
-                  Expanded(child: answer),
-                  if (temperature != null) ...[
-                    const SizedBox(width: 12),
-                    temperature,
-                  ],
-                ],
+                ),
+              // The answer has a calmer part of the sky.
+              Container(
+                width: double.infinity,
+                color: isCurrent ? const Color(0x33001026) : null,
+                padding: const EdgeInsets.all(16),
+                child: isLargeText
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 8,
+                        children: [outlookIcon, answer],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 12,
+                        children: [
+                          outlookIcon,
+                          Expanded(child: answer),
+                        ],
+                      ),
               ),
+            ],
+          ),
+        ),
       ),
+    );
+  }
+
+  /// Where the sun, the moon and the clouds are.
+  static const _artSize = Size(200, 164);
+
+  static final _softWhite = Colors.white.withValues(alpha: 0.92);
+
+  /// How it is outside: the temperature and the sky.
+  Widget _now(BuildContext context, DateTime now, {required bool isRaining}) {
+    final l10n = context.l10n;
+    final text = Theme.of(context).textTheme;
+    final current = weather.current;
+    final code = weather.codeNow(now);
+    final daily = weather.daily;
+    final day = daily.indexOn(now);
+    final small = text.bodyMedium?.copyWith(color: _softWhite);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            '${units.degrees(current.temperature)}°',
+            semanticsLabel: units.temperature(current.temperature),
+            style: text.displayLarge?.copyWith(
+              fontSize: 88,
+              fontWeight: FontWeight.w500,
+              height: 1,
+              letterSpacing: -4,
+              color: Colors.white,
+            ),
+          ),
+        ),
+        // What falls is for the headline to say.
+        if (!isRaining && code < 51)
+          Text(
+            WeatherUtils.getWeatherDescription(l10n, code),
+            style: text.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+        if (current.feelsLike case final feelsLike?)
+          Text(l10n.feelsLike(units.degrees(feelsLike)), style: small),
+        if (day != null)
+          Semantics(
+            label: l10n.highAndLow(
+              units.temperature(daily.maxTemps[day]),
+              units.temperature(daily.minTemps[day]),
+            ),
+            excludeSemantics: true,
+            child: Wrap(
+              spacing: 8,
+              children: [
+                for (final (icon, celsius) in [
+                  (Icons.arrow_upward, daily.maxTemps[day]),
+                  (Icons.arrow_downward, daily.minTemps[day]),
+                ])
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 2,
+                    children: [
+                      Icon(icon, size: 14, color: _softWhite),
+                      Text('${units.degrees(celsius)}°', style: small),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

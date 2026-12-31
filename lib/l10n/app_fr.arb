@@ -224,5 +224,12 @@
   "sunsetLabel": "Coucher du soleil",
   "windFrom": "{direction, select, n{N} ne{NE} e{E} se{SE} s{S} sw{SO} w{O} nw{NO} other{}} {speed}",
   "rainUntilAbout": "Jusque vers {time}",
-  "dropsBeforeAndThen": "Quelques gouttes avant et {from}–{until}, puis {precipitation}"
+  "dropsBeforeAndThen": "Quelques gouttes avant et {from}–{until}, puis {precipitation}",
+  "precipitationLabel": "Précipitations",
+  "gustsOf": "Rafales {speed}",
+  "uvHighestToday": "Maximum aujourd'hui : {index}",
+  "dewPoint": "Point de rosée {temperature}°",
+  "daylightLeft": "Encore {time} de jour",
+  "daylightTotal": "{time} de jour",
+  "hoursAndMinutes": "{hours, plural, =0{} other{{hours} h }}{minutes} min"
 }

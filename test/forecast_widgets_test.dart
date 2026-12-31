@@ -143,9 +143,12 @@ void main() {
     await tester.pump();
     expect(find.text('8:45\u202fAM'), findsOneWidget);
     expect(find.text('4:31\u202fPM'), findsOneWidget);
-    expect(find.text('3 (moderate)'), findsOneWidget);
+    expect(find.text('3 moderate', findRichText: true), findsOneWidget);
+    expect(find.text('7 h 46 min of daylight'), findsOneWidget);
     expect(find.text('91%'), findsOneWidget);
-    expect(find.text('SW 21 km/h'), findsOneWidget);
+    expect(find.text('Wind · SW'), findsOneWidget);
+    expect(find.text('21 km/h', findRichText: true), findsOneWidget);
+    expect(find.text('Gusts 40 km/h'), findsOneWidget);
 
     await tester.tap(find.text('Tomorrow'));
     await tester.pump();

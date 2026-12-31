@@ -31,7 +31,8 @@ class OpenMeteoApiClient {
       'longitude': _coordinate(lon),
       'current':
           'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,'
-          'weather_code,wind_speed_10m,wind_gusts_10m,is_day,uv_index',
+          'weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,'
+          'is_day,uv_index',
       'minutely_15': 'precipitation,snowfall,weather_code',
       'timezone': 'auto',
       'past_minutely_15': '0',

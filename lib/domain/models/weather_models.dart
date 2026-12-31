@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 
+import '../../utils/sun_path.dart';
 import 'knmi_warning.dart';
 
 export 'knmi_warning.dart';
@@ -131,6 +132,9 @@ class CurrentWeather {
   final double? feelsLike;
   final bool isDay;
 
+  /// Where the wind comes from, when known.
+  final WindDirection? windDirection;
+
   /// The UV index now, when known.
   final double? uvIndex;
 
@@ -149,6 +153,7 @@ class CurrentWeather {
     this.windSpeed,
     this.feelsLike,
     this.isDay = true,
+    this.windDirection,
     this.uvIndex,
   });
 
@@ -166,6 +171,10 @@ class CurrentWeather {
       windSpeed: (json['wind_speed_10m'] as num?)?.toDouble(),
       feelsLike: (json['apparent_temperature'] as num?)?.toDouble(),
       isDay: json['is_day'] != 0,
+      windDirection: switch (json['wind_direction_10m']) {
+        final num degrees => WindDirection.of(degrees),
+        _ => null,
+      },
       uvIndex: (json['uv_index'] as num?)?.toDouble(),
       lat: (json['latitude'] as num).toDouble(),
       lon: (json['longitude'] as num).toDouble(),
@@ -404,11 +413,17 @@ class DailyForecast {
       index < details.length ? details[index] : const DayDetails();
 
   /// The details of the day that [utc] is in.
-  DayDetails detailsOn(DateTime utc) {
+  DayDetails detailsOn(DateTime utc) => switch (indexOn(utc)) {
+    final index? => detailsAt(index),
+    null => const DayDetails(),
+  };
+
+  /// The index of the day that [utc] is in, or `null` outside the forecast.
+  int? indexOn(DateTime utc) {
     final index = times.lastIndexWhere((t) => !t.isAfter(utc));
     return index < 0 || utc.difference(times[index]).inHours >= 24
-        ? const DayDetails()
-        : detailsAt(index);
+        ? null
+        : index;
   }
 
   /// The same days with other weather or rain.
@@ -489,6 +504,15 @@ class DayDetails {
     this.windGust,
     this.windDirection,
   });
+
+  /// `null` on a day on which the sun does not rise or set.
+  SunPath? get sunPath => switch ((sunrise, sunset)) {
+    (final sunrise?, final sunset?) => SunPath(
+      sunrise: sunrise,
+      sunset: sunset,
+    ),
+    _ => null,
+  };
 
   factory DayDetails._fromJson(
     Map<String, dynamic> json,
