@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publishes to Google Play, updates store listings, and rolls a release out.
+"""Publishes to Google Play, updates store listings and their pictures, and rolls a release out.
 
     tool/play.py publish <aab> <version> <internal|production>
     tool/play.py rollout <show|advance|halt|resume|complete>
@@ -11,6 +11,7 @@ token. With DRY_RUN=true Google checks the change, but it is thrown away.
 Everything happens in one Play "edit": all of it goes live, or nothing.
 """
 
+import hashlib
 import json
 import os
 import sys
@@ -28,6 +29,13 @@ LISTING_LIMITS = {
     "title": ("title.txt", 30),
     "shortDescription": ("short_description.txt", 80),
     "fullDescription": ("full_description.txt", 4000),
+}
+
+# Where fastlane keeps the pictures of a listing, and how many Play accepts.
+# Play shows them in the order of their file names.
+LISTING_IMAGES = {
+    "phoneScreenshots": ("images/phoneScreenshots/*.png", 2, 8),
+    "featureGraphic": ("images/featureGraphic.png", 1, 1),
 }
 
 # How old a release must be for each share of the users. A new one starts with
@@ -174,6 +182,25 @@ def changed_listings(current, desired):
     return updates
 
 
+def load_images(directory, language):
+    """The pictures of a listing by kind. A kind without files is left out."""
+    images = {}
+    for kind, (pattern, least, most) in LISTING_IMAGES.items():
+        files = sorted((Path(directory) / language).glob(pattern))
+        if files and not least <= len(files) <= most:
+            raise ValueError(f"{language} has {len(files)} {kind} ({least} to {most})")
+        if files:
+            images[kind] = [file.read_bytes() for file in files]
+    return images
+
+
+def same_images(current, desired):
+    """Whether Play has exactly the pictures in [desired], in the same order."""
+    return [image.get("sha256") for image in current] == [
+        hashlib.sha256(image).hexdigest() for image in desired
+    ]
+
+
 def main(command, *args):
     if command == "listings":
         directory = args[0] if args else "fastlane/metadata/android"
@@ -181,13 +208,28 @@ def main(command, *args):
         edit = f"{APP}/edits/{call('POST', f'{APP}/edits')['id']}"
         current = call("GET", f"{edit}/listings").get("listings", [])
         updates = changed_listings(current, desired)
-        if not updates:
+        images = [
+            (f"{edit}/listings/{lang}/{kind}", lang, kind, files)
+            for lang in desired
+            for kind, files in load_images(directory, lang).items()
+        ]
+        images = [
+            image
+            for image in images
+            if not same_images(call("GET", image[0]).get("images", []), image[3])
+        ]
+        if not updates and not images:
             print("Listings are already up to date.")
             return
         for body, diffs in updates:
             lang = body["language"]
             print(f"{lang}: updating {', '.join(diffs)}")
             call("PUT", f"{edit}/listings/{lang}", body)
+        for path, lang, kind, files in images:
+            print(f"{lang}: replacing {kind} ({len(files)})")
+            call("DELETE", path)
+            for file in files:
+                call("POST", f"/upload{path}?uploadType=media", file, "image/png")
         call("POST", f"{edit}:validate")
         if os.environ.get("DRY_RUN") == "true":
             print("Dry run: Google accepts these listings, and nothing was published.")

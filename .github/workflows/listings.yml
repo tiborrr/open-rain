@@ -1,6 +1,6 @@
 name: Play Listings
 
-# Uploads the fastlane/metadata/android/*/ store listing texts to Google Play
+# Uploads the fastlane/metadata/android/*/ store listing texts and pictures to Google Play
 # using the same keyless Workload Identity Federation auth as release.yml.
 on:
   workflow_dispatch:

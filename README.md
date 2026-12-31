@@ -61,15 +61,15 @@ The source SVGs for reuse elsewhere are in `branding/`.
 
 ## Website and store listing
 
-The website <https://open-rain.casteleijn.com> is in `website/`: texts per language in `content/`, articles in `pages/`, one Python script that builds plain HTML, and the same pages as Markdown for AI agents (`/llms.txt`, `index.md`). The only JavaScript is `static/rain.js`, the rain and the umbrella on the home pages; `nginx.conf` allows no other script. The Google Play texts are in `fastlane/metadata/android/`.
+The website <https://open-rain.casteleijn.com> is in `website/`: texts per language in `content/`, articles in `pages/`, one Python script that builds plain HTML, and the same pages as Markdown for AI agents (`/llms.txt`, `index.md`). The only JavaScript is `static/rain.js`, the rain and the umbrella on the home pages; `nginx.conf` allows no other script. The Google Play texts and pictures are in `fastlane/metadata/android/`.
 
 ```bash
 tool/store_screenshots.sh     # screenshots of the app on canned rain, in all four languages
-python3 website/graphics.py   # makes the website's images, and the Play images in build/store/
+python3 website/graphics.py   # makes the website's images, and those of the Play listing
 website/deploy.sh             # builds the website and puts it live
 ```
 
-Run the **Play Listings** workflow (`gh workflow run listings.yml`) to upload the texts in `fastlane/metadata/android/` to Google Play; images are still uploaded in Play Console by hand.
+Run the **Play Listings** workflow (`gh workflow run listings.yml`) to upload the texts and pictures in `fastlane/metadata/android/` to Google Play. It replaces only what changed.
 
 ## Releasing
 
