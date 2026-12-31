@@ -8,6 +8,8 @@
 #   tool/smoke.sh phone     Android phone over USB or wireless adb, real location
 #   SMOKE_WEATHER=snow tool/smoke.sh ios         other weather than rain, by a name
 #                                   from CannedWeather (test/support/canned_weather.dart)
+#   SMOKE_WEATHER=rain,snow tool/smoke.sh ios    several with one build, each with
+#                                   its own folder in build/screenshots/
 #   SMOKE_WEATHER=live tool/smoke.sh ios         the real Open-Meteo and KNMI
 #   SMOKE_LOCATION=53.2,6.5 tool/smoke.sh ios    (for example where it rains)
 set -euo pipefail
@@ -21,8 +23,9 @@ weather="${SMOKE_WEATHER:-rain}"
 # Without `offline`: the test needs a dashboard.
 names=$(sed -nE '/^enum CannedWeather/,/const CannedWeather/s/^  ([a-zA-Z]+)\(.*/\1/p' \
   test/support/canned_weather.dart | grep -vx offline)
-if [ "$weather" != live ] && ! grep -qx -- "$weather" <<<"$names"; then
-  echo "Unknown SMOKE_WEATHER: $weather. Use live or one of:" $names >&2
+unknown=$(tr , '\n' <<<"$weather" | grep -vx -e live -e "$names" | sed 's/^$/(empty)/' || true)
+if [ -n "$unknown" ]; then
+  echo "Unknown SMOKE_WEATHER:" $unknown. "Use live or some of:" $names >&2
   exit 2
 fi
 
@@ -42,12 +45,20 @@ build() { # flutter build arguments
   echo "Built. The test no longer reads the source, so you can edit it again."
 }
 
-drive() { # device, built app
+# `flutter drive` can start the app too, but would install it once more, which
+# takes 20 seconds. We have to install it ourselves, to allow location first.
+vm_port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+
+drive() { # device. The app waits for us on $vm_port.
   rm -rf build/screenshots.previous
   [ ! -d build/screenshots ] || mv build/screenshots build/screenshots.previous
   echo "Testing"
-  quietly tool/flutter drive --driver=test_driver/integration_test.dart \
-    --target="$test" --use-application-binary="$2" -d "$1"
+  for _ in {1..120}; do
+    curl -sf -m 2 "http://127.0.0.1:$vm_port/getVersion" >/dev/null && break
+    sleep 0.5
+  done
+  quietly tool/flutter drive --no-pub --driver=test_driver/integration_test.dart \
+    --target="$test" --use-existing-app="http://127.0.0.1:$vm_port/" -d "$1"
   # KNMI's trouble does not fail the test, but explains a missing radar.
   grep -oE 'KNMI [^:]*: [0-9]{3} |KNMI radar tiles that failed: [1-9][0-9]*' "$log" | sort | uniq -c || true
   # The app hides a refused request, as it does a failing server.
@@ -56,11 +67,26 @@ drive() { # device, built app
     exit 1
   fi
   echo "Passed. Full log: $log"
-  echo "Screenshots:"; ls "$PWD"/build/screenshots/*.png
+  echo "Screenshots:"; find "$PWD/build/screenshots" -name '*.png' | sort
 }
 
 sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 adb="$sdk/platform-tools/adb"
+
+start_android() { # device, app id
+  "$adb" -s "$1" install -r -g build/app/outputs/flutter-apk/app-debug.apk >/dev/null # -g allows location
+  "$adb" -s "$1" forward "tcp:$vm_port" "tcp:$vm_port" >/dev/null
+  quietly "$adb" -s "$1" shell am start -n "$2/com.casteleijn.openrain.MainActivity" \
+    --ez start-paused true --ez enable-checked-mode true --ez verify-entry-points true \
+    --ez disable-service-auth-codes true --ei vm-service-port "$vm_port"
+}
+
+device_shell() { "$adb" -s "$id" shell "$@" >>"$log" 2>&1; }
+
+stop_android() { # device, app id
+  "$adb" -s "$1" forward --remove "tcp:$vm_port" >/dev/null 2>&1 || true
+  "$adb" -s "$1" uninstall "$2" >/dev/null 2>&1 || true
+}
 
 case "${1:-}" in
   ios)
@@ -80,15 +106,22 @@ print(phones[0]["udid"] if phones else "")')
     xcrun simctl location "$id" set "$lat,$lon"
     build ios --simulator
     app=build/ios/iphonesimulator/Runner.app
+    bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+    trap 'xcrun simctl uninstall "$id" "$bundle" || true' EXIT
     # A permission only sticks once the app is installed.
     xcrun simctl install "$id" "$app"
-    xcrun simctl privacy "$id" grant location \
-      "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
-    drive "$id" "$app"
+    xcrun simctl privacy "$id" grant location "$bundle"
+    quietly xcrun simctl launch --terminate-running-process "$id" "$bundle" \
+      --start-paused --enable-checked-mode --verify-entry-points \
+      --disable-service-auth-codes --vm-service-port="$vm_port"
+    drive "$id"
     ;;
   android)
     id=$("$adb" devices | awk '/^emulator-.*device$/ {print $1; exit}')
-    if [ -z "$id" ]; then
+    app=com.casteleijn.openrain
+    if [ -n "$id" ]; then
+      trap 'stop_android "$id" "$app"' EXIT
+    else
       avd="${2:-$("$sdk/emulator/emulator" -list-avds | head -1)}"
       [ -n "$avd" ] || { echo "No Android emulator found. Add one in Android Studio." >&2; exit 1; }
       # Our own port, so we never take or stop the emulator of another session.
@@ -113,16 +146,22 @@ print(phones[0]["udid"] if phones else "")')
       until [ "$("$adb" -s "$id" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done
     fi
     # `emu geo fix` feeds only GPS, which approximate location does not use.
-    "$adb" -s "$id" shell appops set com.android.shell android:mock_location allow
-    for p in network fused gps; do
-      "$adb" -s "$id" shell cmd location providers add-test-provider "$p"
-      "$adb" -s "$id" shell cmd location providers set-test-provider-enabled "$p" true
-      "$adb" -s "$id" shell cmd location providers set-test-provider-location "$p" --location "$lat,$lon" --accuracy 100
+    # Just after the start these can fail: "booted" is a little early.
+    placed=
+    for _ in {1..15}; do
+      device_shell appops set com.android.shell android:mock_location allow || { sleep 2; continue; }
+      for p in network fused gps; do
+        device_shell cmd location providers add-test-provider "$p" &&
+          device_shell cmd location providers set-test-provider-enabled "$p" true &&
+          device_shell cmd location providers set-test-provider-location "$p" --location "$lat,$lon" --accuracy 100 ||
+          { sleep 2; continue 2; }
+      done
+      placed=1; break
     done
+    [ -n "$placed" ] || { echo "Could not set the location of $id. Full log: $log" >&2; exit 1; }
     build apk
-    app=build/app/outputs/flutter-apk/app-debug.apk
-    "$adb" -s "$id" install -r -g "$app" >/dev/null # -g allows location
-    drive "$id" "$app"
+    start_android "$id" "$app"
+    drive "$id"
     ;;
   phone)
     "$adb" start-server >/dev/null 2>&1
@@ -133,10 +172,11 @@ print(phones[0]["udid"] if phones else "")')
     [ -n "$id" ] || { echo "No phone found. Turn on Wireless debugging, on the same Wi-Fi. If it stays away: adb kill-server, then try again." >&2; exit 1; }
     # A separate app, so the Google Play version and its settings stay untouched.
     export ORG_GRADLE_PROJECT_testApp=true
+    app=com.casteleijn.openrain.test
+    trap 'stop_android "$id" "$app"' EXIT
     build apk
-    app=build/app/outputs/flutter-apk/app-debug.apk
-    "$adb" -s "$id" install -r -g "$app" >/dev/null
-    drive "$id" "$app"
+    start_android "$id" "$app"
+    drive "$id"
     ;;
-  *) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  *) sed -n '2,15s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac
