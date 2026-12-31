@@ -128,11 +128,15 @@ extension RadarFusion on WeatherData {
   /// [daily], with only the rest of the day in today's weather and rain: a
   /// shower of this morning is no reason to take an umbrella.
   DailyForecast dailyFrom(DateTime nowUtc) {
-    final daily = _withChances(this.daily);
+    final hours = hourlyFrom(nowUtc);
+    final daily = _withChances(this.daily).copyWith(
+      rainAndSnow: [
+        for (final day in this.daily.times) _rainAndSnow(hours, day, nowUtc),
+      ],
+    );
     final today = daily.times.lastIndexWhere((t) => !t.isAfter(nowUtc));
     if (today < 0) return daily;
     final midnight = daily.times[today].add(const Duration(days: 1));
-    final hours = hourlyFrom(nowUtc);
     final rest = [
       for (final (i, time) in hours.times.indexed)
         if (time.add(const Duration(hours: 1)).isAfter(nowUtc) &&
@@ -158,6 +162,36 @@ extension RadarFusion on WeatherData {
               : chance,
       ],
     );
+  }
+
+  /// The heaviest rain and the heaviest snow in what is left of [day], or `null`
+  /// without one of them.
+  static (int, int)? _rainAndSnow(
+    HourlyForecast hours,
+    DateTime day,
+    DateTime nowUtc,
+  ) {
+    final end = day.add(const Duration(days: 1));
+    int? rain;
+    int? snow;
+    var isSnowFirst = false;
+    for (final (i, time) in hours.times.indexed) {
+      if (time.isBefore(day) || !time.isBefore(end)) continue;
+      if (!time.add(const Duration(hours: 1)).isAfter(nowUtc)) continue;
+      final code = hours.weatherCodes[i];
+      if (code < _firstWetCode) continue;
+      switch (PrecipitationType.ofCode(code)) {
+        case PrecipitationType.rain:
+          rain = math.max(rain ?? 0, code);
+        case PrecipitationType.snow:
+          isSnowFirst = isSnowFirst || rain == null;
+          snow = math.max(snow ?? 0, code);
+        case PrecipitationType.ice:
+          break;
+      }
+    }
+    if (rain == null || snow == null) return null;
+    return isSnowFirst ? (snow, rain) : (rain, snow);
   }
 
   static const _overcastCode = 3;

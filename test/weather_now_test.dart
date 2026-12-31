@@ -188,4 +188,36 @@ void main() {
       expect(daily.precipitationSums, [1, 2]);
     });
   });
+
+  test('a day knows its rain and its snow, in the order they come', () {
+    final midnight = DateTime.utc(2026, 1, 12);
+    DailyForecast daily(Map<int, int> codes, {int hour = 0}) => WeatherData(
+      current: fakeWeather().current,
+      minutely: MinutelyForecast(times: [], precipitation: []),
+      hourly: HourlyForecast(
+        times: [for (var h = 0; h < 48; h++) midnight.add(Duration(hours: h))],
+        temperatures: List.filled(48, 1),
+        weatherCodes: [for (var h = 0; h < 48; h++) codes[h] ?? 3],
+      ),
+      daily: DailyForecast(
+        times: [midnight, midnight.add(const Duration(days: 1))],
+        maxTemps: const [3, 3],
+        minTemps: const [-1, -1],
+        weatherCodes: const [73, 73],
+      ),
+      timezone: 'UTC',
+      utcOffset: Duration.zero,
+    ).dailyFrom(midnight.add(Duration(hours: hour)));
+
+    final mixed = {8: 61, 9: 63, 15: 71, 16: 73, 30: 75, 40: 61};
+    expect(daily(mixed).rainAndSnowAt(0), (63, 73));
+    expect(daily(mixed).rainAndSnowAt(1), (75, 61));
+    expect(
+      daily(mixed, hour: 12).rainAndSnowAt(0),
+      isNull,
+      reason: 'the rain of this morning is over',
+    );
+    expect(daily({8: 63}).rainAndSnowAt(0), isNull);
+    expect(daily({8: 71}).rainAndSnowAt(0), isNull);
+  });
 }

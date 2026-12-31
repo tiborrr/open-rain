@@ -1,7 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'falling_lanes.dart';
+import 'falling_mesh.dart';
+import 'living_background.dart';
 import 'weather_shapes.dart';
 
 /// The icon of a weather code, in colour: a yellow sun, a grey cloud, blue
@@ -13,6 +17,8 @@ class WeatherGlyph extends StatelessWidget {
     this.isDay = true,
     this.size = 28,
     this.semanticLabel,
+    this.rainAndSnow,
+    this.seconds,
   });
 
   /// A [WMO weather code](https://open-meteo.com/en/docs).
@@ -21,17 +27,28 @@ class WeatherGlyph extends StatelessWidget {
   final double size;
   final String? semanticLabel;
 
+  /// The codes of a day with both, instead of [code]: then one turns into the other
+  /// and back, below the same cloud.
+  final (int, int)? rainAndSnow;
+
+  /// Lets it move; see [LivingClock]. Without it the icon stands still.
+  final ValueListenable<double>? seconds;
+
   @override
   Widget build(BuildContext context) => Semantics(
     label: semanticLabel,
-    child: CustomPaint(
-      size: Size.square(size),
-      painter: _GlyphPainter(
-        code,
-        isDay: isDay,
-        colors: Theme.of(context).brightness == Brightness.dark
-            ? _GlyphColors.dark
-            : _GlyphColors.light,
+    child: RepaintBoundary(
+      child: CustomPaint(
+        size: Size.square(size),
+        painter: _GlyphPainter(
+          code,
+          rainAndSnow: rainAndSnow,
+          seconds: seconds,
+          isDay: isDay,
+          colors: Theme.of(context).brightness == Brightness.dark
+              ? _GlyphColors.dark
+              : _GlyphColors.light,
+        ),
       ),
     ),
   );
@@ -54,7 +71,7 @@ class _GlyphColors {
     cloud: Color(0xFF8598AD),
     farCloud: Color(0xFFB4C1CF),
     rain: Color(0xFF1F6FE0),
-    snow: Color(0xFF0088B0),
+    snow: Color(0xFF2E93C4),
     bolt: Color(0xFFE88A00),
   );
   static const dark = _GlyphColors(
@@ -77,7 +94,16 @@ class _GlyphColors {
 }
 
 class _GlyphPainter extends CustomPainter {
-  const _GlyphPainter(this.code, {required this.isDay, required this.colors});
+  _GlyphPainter(
+    this.code, {
+    required this.isDay,
+    required this.colors,
+    this.rainAndSnow,
+    this.seconds,
+  }) : super(repaint: seconds);
+
+  final (int, int)? rainAndSnow;
+  final ValueListenable<double>? seconds;
 
   final int code;
   final bool isDay;
@@ -87,57 +113,79 @@ class _GlyphPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // Drawn on a grid of 24 by 24.
     canvas.scale(size.width / 24, size.height / 24);
+    if (rainAndSnow case (final first, final second)?) {
+      _precipitation(canvas, first, second);
+      return;
+    }
     switch (code) {
       case 0:
         _light(canvas, const Offset(12, 12), 5.2);
       case 1 || 2:
         _light(canvas, const Offset(15.5, 8.5), 4.2);
-        _cloud(canvas, const Rect.fromLTWH(1.5, 10, 17, 10.5));
+        _cloud(canvas, Rect.fromLTWH(1.5 + 0.5 * _sway, 10, 17, 10.5));
       case 45 || 48:
         _cloud(canvas, const Rect.fromLTWH(3.5, 2.5, 17, 10.5));
-        for (final (y, left, right) in const [
-          (16.5, 3.0, 17.0),
-          (20.5, 7.0, 21.0),
+        for (final (y, left, right, side) in const [
+          (16.5, 3.0, 17.0, 1),
+          (20.5, 7.0, 21.0, -1),
         ]) {
           canvas.drawLine(
-            Offset(left, y),
-            Offset(right, y),
+            Offset(left + _sway * side, y),
+            Offset(right + _sway * side, y),
             _stroke(colors.cloud, 2),
           );
         }
-      case 51 || 53 || 61 || 80:
-        _showers(canvas);
-        _rain(canvas, const [9, 15]);
-      case 55 || 63 || 81:
-        _showers(canvas);
-        _rain(canvas, const [7, 12, 17]);
-      case 65 || 82:
-        _showers(canvas);
-        _rain(canvas, const [5.5, 10, 14.5, 19], length: 6, width: 2.1);
       case 56 || 57 || 66 || 67:
-        _showers(canvas);
-        _rain(canvas, const [7.5]);
-        _snow(canvas, const Offset(15.5, 18.7), 4);
-      case 71 || 73 || 77 || 85:
-        _showers(canvas);
-        _snow(canvas, const Offset(12, 18.6), 4.6);
-      case 75 || 86:
-        _showers(canvas);
-        _snow(canvas, const Offset(6.8, 18.7), 4.1);
-        _snow(canvas, const Offset(17.2, 18.7), 4.1);
-      case 95 || 96 || 99:
-        _showers(canvas);
-        _rain(canvas, const [6, 19]);
-        canvas.drawPath(
-          WeatherShapes.bolt(const Rect.fromLTWH(8.6, 12.4, 7, 11)),
-          Paint()..color = colors.bolt,
-        );
+        // Freezing rain has something of both.
+        _precipitation(canvas, 61, 71);
+      case >= 51:
+        _precipitation(canvas, code, null);
       default:
         canvas.drawPath(
-          WeatherShapes.cloud(const Rect.fromLTWH(9, 4, 13.5, 8.5)),
+          WeatherShapes.cloud(Rect.fromLTWH(9 - 0.6 * _sway, 4, 13.5, 8.5)),
           Paint()..color = colors.farCloud,
         );
-        _cloud(canvas, const Rect.fromLTWH(1.5, 8, 18, 11.5));
+        _cloud(canvas, Rect.fromLTWH(1.5 + 0.4 * _sway, 8, 18, 11.5));
+    }
+  }
+
+  double get _time => seconds?.value ?? LivingClock.still;
+
+  /// From -1 to 1 and back.
+  double get _sway => math.sin(_time * 2 * math.pi / 7.5);
+
+  /// What falls from a cloud; see [FallingLanes].
+  void _precipitation(Canvas canvas, int code, int? other) {
+    final mesh = FallingMesh();
+    for (final FallingParticle(:at, :radius, :length, :opacity, :isSnow)
+        in FallingLanes.at(_time, code, other: other)) {
+      if (isSnow) {
+        mesh.flake(
+          at,
+          radius,
+          colors.snow.withValues(alpha: opacity),
+          sharpness: 0.6,
+        );
+      } else {
+        mesh.bead(
+          at,
+          at + const Offset(FallingLanes.slant, -1) * length,
+          radius,
+          colors.rain.withValues(alpha: opacity),
+        );
+      }
+    }
+    // It comes from inside the cloud, and never shows above it.
+    canvas.save();
+    canvas.clipRect(const Rect.fromLTRB(0, 10.5, 24, 24));
+    mesh.draw(canvas);
+    canvas.restore();
+    _cloud(canvas, const Rect.fromLTWH(3, 1.8, 18, 11));
+    if (math.max(code, other ?? 0) >= 95) {
+      canvas.drawPath(
+        WeatherShapes.bolt(FallingLanes.bolt),
+        Paint()..color = colors.bolt,
+      );
     }
   }
 
@@ -161,7 +209,9 @@ class _GlyphPainter extends CustomPainter {
     }
     canvas.drawCircle(center, radius, Paint()..color = colors.sun);
     for (var i = 0; i < 8; i++) {
-      final ray = Offset.fromDirection(i * math.pi / 4);
+      final ray = Offset.fromDirection(
+        i * math.pi / 4 + (_time - LivingClock.still) * 0.25,
+      );
       canvas.drawLine(
         center + ray * radius * 1.45,
         center + ray * radius * 1.9,
@@ -174,34 +224,6 @@ class _GlyphPainter extends CustomPainter {
     canvas.drawPath(WeatherShapes.cloud(box), Paint()..color = colors.cloud);
   }
 
-  /// The cloud that something falls from.
-  void _showers(Canvas canvas) =>
-      _cloud(canvas, const Rect.fromLTWH(3, 1.8, 18, 11));
-
-  void _rain(
-    Canvas canvas,
-    List<double> xs, {
-    double length = 4.8,
-    double width = 1.9,
-  }) {
-    for (final (i, x) in xs.indexed) {
-      final top = Offset(x + 0.8, i.isEven ? 15.6 : 17);
-      canvas.drawLine(
-        top,
-        top + Offset(-length * 0.35, length),
-        _stroke(colors.rain, width),
-      );
-    }
-  }
-
-  void _snow(Canvas canvas, Offset center, double radius) =>
-      WeatherShapes.snowflake(
-        canvas,
-        center,
-        radius,
-        _stroke(colors.snow, 1.25),
-      );
-
   static Paint _stroke(Color color, double width) => Paint()
     ..color = color
     ..strokeWidth = width
@@ -210,5 +232,9 @@ class _GlyphPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GlyphPainter old) =>
-      old.code != code || old.isDay != isDay || old.colors != colors;
+      old.code != code ||
+      old.rainAndSnow != rainAndSnow ||
+      old.seconds != seconds ||
+      old.isDay != isDay ||
+      old.colors != colors;
 }

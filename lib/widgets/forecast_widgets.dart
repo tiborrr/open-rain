@@ -12,6 +12,7 @@ import '../utils/clock_format.dart';
 import '../utils/temperature_colors.dart';
 import '../utils/weather_units.dart';
 import '../utils/weather_utils.dart';
+import 'living_background.dart';
 import 'section_header.dart';
 import 'sun_tile.dart';
 import 'weather_glyph.dart';
@@ -336,15 +337,18 @@ class _DailyForecastListState extends State<DailyForecastList> {
           // Shows the ripple of a tapped day on top of the card.
           child: Material(
             type: MaterialType.transparency,
-            child: Column(
-              children: [
-                for (final (row, index) in shown.indexed) ...[
-                  if (row > 0) const Divider(indent: 20, endIndent: 20),
-                  _buildDay(context, index, today, range),
-                  if (widget.forecast.times[index] == _openDay)
-                    _buildDetails(context, index),
+            // One clock for all icons.
+            child: LivingClock(
+              builder: (context, seconds) => Column(
+                children: [
+                  for (final (row, index) in shown.indexed) ...[
+                    if (row > 0) const Divider(indent: 20, endIndent: 20),
+                    _buildDay(context, index, today, range, seconds),
+                    if (widget.forecast.times[index] == _openDay)
+                      _buildDetails(context, index),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -374,6 +378,7 @@ class _DailyForecastListState extends State<DailyForecastList> {
     int index,
     DateTime today,
     (double, double) range,
+    ValueNotifier<double> seconds,
   ) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
@@ -397,8 +402,10 @@ class _DailyForecastListState extends State<DailyForecastList> {
     );
     final icon = WeatherGlyph(
       code,
-      size: 30,
-      semanticLabel: WeatherUtils.getWeatherDescription(l10n, code),
+      rainAndSnow: forecast.rainAndSnowAt(index),
+      seconds: seconds,
+      size: 32,
+      semanticLabel: _describe(l10n, index),
     );
     final chance = _RainChance(forecast.rainChanceAt(index));
     final amount =
@@ -525,6 +532,15 @@ class _DailyForecastListState extends State<DailyForecastList> {
     );
   }
 
+  /// Such as `Moderate rain · Light snow` when it changes in the day.
+  String _describe(AppLocalizations l10n, int index) => [
+    for (final code in switch (widget.forecast.rainAndSnowAt(index)) {
+      (final first, final second) => [first, second],
+      null => [widget.forecast.weatherCodes[index]],
+    })
+      WeatherUtils.getWeatherDescription(l10n, code),
+  ].join(' · ');
+
   /// Everything about one day, under its row.
   Widget _buildDetails(BuildContext context, int index) {
     final l10n = context.l10n;
@@ -533,7 +549,7 @@ class _DailyForecastListState extends State<DailyForecastList> {
     final day = forecast.detailsAt(index);
     final chance = forecast.rainChanceAt(index);
     final summary = [
-      WeatherUtils.getWeatherDescription(l10n, forecast.weatherCodes[index]),
+      _describe(l10n, index),
       l10n.highAndLow(
         units.temperature(forecast.maxTemps[index]),
         units.temperature(forecast.minTemps[index]),
