@@ -33,19 +33,16 @@ void main() {
     }
   });
 
-  test('heavier rain never looks like lighter rain', () {
-    double brightness(Color c) => c.computeLuminance();
-    for (final (palette, sign) in [
-      (RadarPalette.light, -1),
-      (RadarPalette.dark, 1),
-    ]) {
-      final colors = [for (final (_, c) in palette.legend) brightness(c)];
-      // The heaviest rain stands out most: darkest on the light map,
-      // brightest on the dark one.
-      expect(
-        colors.last * sign,
-        colors.map((b) => b * sign).reduce(math.max),
-      );
+  test('heavier rain is darker, in both themes', () {
+    for (final palette in RadarPalette.values) {
+      final brightness = [
+        for (final (_, color) in palette.legend) color.computeLuminance(),
+      ];
+      // The blues get darker, and nothing is darker than the heaviest rain.
+      // Purple and red in between differ in hue.
+      expect(brightness[0], greaterThan(brightness[1]), reason: '$palette');
+      expect(brightness[1], greaterThan(brightness[2]), reason: '$palette');
+      expect(brightness.last, brightness.reduce(math.min), reason: '$palette');
     }
   });
 
