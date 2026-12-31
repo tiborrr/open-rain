@@ -13,7 +13,7 @@ REGENWARNUNG, BEVOR DU NASS WIRST
 
 WIDGET FÜR DEN STARTBILDSCHIRM
 • Sieh ohne die App zu öffnen, wann der Regen beginnt oder aufhört
-• Mit einem Diagramm, sobald in den nächsten zwei Stunden Regen kommt
+• Mit der Temperatur und einem Diagramm, sobald in den nächsten zwei Stunden Regen kommt
 • Ohne Hintergrund: Der Regen fällt einfach über dein eigenes Hintergrundbild
 
 WETTERVORHERSAGE FÜR STUNDEN UND TAGE

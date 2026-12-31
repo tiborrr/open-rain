@@ -294,8 +294,10 @@ void main() {
     expect(find.text('8°C'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await settle(tester);
+    homeWidget.shown.clear();
     await tester.tap(find.text('Imperial'));
     await settle(tester);
+    expect(homeWidget.shown, hasLength(1), reason: 'it has the units too');
     await tester.tap(find.byTooltip('Close'));
     await settle(tester);
     expect(find.text('46°F'), findsOneWidget);

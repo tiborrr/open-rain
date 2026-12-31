@@ -6,6 +6,7 @@ import 'package:flutter_weather/l10n/l10n.dart';
 import 'package:flutter_weather/services/rain_widget_content.dart';
 import 'package:flutter_weather/utils/clock_format.dart';
 import 'package:flutter_weather/utils/rain_outlook_text.dart';
+import 'package:flutter_weather/utils/weather_units.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'support/fakes.dart';
@@ -21,6 +22,7 @@ void main() {
   /// Radar weather in 5-minute steps from 14:00 UTC, 15:00 at the place.
   WeatherData weather(List<double> mmPerHour) => fakeWeather().copyWith(
     utcOffset: const Duration(hours: 1),
+    updatedAt: start,
     minutely: MinutelyForecast(
       times: [for (var i = 0; i < mmPerHour.length; i++) at(i * 5)],
       precipitation: mmPerHour,
@@ -29,10 +31,15 @@ void main() {
     ),
   );
 
-  Map<String, Object?> content(WeatherData weather, {DateTime? now}) =>
+  Map<String, Object?> content(
+    WeatherData weather, {
+    DateTime? now,
+    WeatherUnits units = WeatherUnits.metric,
+  }) =>
       rainWidgetContent(
         l10n: l10n,
         clock: clock,
+        units: units,
         weather: weather,
         placeName: 'Utrecht',
         nowUtc: now ?? start,
@@ -50,9 +57,14 @@ void main() {
         ('rainNow', 'Light rain now'),
         ('dry', 'Dry until at least 15:40'),
         ('unknown', l10n.rainOutlookUnknown),
+        ('unknown', l10n.rainOutlookUnknown),
       ],
     );
-    expect(rainWidgetChanges(widget), [start, at(10), at(20), at(40)]);
+    expect(
+      rainWidgetChanges(widget),
+      [start, at(10), at(20), at(40), at(60)],
+      reason: 'after an hour the temperature goes away',
+    );
     expect(widget['place'], 'Utrecht');
     expect(widget['updated'], '15:00');
     expect(
@@ -62,9 +74,23 @@ void main() {
         'Dry from about 15:20',
         '',
         l10n.rainOutlookUnknownDetail,
+        l10n.rainOutlookUnknownDetail,
       ],
       reason: 'no more than the title needs',
     );
+  });
+
+  test('the temperature is in the units of the app, until it is old', () {
+    final rain = weather(List.filled(24, 0));
+    List<Object?> shown(WeatherUnits units, String key) => [
+      for (final t in list(content(rain, units: units), 'texts'))
+        if (t['kind'] == 'dry') t[key],
+    ];
+
+    expect(shown(WeatherUnits.metric, 'temperature'), ['8°', '']);
+    expect(shown(WeatherUnits.metric, 'temperatureLabel'), ['8°C', '']);
+    expect(shown(WeatherUnits.imperial, 'temperature'), ['46°', '']);
+    expect(rainWidgetChanges(content(rain)), contains(at(60)));
   });
 
   test('says what the app says at every moment', () {

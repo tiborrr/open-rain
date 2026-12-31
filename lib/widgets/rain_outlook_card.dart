@@ -58,9 +58,7 @@ class RainOutlookCard extends StatelessWidget {
         format.at(utc, utcOffset: weather.utcOffset, nowUtc: now);
 
     // Old weather says nothing about the temperature now.
-    final isCurrent =
-        weather.updatedAt == null ||
-        now.difference(weather.updatedAt!) <= const Duration(hours: 1);
+    final isCurrent = weather.currentUntil?.isAfter(now) ?? true;
 
     final isWet =
         outlook.kind == RainOutlookKind.rainLater ||

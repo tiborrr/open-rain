@@ -74,6 +74,20 @@
                     android:textSize="13sp"
                     android:visibility="gone" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_temperature"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:maxLines="1"
+                android:padding="2dp"
+                android:shadowColor="@color/widget_shadow"
+                android:shadowDy="1"
+                android:shadowRadius="5"
+                android:textColor="@color/widget_text"
+                android:textSize="24sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout

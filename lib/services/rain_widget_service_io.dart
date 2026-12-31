@@ -1,13 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:clock/clock.dart';
 import 'package:home_widget/home_widget.dart';
 
+import '../data/repositories/settings_repository.dart';
 import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
 import '../utils/clock_format.dart';
 import '../utils/knmi_api_key_store.dart';
+import '../utils/weather_units.dart';
 import 'knmi_service.dart';
 import 'open_meteo_service.dart';
 import 'precipitation_nowcast_service.dart';
@@ -66,12 +69,19 @@ class RainWidgetService implements RainWidgetPlatform {
 
   static Future<void> _save(WeatherData weather, String? placeName) async {
     final l10n = deviceLocalizations();
+    final useImperial = await SharedPreferencesSettingsRepository()
+        .getUseImperialUnits();
     final content = rainWidgetContent(
       l10n: l10n,
       clock: ClockFormat.forDevice(
         l10n.localeName,
         alwaysUse24Hour: await RainCheckRunner.uses24Hour(),
       ),
+      units: switch (useImperial) {
+        true => WeatherUnits.imperial,
+        false => WeatherUnits.metric,
+        null => WeatherUnits.forLocale(PlatformDispatcher.instance.locale),
+      },
       weather: weather,
       placeName: placeName,
       nowUtc: clock.now().toUtc(),

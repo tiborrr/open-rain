@@ -3,6 +3,7 @@ import '../l10n/l10n.dart';
 import '../utils/clock_format.dart';
 import '../utils/rain_intensity_scale.dart';
 import '../utils/rain_outlook_text.dart';
+import '../utils/weather_units.dart';
 
 /// What the home screen widget shows, now and until the forecast ends.
 ///
@@ -13,6 +14,7 @@ import '../utils/rain_outlook_text.dart';
 Map<String, Object?> rainWidgetContent({
   required AppLocalizations l10n,
   required ClockFormat clock,
+  required WeatherUnits units,
   required WeatherData weather,
   required String? placeName,
   required DateTime nowUtc,
@@ -22,25 +24,33 @@ Map<String, Object?> rainWidgetContent({
   String formatTime(DateTime utc) =>
       clock.at(utc, utcOffset: weather.utcOffset, nowUtc: nowUtc);
 
+  final currentUntil = weather.currentUntil;
   final moments = [
     nowUtc,
+    if (currentUntil != null && currentUntil.isAfter(nowUtc)) currentUntil,
     for (final time in minutely.times)
       if (time.isAfter(nowUtc)) time,
     // From here on the forecast says nothing.
     if (minutely.times.lastOrNull?.add(step) case final end?
         when end.isAfter(nowUtc))
       end,
-  ];
+  ]..sort();
   final texts = <Map<String, Object?>>[];
   for (final moment in moments) {
     final text = RainOutlookText.of(l10n, clock, weather, nowUtc: moment);
     final last = texts.lastOrNull;
     final kind = text.outlook.kind.name;
     final isSnow = text.type == PrecipitationType.snow;
+    // As in the app: old weather says nothing about the temperature now.
+    final hasTemperature = currentUntil?.isAfter(moment) ?? true;
+    final temperature = hasTemperature
+        ? '${units.degrees(weather.current.temperature)}°'
+        : '';
     if (last?['title'] == text.title &&
         last?['detail'] == text.brief &&
         last?['kind'] == kind &&
-        last?['isSnow'] == isSnow) {
+        last?['isSnow'] == isSnow &&
+        last?['temperature'] == temperature) {
       continue;
     }
     texts.add({
@@ -49,6 +59,11 @@ Map<String, Object?> rainWidgetContent({
       'isSnow': isSnow,
       'title': text.title,
       'detail': text.brief,
+      'temperature': temperature,
+      // For screen readers.
+      'temperatureLabel': hasTemperature
+          ? units.temperature(weather.current.temperature)
+          : '',
     });
   }
 

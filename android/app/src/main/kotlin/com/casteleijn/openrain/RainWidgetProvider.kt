@@ -27,13 +27,14 @@ import es.antonborri.home_widget.HomeWidgetBackgroundIntent
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetPlugin
 import es.antonborri.home_widget.HomeWidgetProvider
+import kotlin.math.ceil
 import kotlin.math.sqrt
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * The home screen widget: when it will rain.
+ * The home screen widget: when it will rain, and how warm it is.
  *
  * It only draws. The texts and the chart come from lib/services/rain_widget_content.dart, with a
  * text for each moment it changes.
@@ -150,13 +151,6 @@ class RainWidgetProvider : HomeWidgetProvider() {
             R.id.widget_detail,
             if (detail.isEmpty()) View.GONE else View.VISIBLE,
         )
-        views.setTextViewText(
-            R.id.widget_updated,
-            listOf(content.getString("place"), content.getString("updated"))
-                .filter { it.isNotEmpty() }
-                .joinToString(" · "),
-        )
-
         // Large text needs the room.
         val fontScale = context.resources.configuration.fontScale
         val room = height / fontScale
@@ -173,10 +167,49 @@ class RainWidgetProvider : HomeWidgetProvider() {
         // Measure the header so the plot bitmap matches its slot height and level labels do not
         // stretch on tall or compact widgets.
         val dp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 1f, context.resources.displayMetrics)
-        val headerTextWidthPx = ((width - PADDING - HEADER_ICON_WIDTH) * dp).toInt().coerceAtLeast(1)
+        val fullTextWidthPx =
+            ((width - PADDING - HEADER_ICON_WIDTH - 2 * TEXT_PADDING) * dp).toInt().coerceAtLeast(1)
+        // Not in what an older version of the app saved.
+        val temperature = text.optString("temperature")
+        val temperatureSp = if (isLarge) 28f else 24f
+        val besideTemperaturePx =
+            fullTextWidthPx - temperatureWidth(context, temperature, temperatureSp)
+        // When the rain matters more than there is room for, the temperature goes to the footer.
+        val isTemperatureBeside =
+            temperature.isNotEmpty() &&
+                fits(context, title, titleSp, bold = true, besideTemperaturePx) &&
+                fits(context, detail, detailSp, bold = false, besideTemperaturePx)
+        views.setTextViewText(R.id.widget_temperature, temperature)
+        views.setContentDescription(R.id.widget_temperature, text.optString("temperatureLabel"))
+        views.setTextViewTextSize(
+            R.id.widget_temperature,
+            TypedValue.COMPLEX_UNIT_SP,
+            temperatureSp,
+        )
+        views.setViewVisibility(
+            R.id.widget_temperature,
+            if (isTemperatureBeside) View.VISIBLE else View.GONE,
+        )
+        views.setTextViewText(
+            R.id.widget_updated,
+            listOf(
+                    if (isTemperatureBeside) "" else temperature,
+                    content.getString("place"),
+                    content.getString("updated"),
+                )
+                .filter { it.isNotEmpty() }
+                .joinToString(" · "),
+        )
+        val headerTextWidthPx = if (isTemperatureBeside) besideTemperaturePx else fullTextWidthPx
         val headerHeightPx =
             maxOf(
                 (HEADER_ICON_SIZE * dp).toInt(),
+                if (isTemperatureBeside) {
+                    measuredTextHeight(
+                        context, temperature, temperatureSp, bold = false, fullTextWidthPx, maxLines = 1)
+                } else {
+                    0
+                },
                 measuredTextHeight(context, title, titleSp, bold = true, headerTextWidthPx, maxLines = 2) +
                     measuredTextHeight(context, detail, detailSp, bold = false, headerTextWidthPx, maxLines = 2),
             )
@@ -239,21 +272,41 @@ class RainWidgetProvider : HomeWidgetProvider() {
         maxLines: Int,
     ): Int {
         if (text.isEmpty() || widthPx <= 0) return 0
-        val paint =
-            TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize =
-                    TypedValue.applyDimension(
-                        TypedValue.COMPLEX_UNIT_SP,
-                        sp,
-                        context.resources.displayMetrics,
-                    )
-                if (bold) typeface = Typeface.DEFAULT_BOLD
-            }
-        return StaticLayout.Builder.obtain(text, 0, text.length, paint, widthPx)
+        return StaticLayout.Builder
+            .obtain(text, 0, text.length, textPaint(context, sp, bold), widthPx)
             .setMaxLines(maxLines)
             .setEllipsize(TextUtils.TruncateAt.END)
             .build()
             .height + (2 * TEXT_PADDING * context.resources.displayMetrics.density).toInt()
+    }
+
+    private fun textPaint(context: Context, sp: Float, bold: Boolean) =
+        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize =
+                TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_SP,
+                    sp,
+                    context.resources.displayMetrics,
+                )
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+        }
+
+    /** Whether all of [text] shows on the two lines it has. */
+    private fun fits(context: Context, text: String, sp: Float, bold: Boolean, widthPx: Int): Boolean {
+        if (widthPx <= 0) return false
+        val paint = textPaint(context, sp, bold)
+        // A longer word would be broken in the middle.
+        return text.split(' ').all { paint.measureText(it) <= widthPx } &&
+            StaticLayout.Builder.obtain(text, 0, text.length, paint, widthPx).build().lineCount <= 2
+    }
+
+    /** The room that widget_temperature takes, with its margin and padding. */
+    private fun temperatureWidth(context: Context, text: String, sp: Float): Int {
+        val dp = context.resources.displayMetrics.density
+        return ceil(
+                textPaint(context, sp, bold = false).measureText(text) +
+                    (TEMPERATURE_MARGIN + 2 * TEXT_PADDING) * dp)
+            .toInt()
     }
 
     /**
@@ -510,6 +563,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
         private const val HEADER_ICON_SIZE = 28
         private const val REFRESH_ICON_SIZE = 24
         private const val HEADER_ICON_WIDTH = 38 // 28dp icon + 10dp marginEnd
+        private const val TEMPERATURE_MARGIN = 8
         private const val FOOTER_HEIGHT = 36
         private const val MIN_CHART_HEIGHT = 24
         private const val MIN_PLOT_WIDTH = 56

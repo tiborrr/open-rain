@@ -93,6 +93,10 @@ class WeatherData {
       if (warning.isCurrentAt(nowUtc)) warning,
   ];
 
+  /// From here on [current] is too old to say how warm it is now, or `null` when
+  /// its age is unknown.
+  DateTime? get currentUntil => updatedAt?.add(const Duration(hours: 1));
+
   /// The current time at the weather location.
   DateTime get localNow => clock.now().toUtc().add(utcOffset);
 

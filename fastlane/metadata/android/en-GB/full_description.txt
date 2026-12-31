@@ -13,7 +13,7 @@ A RAIN ALERT BEFORE YOU GET WET
 
 HOME SCREEN WIDGET
 • See when the rain starts or stops without opening the app
-• With a chart as soon as rain is coming in the next two hours
+• With the temperature, and a chart as soon as rain is coming in the next two hours
 • No background: the rain simply falls across your own wallpaper
 
 HOURLY AND DAILY WEATHER FORECAST

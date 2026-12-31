@@ -225,11 +225,16 @@ class HomeViewModel extends ChangeNotifier {
   Future<void> setUnits(WeatherUnits units) {
     _units = units;
     notifyListeners();
-    return _save(
-      () => _settingsRepository.saveUseImperialUnits(
+    return _save(() async {
+      await _settingsRepository.saveUseImperialUnits(
         units == WeatherUnits.imperial,
-      ),
-    );
+      );
+      // The home screen widget has these units too. A load that still runs
+      // shows its weather there when it is done.
+      if (_weatherData case final weather? when !_isRadarLoading) {
+        await _onWeather?.call(weather);
+      }
+    });
   }
 
   /// Loads again soon when there is no weather, or no radar where there should

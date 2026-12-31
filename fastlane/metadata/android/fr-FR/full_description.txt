@@ -13,7 +13,7 @@ UNE ALERTE PLUIE AVANT D’ÊTRE MOUILLÉ
 
 WIDGET POUR L’ÉCRAN D’ACCUEIL
 • Voyez quand la pluie commence ou s’arrête sans ouvrir l’application
-• Avec un graphique dès que la pluie s’annonce dans les deux prochaines heures
+• Avec la température, et un graphique dès que la pluie s’annonce dans les deux prochaines heures
 • Sans arrière-plan : la pluie tombe directement sur votre fond d’écran
 
 PRÉVISIONS MÉTÉO PAR HEURE ET PAR JOUR
