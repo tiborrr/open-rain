@@ -26,7 +26,7 @@ PLAY = "https://play.google.com/store/apps/details?id=com.casteleijn.openrain"
 REPO = "https://github.com/tiborrr/open-rain"
 WEB = "https://tiborrr.github.io/open-rain/"
 RELEASES = REPO + "/releases/latest"
-UPDATED = "2026-12-25"  # for the sitemap: when the home pages' texts last changed
+UPDATED = "2026-12-31"  # for the sitemap: when the home pages' texts last changed
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT.parent / "build" / "website"

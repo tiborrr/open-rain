@@ -1,1 +1,1 @@
-KNMI-regenradar met regenmelding en widget: weet wanneer het gaat regenen
+KNMI-regenradar, regenmelding en widget: droog overkomen is timing

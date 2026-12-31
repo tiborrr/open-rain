@@ -1,4 +1,4 @@
-Is it about to rain? Open Rain simply writes down the answer: “Moderate rain from 15:35, dry from about 16:35.” Right below it is the live rain radar of KNMI, the Dutch weather institute, so you can see where the showers are.
+Is it about to rain? Open Rain simply writes down the answer: “Moderate rain from 15:35, dry from about 16:30.” No counting clouds, no guessing at colours. Right below it is the live rain radar of KNMI, the Dutch weather institute, for when you would rather see the shower coming yourself.
 
 RAIN RADAR
 • In the Netherlands and surroundings: KNMI radar map from half an hour back to two hours ahead, synced to the rain chart
@@ -7,18 +7,20 @@ RAIN RADAR
 • Colours by intensity, from a few drops to a cloudburst, in millimetres per hour
 
 A RAIN ALERT BEFORE YOU GET WET
-• A notification shortly before it rains, usually 15 to 30 minutes ahead
+• A notification shortly before it rains, usually 15 to 30 minutes ahead. Just enough to rescue the washing
 • For where you are, or for a place you choose
 • Quiet at night, if you like
 
 HOME SCREEN WIDGET
 • See when the rain starts or stops without opening the app
-• With a chart of the rain for the next two hours
+• With a chart as soon as rain is coming in the next two hours
+• No background: the rain simply falls across your own wallpaper
 
 HOURLY AND DAILY WEATHER FORECAST
 • Hour by hour for the next 24 hours
 • 14-day forecast with the chance and amount of rain
-• Temperature, feels-like temperature, wind, gusts and humidity
+• Tap a day for its wind, humidity, UV index, sunrise and sunset
+• For right now: temperature, feels-like temperature, wind, gusts and UV index. Some days call for sunscreen, not an umbrella
 • Air quality for your place
 
 CALM AND PRIVATE
