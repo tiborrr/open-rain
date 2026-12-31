@@ -15,6 +15,7 @@ import 'package:flutter_weather/view_models/home_view_model.dart';
 import 'package:flutter_weather/widgets/basemap_layer.dart';
 import 'package:flutter_weather/widgets/location_search_overlay.dart';
 import 'package:flutter_weather/widgets/radar_map.dart';
+import 'package:flutter_weather/widgets/rain_outlook_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -77,6 +78,8 @@ void main() {
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(textScale),
+              // The sky and the wind never settle.
+              disableAnimations: true,
             ),
             child: child!,
           ),
@@ -290,8 +293,12 @@ void main() {
   });
 
   testWidgets('US units are a setting', (tester) async {
+    Finder now(String temperature) => find.descendant(
+      of: find.byType(RainOutlookCard),
+      matching: find.text(temperature),
+    );
     await pumpApp(tester);
-    expect(find.text('8°C'), findsOneWidget);
+    expect(now('8°'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await settle(tester);
     homeWidget.shown.clear();
@@ -300,7 +307,7 @@ void main() {
     expect(homeWidget.shown, hasLength(1), reason: 'it has the units too');
     await tester.tap(find.byTooltip('Close'));
     await settle(tester);
-    expect(find.text('46°F'), findsOneWidget);
+    expect(now('46°'), findsOneWidget);
     expect(find.textContaining(' in/h'), findsOneWidget);
     expect(settings.imperial, isTrue);
   });

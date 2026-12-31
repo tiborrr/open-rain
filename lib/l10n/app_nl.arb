@@ -224,5 +224,12 @@
   "sunsetLabel": "Zonsondergang",
   "windFrom": "{direction, select, n{N} ne{NO} e{O} se{ZO} s{Z} sw{ZW} w{W} nw{NW} other{}} {speed}",
   "rainUntilAbout": "Tot ongeveer {time}",
-  "dropsBeforeAndThen": "Een paar druppels ervoor en {from}–{until}, daarna {precipitation}"
+  "dropsBeforeAndThen": "Een paar druppels ervoor en {from}–{until}, daarna {precipitation}",
+  "precipitationLabel": "Neerslag",
+  "gustsOf": "Windstoten {speed}",
+  "uvHighestToday": "Hoogste vandaag: {index}",
+  "dewPoint": "Dauwpunt {temperature}°",
+  "daylightLeft": "Nog {time} daglicht",
+  "daylightTotal": "{time} daglicht",
+  "hoursAndMinutes": "{hours, plural, =0{} other{{hours} u }}{minutes} min"
 }

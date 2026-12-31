@@ -1,18 +1,21 @@
 import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../utils/clock_format.dart';
+import '../utils/temperature_colors.dart';
 import '../utils/weather_units.dart';
 import '../utils/weather_utils.dart';
 import 'section_header.dart';
-import 'weather_stats.dart';
+import 'sun_tile.dart';
+import 'weather_glyph.dart';
+import 'weather_tiles.dart';
 
 /// Below this chance (%) the forecast shows no rain chance: a column of
 /// zeros hides the hours that matter.
@@ -49,6 +52,10 @@ class HourlyForecastList extends StatelessWidget {
     );
     // Only hours that are over (very old weather): show nothing.
     if (start < 0) return const SizedBox.shrink();
+    final temperatures = forecast.temperatures.sublist(
+      start,
+      math.min(start + 24, forecast.times.length),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,12 +75,8 @@ class HourlyForecastList extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
             child: Row(
               children: [
-                for (
-                  var i = start;
-                  i < math.min(start + 24, forecast.times.length);
-                  i++
-                )
-                  _buildHour(context, i, nowHour),
+                for (var i = 0; i < temperatures.length; i++)
+                  _buildHour(context, start + i, nowHour, temperatures, i),
               ],
             ),
           ),
@@ -82,7 +85,13 @@ class HourlyForecastList extends StatelessWidget {
     );
   }
 
-  Widget _buildHour(BuildContext context, int index, DateTime nowHour) {
+  Widget _buildHour(
+    BuildContext context,
+    int index,
+    DateTime nowHour,
+    List<double> temperatures,
+    int column,
+  ) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final time = forecast.times[index].add(utcOffset);
@@ -91,12 +100,14 @@ class HourlyForecastList extends StatelessWidget {
     final isDay = forecast.isDayAt(index);
 
     return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: SizedBox(
+        // Every hour is as wide, for the line through the temperatures.
+        width: MediaQuery.textScalerOf(context).scale(60),
         child: Column(
           children: [
             Text(
               ClockFormat.of(context).hour(time),
+              maxLines: 1,
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: isNow ? FontWeight.bold : null,
                 color: isNow
@@ -105,30 +116,142 @@ class HourlyForecastList extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Icon(
-              WeatherUtils.getWeatherIcon(code, isDay: isDay),
-              color: WeatherUtils.getWeatherColor(
-                code,
-                brightness: theme.brightness,
-                isDay: isDay,
-              ),
-              size: 28,
+            WeatherGlyph(
+              code,
+              isDay: isDay,
+              size: 32,
               semanticLabel: WeatherUtils.getWeatherDescription(l10n, code),
             ),
             const SizedBox(height: 2),
             _RainChance(forecast.rainChanceAt(index)),
             const SizedBox(height: 6),
-            Text(
-              '${units.degrees(forecast.temperatures[index])}°',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+            _HourTemperature(
+              temperatures,
+              column,
+              text: '${units.degrees(forecast.temperatures[index])}°',
             ),
           ],
         ),
       ),
     );
   }
+}
+
+/// The temperature of one hour, on its part of the line through all of them.
+class _HourTemperature extends StatelessWidget {
+  const _HourTemperature(this.temperatures, this.column, {required this.text});
+
+  final List<double> temperatures;
+  final int column;
+  final String text;
+
+  /// How far the line goes up and down.
+  static const _range = 30.0;
+  static const _bottom = 6.0;
+
+  /// From the bottom, for each of [temperatures].
+  List<double> get _heights {
+    final low = temperatures.reduce(math.min);
+    final high = temperatures.reduce(math.max);
+    // A degree of difference is no mountain.
+    final span = math.max(high - low, 5);
+    final middle = (high + low) / 2;
+    return [
+      for (final t in temperatures)
+        _bottom + _range * (0.5 + (t - middle) / span),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final heights = _heights;
+    final textHeight = MediaQuery.textScalerOf(context).scale(24);
+    return SizedBox(
+      width: double.infinity,
+      height: _bottom + _range + 8 + textHeight,
+      child: CustomPaint(
+        painter: _TemperatureLinePainter(
+          heights,
+          [for (final t in temperatures) temperatureColor(t)],
+          column,
+          surface: Theme.of(context).colorScheme.surfaceContainerLowest,
+        ),
+        child: Padding(
+          padding: EdgeInsets.only(bottom: heights[column] + 8),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Text(
+              text,
+              maxLines: 1,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TemperatureLinePainter extends CustomPainter {
+  const _TemperatureLinePainter(
+    this.heights,
+    this.colors,
+    this.column, {
+    required this.surface,
+  });
+
+  final List<double> heights;
+  final List<Color> colors;
+  final int column;
+  final Color surface;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final width = size.width;
+    Offset at(int i) =>
+        Offset((i - column + 0.5) * width, size.height - heights[i]);
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size);
+    // To the hour before and after; the rest is outside this column.
+    for (final i in [column - 1, column]) {
+      if (i < 0 || i + 1 >= heights.length) continue;
+      final (from, to) = (at(i), at(i + 1));
+      final half = Offset(width / 2, 0);
+      canvas.drawPath(
+        Path()
+          ..moveTo(from.dx, from.dy)
+          ..cubicTo(
+            from.dx + half.dx,
+            from.dy,
+            to.dx - half.dx,
+            to.dy,
+            to.dx,
+            to.dy,
+          ),
+        Paint()
+          ..shader = LinearGradient(
+            colors: [colors[i], colors[i + 1]],
+          ).createShader(Rect.fromLTRB(from.dx, 0, to.dx, size.height))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+    }
+    canvas
+      ..restore()
+      ..drawCircle(at(column), 5, Paint()..color = surface)
+      ..drawCircle(at(column), 3.5, Paint()..color = colors[column]);
+  }
+
+  @override
+  bool shouldRepaint(_TemperatureLinePainter old) =>
+      !listEquals(old.heights, heights) ||
+      !listEquals(old.colors, colors) ||
+      old.column != column ||
+      old.surface != surface;
 }
 
 /// The chance of rain. An empty line of the same height when it is small.
@@ -196,6 +319,11 @@ class _DailyForecastListState extends State<DailyForecastList> {
     if (days.isEmpty) return const SizedBox.shrink();
     final hiddenCount = days.length - _collapsedCount;
     final shown = _isExpanded ? days : days.take(_collapsedCount).toList();
+    // Of all days, so the bars stay when more of them are shown.
+    final range = (
+      days.map((i) => widget.forecast.minTemps[i]).reduce(math.min),
+      days.map((i) => widget.forecast.maxTemps[i]).reduce(math.max),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,7 +340,7 @@ class _DailyForecastListState extends State<DailyForecastList> {
               children: [
                 for (final (row, index) in shown.indexed) ...[
                   if (row > 0) const Divider(indent: 20, endIndent: 20),
-                  _buildDay(context, index, today),
+                  _buildDay(context, index, today, range),
                   if (widget.forecast.times[index] == _openDay)
                     _buildDetails(context, index),
                 ],
@@ -241,7 +369,12 @@ class _DailyForecastListState extends State<DailyForecastList> {
     );
   }
 
-  Widget _buildDay(BuildContext context, int index, DateTime today) {
+  Widget _buildDay(
+    BuildContext context,
+    int index,
+    DateTime today,
+    (double, double) range,
+  ) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -262,38 +395,53 @@ class _DailyForecastListState extends State<DailyForecastList> {
       name,
       style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
     );
-    final icon = Icon(
-      WeatherUtils.getWeatherIcon(code),
-      color: WeatherUtils.getWeatherColor(code, brightness: theme.brightness),
-      size: 26,
+    final icon = WeatherGlyph(
+      code,
+      size: 30,
       semanticLabel: WeatherUtils.getWeatherDescription(l10n, code),
     );
     final chance = _RainChance(forecast.rainChanceAt(index));
-    final rain = Wrap(
-      spacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        // Not in the narrow column of large text: that has no columns.
-        if (isLargeText)
-          chance
-        else
-          ConstrainedBox(
-            constraints: BoxConstraints(minWidth: scaler.scale(40)),
-            child: chance,
-          ),
-        if (sum != null &&
+    final amount =
+        sum != null &&
             (sum >= 0.1 ||
-                (forecast.rainChanceAt(index) ?? 0) >= likelyRainChance)) ...[
-          Text(
+                (forecast.rainChanceAt(index) ?? 0) >= likelyRainChance)
+        ? Text(
             sum < 0.1
                 ? '< ${widget.units.rain(l10n, 0.1)}'
                 : widget.units.rain(l10n, sum),
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
-          ),
-        ],
-      ],
+          )
+        : null;
+    final hasChance =
+        (forecast.rainChanceAt(index) ?? 0) >= _minShownRainChance;
+    final rain = isLargeText
+        ? Wrap(spacing: 8, children: [chance, ?amount])
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [if (hasChance) chance, ?amount],
+          );
+    final low = Text(
+      '${widget.units.degrees(forecast.minTemps[index])}°',
+      textAlign: TextAlign.end,
+      style: theme.textTheme.bodyLarge?.copyWith(
+        color: colors.onSurfaceVariant,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    final high = Text(
+      '${widget.units.degrees(forecast.maxTemps[index])}°',
+      textAlign: TextAlign.end,
+      style: theme.textTheme.bodyLarge?.copyWith(
+        fontWeight: FontWeight.bold,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    final bar = _TemperatureBar(
+      low: forecast.minTemps[index],
+      high: forecast.maxTemps[index],
+      range: range,
     );
     final temperatures = Semantics(
       label: l10n.highAndLow(
@@ -302,28 +450,21 @@ class _DailyForecastListState extends State<DailyForecastList> {
       ),
       excludeSemantics: true,
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: isLargeText ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          Text(
-            '${widget.units.degrees(forecast.maxTemps[index])}°',
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontWeight: FontWeight.bold,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-          const SizedBox(width: 10),
-          SizedBox(
-            // The highs stay in line, also next to "-12°".
-            width: isLargeText ? null : scaler.scale(34),
-            child: Text(
-              '${widget.units.degrees(forecast.minTemps[index])}°',
-              textAlign: TextAlign.end,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                color: colors.onSurfaceVariant,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
+          if (isLargeText) ...[
+            low,
+            const SizedBox(width: 10),
+            SizedBox(width: 64, child: bar),
+            const SizedBox(width: 10),
+            high,
+          ] else ...[
+            // The bars stay in line, also next to "-12°".
+            SizedBox(width: scaler.scale(34), child: low),
+            const SizedBox(width: 8),
+            Expanded(child: bar),
+            SizedBox(width: scaler.scale(36), child: high),
+          ],
         ],
       ),
     );
@@ -335,7 +476,7 @@ class _DailyForecastListState extends State<DailyForecastList> {
       color: colors.onSurfaceVariant,
     );
     final content = Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
+      padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
       child: isLargeText
           ? SizedBox(
               width: double.infinity,
@@ -352,20 +493,20 @@ class _DailyForecastListState extends State<DailyForecastList> {
                   Wrap(
                     spacing: 12,
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [icon, temperatures, rain],
+                    children: [icon, rain, temperatures],
                   ),
                 ],
               ),
             )
           : Row(
               children: [
-                _cell(4, Alignment.centerLeft, nameText),
-                const SizedBox(width: 8),
+                _cell(5, Alignment.centerLeft, nameText),
+                const SizedBox(width: 6),
                 icon,
-                const SizedBox(width: 8),
-                _cell(5, Alignment.centerLeft, rain),
-                const SizedBox(width: 8),
-                _cell(3, Alignment.centerRight, temperatures),
+                const SizedBox(width: 6),
+                _cell(3, Alignment.centerLeft, rain),
+                const SizedBox(width: 4),
+                Expanded(flex: 9, child: temperatures),
                 const SizedBox(width: 4),
                 arrow,
               ],
@@ -397,48 +538,37 @@ class _DailyForecastListState extends State<DailyForecastList> {
         units.temperature(forecast.maxTemps[index]),
         units.temperature(forecast.minTemps[index]),
       ),
-      if (chance != null) l10n.rainChance(chance),
     ].join(' · ');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(summary, style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(height: 16),
-          WeatherStatGrid([
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(summary, style: Theme.of(context).textTheme.bodyMedium),
+          ),
+          const SizedBox(height: 12),
+          WeatherTileGrid(gap: 8, [
+            if (forecast.precipitationSumAt(index) case final mm?)
+              DayRainTile(mm: mm, chance: chance, units: units),
             if (day.windSpeed case final wind?)
-              WeatherStat(
-                icon: Symbols.air_rounded,
-                label: l10n.windLabel,
-                value: switch (day.windDirection) {
-                  final direction? => l10n.windFrom(
-                    direction.name,
-                    units.speed(l10n, wind),
-                  ),
-                  null => units.speed(l10n, wind),
-                },
-              ),
-            if (day.windGust case final gust?)
-              WeatherStat(
-                icon: Symbols.airwave_rounded,
-                label: l10n.gustsLabel,
-                value: units.speed(l10n, gust),
-              ),
-            if (day.humidity case final humidity?)
-              WeatherStat(
-                icon: Symbols.humidity_percentage_rounded,
-                label: l10n.humidityLabel,
-                value: WeatherUtils.formatPercent(l10n, humidity),
+              WindTile(
+                speed: wind,
+                gust: day.windGust,
+                direction: day.windDirection,
+                units: units,
+                isInset: true,
               ),
             if (day.uvIndex case final uvIndex?)
-              WeatherStat(
-                icon: Symbols.light_mode_rounded,
-                label: l10n.uvIndexLabel,
-                value: WeatherUtils.formatUvIndex(l10n, uvIndex),
-              ),
-            ...sunTimeStats(context, day, widget.utcOffset),
+              UvTile(uvIndex: uvIndex, isInset: true),
+            if (day.humidity case final humidity?)
+              HumidityTile(humidity: humidity, isInset: true),
           ]),
+          if (day.sunPath case final path?) ...[
+            const SizedBox(height: 8),
+            SunTile(path: path, utcOffset: widget.utcOffset, isInset: true),
+          ],
         ],
       ),
     );
@@ -449,4 +579,69 @@ class _DailyForecastListState extends State<DailyForecastList> {
     flex: flex,
     child: FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child),
   );
+}
+
+/// From the lowest to the highest temperature of a day, on the [range] of all
+/// days: which day is the warmest shows at a glance.
+class _TemperatureBar extends StatelessWidget {
+  const _TemperatureBar({
+    required this.low,
+    required this.high,
+    required this.range,
+  });
+
+  final double low;
+  final double high;
+  final (double, double) range;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size(double.infinity, 6),
+    painter: _TemperatureBarPainter(
+      this,
+      track: Theme.of(context).colorScheme.surfaceContainer,
+    ),
+  );
+}
+
+class _TemperatureBarPainter extends CustomPainter {
+  const _TemperatureBarPainter(this.bar, {required this.track});
+
+  final _TemperatureBar bar;
+  final Color track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = Radius.circular(size.height / 2);
+    final (from, to) = bar.range;
+    final span = math.max(to - from, 1);
+    double x(double t) => (t - from) / span * (size.width - size.height);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, radius),
+      Paint()..color = track,
+    );
+    final day = Rect.fromLTRB(
+      x(bar.low),
+      0,
+      x(bar.high) + size.height,
+      size.height,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(day, radius),
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            for (var i = 0; i <= 4; i++)
+              temperatureColor(bar.low + (bar.high - bar.low) * i / 4),
+          ],
+        ).createShader(day),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TemperatureBarPainter old) =>
+      old.bar.low != bar.low ||
+      old.bar.high != bar.high ||
+      old.bar.range != bar.range ||
+      old.track != track;
 }

@@ -29,6 +29,7 @@ import '../widgets/radar_map.dart';
 import '../widgets/rain_outlook_card.dart';
 import '../widgets/settings_dialog.dart';
 import '../widgets/severe_alert_card.dart';
+import '../widgets/sun_tile.dart';
 
 /// Dashboard screen.
 ///
@@ -251,17 +252,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   ) {
     final now = clock.now().toUtc();
     final isWide = MediaQuery.sizeOf(context).width >= _wideWidth;
+    final today = weather.daily.detailsOn(now);
     final conditions = CurrentConditionsCard(
       current: weather.current,
       heading: _conditionsHeading(context, weather),
       units: vm.units,
-      weatherCode: weather.codeNow(now),
-      today: weather.daily.detailsOn(now),
-      utcOffset: weather.utcOffset,
+      today: today,
       radarMmPerHour: weather.minutely.isRadar
           ? weather.minutely.intensityAt(now)
           : null,
     );
+    final sun = switch (today.sunPath) {
+      final path? => SunTile(
+        path: path,
+        utcOffset: weather.utcOffset,
+        nowUtc: now,
+      ),
+      null => null,
+    };
     final airQuality = switch (weather.airQuality) {
       final airQuality? => AirQualityCard(airQuality: airQuality),
       null => null,
@@ -324,17 +332,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               offer,
             ],
             const SizedBox(height: 24),
-            if (isWide && airQuality != null)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: conditions),
-                  const SizedBox(width: 16),
-                  Expanded(child: airQuality),
-                ],
-              )
-            else
-              conditions,
+            conditions,
+            if (sun != null || (isWide && airQuality != null)) ...[
+              const SizedBox(height: 12),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [
+                    if (sun != null) Expanded(child: sun),
+                    if (isWide && airQuality != null)
+                      Expanded(child: airQuality),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             HourlyForecastList(
               forecast: weather.hourlyFrom(now),

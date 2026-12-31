@@ -1194,5 +1194,66 @@
         "type": "String"
       }
     }
+  },
+  "precipitationLabel": "Precipitation",
+  "@precipitationLabel": {
+    "description": "Label of how much rain or snow falls on a day"
+  },
+  "gustsOf": "Gusts {speed}",
+  "@gustsOf": {
+    "description": "The speed of wind gusts, such as \"Gusts 34 km/h\"",
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "uvHighestToday": "Highest today: {index}",
+  "@uvHighestToday": {
+    "description": "The highest UV index of today",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "dewPoint": "Dew point {temperature}°",
+  "@dewPoint": {
+    "description": "The dew point in whole degrees",
+    "placeholders": {
+      "temperature": {
+        "type": "String"
+      }
+    }
+  },
+  "daylightLeft": "{time} of daylight left",
+  "@daylightLeft": {
+    "description": "Time until the sun sets, such as \"2 h 14 min of daylight left\"",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "daylightTotal": "{time} of daylight",
+  "@daylightTotal": {
+    "description": "Time between sunrise and sunset, such as \"7 h 47 min of daylight\"",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "hoursAndMinutes": "{hours, plural, =0{} other{{hours} h }}{minutes} min",
+  "@hoursAndMinutes": {
+    "description": "A length of time, such as \"7 h 47 min\" or \"40 min\"",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
   }
 }

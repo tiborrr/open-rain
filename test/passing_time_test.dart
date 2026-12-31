@@ -15,6 +15,8 @@ import 'package:flutter_weather/widgets/forecast_widgets.dart';
 import 'package:flutter_weather/widgets/knmi_warning_card.dart';
 import 'package:flutter_weather/widgets/rain_outlook_card.dart';
 import 'package:flutter_weather/widgets/severe_alert_card.dart';
+import 'package:flutter_weather/widgets/sky_backdrop.dart';
+import 'package:flutter_weather/widgets/weather_glyph.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -121,20 +123,18 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
   final conditions = tester.widget<CurrentConditionsCard>(
     find.byType(CurrentConditionsCard),
   );
+  final sky = tester.widget<SkyBackdrop>(find.byType(SkyBackdrop)).scene;
   final texts = [
     for (final text in tester.widgetList<Text>(find.byType(Text))) ?text.data,
+    for (final glyph in tester.widgetList<WeatherGlyph>(
+      find.byType(WeatherGlyph),
+    ))
+      ?glyph.semanticLabel,
     for (final icon in tester.widgetList<Icon>(find.byType(Icon)))
       ?icon.semanticLabel,
   ];
   final headline = tester
-      .widget<Text>(
-        find
-            .descendant(
-              of: find.byType(RainOutlookCard),
-              matching: find.byType(Text),
-            )
-            .first,
-      )
+      .widget<Text>(find.byKey(RainOutlookCard.titleKey))
       .data!;
 
   // "A few drops already, then a few drops" reads as a mistake.
@@ -180,6 +180,12 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
     reason: 'no $wrong in ${weather.name}, $when',
   );
 
+  expect(
+    sky.falling != null,
+    headline.endsWith(' now') && !headline.contains('drops'),
+    reason: 'rain or snow in the sky, but "$headline", $when',
+  );
+
   if (texts.contains(l10n.noRainExpected)) {
     expect(headline, startsWith('Dry'), reason: 'as the chart says, $when');
   }
@@ -192,15 +198,11 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
       reason: '"$headline" with $mmPerHour mm/h now, $when',
     );
     if (isRainNow) {
-      expect(
-        PrecipitationType.ofCode(conditions.weatherCode!),
-        switch (weather.fallsAs) {
-          CannedFall.snow => PrecipitationType.snow,
-          CannedFall.freezingRain => PrecipitationType.ice,
-          _ => PrecipitationType.rain,
-        },
-        reason: '"Currently" says what falls, $when',
-      );
+      expect(sky.falling, switch (weather.fallsAs) {
+        CannedFall.snow => PrecipitationType.snow,
+        CannedFall.freezingRain => PrecipitationType.ice,
+        _ => PrecipitationType.rain,
+      }, reason: 'the sky shows what falls, $when');
     }
   }
 

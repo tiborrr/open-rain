@@ -2,12 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/services/rain_notification_service.dart';
 import 'package:flutter_weather/widgets/forecast_widgets.dart';
 import 'package:flutter_weather/widgets/radar_map.dart';
+import 'package:flutter_weather/widgets/sky_images.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/canned_weather.dart';
@@ -21,6 +23,7 @@ import 'support/whole_app.dart';
 /// The background map stays empty here: MapLibre only draws on a device.
 void main() {
   setUpAll(_loadFonts);
+  setUpAll(SkyImages.load);
 
   setUp(setUpWholeApp);
 
@@ -39,8 +42,9 @@ void main() {
     ({double lat, double lon}) place = utrecht,
     String placeName = 'Utrecht',
     bool opensDay = false,
+    DateTime? at,
   }) {
-    testWidgets(name, (tester) async {
+    Future<void> show(WidgetTester tester) async {
       setUpWholeApp(place: place, name: placeName);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(width, 844);
@@ -89,8 +93,8 @@ void main() {
       await tester.pump();
       await runFor(
         tester,
-        const Duration(milliseconds: 1500),
-      ); // the radar image
+        const Duration(milliseconds: 3000),
+      ); // the radar image, and the sun on its way to where it is
 
       await tester.runAsync(() async {
         final image =
@@ -105,11 +109,23 @@ void main() {
 
       if (weather != CannedWeather.offline) expectNoOverlap(tester);
       await closeWholeApp(tester);
+    }
+
+    testWidgets(name, (tester) {
+      if (at == null) return show(tester);
+      // The app's own clock goes on from [at].
+      final testClock = clock;
+      final shift = at.difference(testClock.now());
+      return withClock(
+        Clock(() => testClock.now().add(shift)),
+        () => show(tester),
+      );
     });
   }
 
   screen('rain', CannedWeather.rain, until: radar);
   screen('rain_wide', CannedWeather.rain, until: radar, width: 1000);
+  screen('snow_wide', CannedWeather.snow, until: radar, width: 1000);
   screen(
     'rain_dark',
     CannedWeather.rain,
@@ -129,6 +145,17 @@ void main() {
         _ => () => find.byType(RadarMap),
       },
     );
+  }
+  // The sky follows the clock, and the other screens show it as it is now.
+  for (final (name, weather, at) in [
+    ('sky_summer_noon', CannedWeather.heat, DateTime.utc(2026, 6, 21, 13)),
+    ('sky_morning', CannedWeather.dry, DateTime.utc(2026, 9, 11, 8)),
+    ('sky_sunset', CannedWeather.dry, DateTime.utc(2026, 9, 11, 18)),
+    ('sky_clear_night', CannedWeather.dry, DateTime.utc(2026, 9, 22, 20)),
+    ('sky_day_rain', CannedWeather.steadyRain, DateTime.utc(2026, 11, 3, 11)),
+    ('sky_day_snow', CannedWeather.snow, DateTime.utc(2026, 1, 12, 9)),
+  ]) {
+    screen(name, weather, until: radar, at: at);
   }
   screen(
     'offline',
