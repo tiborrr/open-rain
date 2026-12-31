@@ -5,11 +5,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Fills the space behind [child] with a picture that moves. [painter] draws it
-/// at any moment, from only the seconds it has been moving.
-///
-/// It only moves while it is on the screen, and not at all when the user asks
-/// the device for less motion: then it is the picture at [still].
-class LivingBackground extends StatefulWidget {
+/// at any moment, from only the seconds it has been moving; see [LivingClock].
+class LivingBackground extends StatelessWidget {
   const LivingBackground({
     super.key,
     required this.painter,
@@ -21,6 +18,39 @@ class LivingBackground extends StatefulWidget {
   final CustomPainter Function(ValueNotifier<double> seconds) painter;
   final Widget child;
   final bool moves;
+  final int framesPerSecond;
+
+  @override
+  Widget build(BuildContext context) => LivingClock(
+    moves: moves,
+    framesPerSecond: framesPerSecond,
+    builder: (context, seconds) => Stack(
+      children: [
+        Positioned.fill(
+          // Its own layer, so only this moves and not the text on it.
+          child: RepaintBoundary(child: CustomPaint(painter: painter(seconds))),
+        ),
+        child,
+      ],
+    ),
+  );
+}
+
+/// Counts the seconds for pictures that move.
+///
+/// It only goes on while it is on the screen, and not at all when the user asks
+/// the device for less motion: then it stays at [still].
+class LivingClock extends StatefulWidget {
+  const LivingClock({
+    super.key,
+    required this.builder,
+    this.moves = true,
+    this.framesPerSecond = 30,
+  });
+
+  final Widget Function(BuildContext context, ValueNotifier<double> seconds)
+  builder;
+  final bool moves;
 
   /// No more than it needs: every frame costs battery, and a phone shows up to
   /// 120 of them.
@@ -30,10 +60,10 @@ class LivingBackground extends StatefulWidget {
   static const still = 60.0;
 
   @override
-  State<LivingBackground> createState() => LivingBackgroundState();
+  State<LivingClock> createState() => LivingClockState();
 }
 
-class LivingBackgroundState extends State<LivingBackground> {
+class LivingClockState extends State<LivingClock> {
   final ValueNotifier<double> _seconds = ValueNotifier(0);
   ScrollPosition? _scroll;
   Timer? _wait;
@@ -50,13 +80,13 @@ class LivingBackgroundState extends State<LivingBackground> {
     _scroll?.removeListener(_startOrStop);
     _scroll = Scrollable.maybeOf(context)?.position?..addListener(_startOrStop);
     if (MediaQuery.disableAnimationsOf(context)) {
-      _seconds.value = LivingBackground.still;
+      _seconds.value = LivingClock.still;
     }
     _checkAfterLayout();
   }
 
   @override
-  void didUpdateWidget(LivingBackground oldWidget) {
+  void didUpdateWidget(LivingClock oldWidget) {
     super.didUpdateWidget(oldWidget);
     // What is above it may have become higher or lower.
     _checkAfterLayout();
@@ -120,24 +150,18 @@ class LivingBackgroundState extends State<LivingBackground> {
       _seconds.value += (time - last).inMicroseconds / 1e6;
     }
     _lastFrame = time;
-    // Not a ticker: that has the device draw every frame it can. A little early,
-    // to be in time for the frame that it is for.
+    // Not a ticker: that has the device draw every frame it can. All clocks use
+    // the same moments, so two of them do not need twice the frames. A little
+    // early, to be in time for the frame that it is for.
+    final step = 1000 / widget.framesPerSecond;
+    final now = time.inMicroseconds / 1000;
+    final next = (((now + 5) / step).floor() + 1) * step;
     _wait = Timer(
-      Duration(milliseconds: 1000 ~/ widget.framesPerSecond - 4),
+      Duration(microseconds: ((next - now - 4) * 1000).round()),
       _askFrame,
     );
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      Positioned.fill(
-        // Its own layer, so only this moves and not the text on it.
-        child: RepaintBoundary(
-          child: CustomPaint(painter: widget.painter(_seconds)),
-        ),
-      ),
-      widget.child,
-    ],
-  );
+  Widget build(BuildContext context) => widget.builder(context, _seconds);
 }

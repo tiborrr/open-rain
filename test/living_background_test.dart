@@ -50,9 +50,8 @@ void main() {
     await tester.pump();
   }
 
-  bool isMoving(WidgetTester tester) => tester
-      .state<LivingBackgroundState>(find.byType(LivingBackground))
-      .isMoving;
+  bool isMoving(WidgetTester tester) =>
+      tester.state<LivingClockState>(find.byType(LivingClock)).isMoving;
 
   testWidgets('the wind moves only while it is on the screen', (tester) async {
     await pump(tester, above: 900);

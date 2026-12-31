@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/models/weather_models.dart';
 import '../utils/rain_intensity_scale.dart';
 import '../utils/sky_scene.dart';
+import 'falling_mesh.dart';
 import 'living_background.dart';
 import 'sky_images.dart';
 import 'sun_light.dart';
@@ -461,22 +462,15 @@ class _SkyPainter extends CustomPainter {
   /// How far the wind takes what falls to the side, for each pixel down.
   double get _slant => (scene.windAcross / 70).clamp(-0.75, 0.75);
 
-  /// Bright below the clouds, and faint behind the text.
-  Paint _falling(Size size, Rect art, double opacity) => Paint()
-    ..strokeCap = StrokeCap.round
-    ..shader =
-        RadialGradient(
-          colors: [
-            Colors.white.withValues(alpha: opacity),
-            Colors.white.withValues(alpha: opacity * 0.3),
-          ],
-          stops: const [0.35, 1],
-        ).createShader(
-          Rect.fromCircle(
-            center: Offset(art.center.dx, art.bottom * 0.85),
-            radius: art.width * 0.75,
-          ),
-        );
+  /// White, bright below the clouds and faint behind the text.
+  static Color _fallingColor(Offset at, Rect art, double opacity) {
+    final center = Offset(art.center.dx, art.bottom * 0.85);
+    final away = (at - center).distance / (art.width * 0.75);
+    final faint = Curves.easeInOut.transform(
+      ((away - 0.35) / 0.65).clamp(0.0, 1.0),
+    );
+    return Colors.white.withValues(alpha: opacity * (1 - 0.7 * faint));
+  }
 
   double get _perArea => switch (scene.intensity) {
     RainIntensity.light => 1.0,
@@ -484,7 +478,8 @@ class _SkyPainter extends CustomPainter {
     RainIntensity.heavy => 3.2,
   };
 
-  /// Three curtains of rain: the far one thin and slow, the near one fast.
+  /// Far away the rain is a curtain of thin threads. Close by there are few drops,
+  /// long and fast.
   void _rain(
     Canvas canvas,
     Size size,
@@ -493,35 +488,38 @@ class _SkyPainter extends CustomPainter {
     double share = 1,
   }) {
     final random = math.Random(3);
-    final count = size.width * size.height / 3400 * _perArea * share;
-    for (final (length, speed, width, opacity) in const [
-      (9.0, 210.0, 1.0, 0.45),
-      (15.0, 330.0, 1.4, 0.62),
-      (24.0, 480.0, 1.9, 0.8),
+    final base = size.width * size.height / 3400 * _perArea * share;
+    final mesh = FallingMesh();
+    for (final (many, length, speed, width, opacity) in const [
+      (2.6, 13.0, 260.0, 0.75, 0.38),
+      (1.3, 24.0, 430.0, 1.1, 0.6),
+      (0.4, 46.0, 700.0, 1.7, 0.62),
     ]) {
-      final way = size.height + length;
-      final aside = size.height * _slant.abs() + 10;
-      final lines = <Offset>[];
-      for (var i = 0; i < count; i++) {
+      for (var i = 0; i < base * many; i++) {
+        // No two drops are alike.
+        final own = 0.8 + 0.4 * random.nextDouble();
+        final slant = _slant + 0.05 * (random.nextDouble() - 0.5);
+        final way = size.height + length * own;
+        final aside = size.height * slant.abs() + 10;
         final x = random.nextDouble() * (size.width + aside);
-        final fallen = (random.nextDouble() * way + time * speed) % way;
-        final foot = Offset(
-          x - (_slant > 0 ? aside : 0) + fallen * _slant,
+        final fallen = (random.nextDouble() * way + time * speed * own) % way;
+        final head = Offset(
+          x - (slant > 0 ? aside : 0) + fallen * slant,
           fallen,
         );
-        lines
-          ..add(foot)
-          ..add(foot - Offset(_slant, 1) * length);
+        mesh.drop(
+          head,
+          head - Offset(slant, 1) * length * own,
+          width,
+          _fallingColor(head, art, opacity * (0.6 + 0.4 * random.nextDouble())),
+        );
       }
-      canvas.drawPoints(
-        ui.PointMode.lines,
-        lines,
-        _falling(size, art, opacity)..strokeWidth = width,
-      );
     }
+    mesh.draw(canvas);
   }
 
-  /// Snow takes its time and swings on its way.
+  /// Snow takes its time and swings on its way. The flakes close by are out of
+  /// focus.
   void _snow(
     Canvas canvas,
     Size size,
@@ -530,34 +528,38 @@ class _SkyPainter extends CustomPainter {
     double share = 1,
   }) {
     final random = math.Random(5);
-    final count = size.width * size.height / 3400 * _perArea * share;
-    for (final (radius, speed, opacity) in const [
-      (1.2, 17.0, 0.6),
-      (2.0, 28.0, 0.8),
-      (3.1, 42.0, 0.95),
+    final base = size.width * size.height / 3400 * _perArea * share;
+    final mesh = FallingMesh();
+    for (final (many, radius, speed, opacity, sharpness) in const [
+      (3.0, 1.3, 15.0, 0.6, 0.3),
+      (1.5, 2.3, 26.0, 0.85, 0.4),
+      (0.45, 3.8, 42.0, 0.9, 0.45),
+      (0.12, 9.0, 64.0, 0.28, 0.15),
     ]) {
-      final way = size.height + 2 * radius;
-      final flakes = <Offset>[];
-      for (var i = 0; i < count; i++) {
+      for (var i = 0; i < base * many; i++) {
+        final own = 0.7 + 0.6 * random.nextDouble();
         final start = random.nextDouble();
-        final fallen = (start * way + time * speed) % way;
+        final way = size.height + 2 * radius * own;
+        final fallen = (start * way + time * speed * own) % way;
         final swing =
-            9 * math.sin(time * (0.6 + start) + i) +
+            7 * math.sin(time * (0.5 + start) + i) +
+            3 * math.sin(time * (1.3 + own) + 2.1 * i) +
             // Snow drifts further than rain, but not out of the picture.
             time * speed * _slant * 1.4;
-        flakes.add(
-          Offset(
-            (random.nextDouble() * size.width + swing) % size.width,
-            fallen - radius,
-          ),
+        final span = size.width + 2 * radius;
+        final at = Offset(
+          (random.nextDouble() * span + swing) % span - radius,
+          fallen - radius,
+        );
+        mesh.flake(
+          at,
+          radius * own,
+          _fallingColor(at, art, opacity),
+          sharpness: sharpness,
         );
       }
-      canvas.drawPoints(
-        ui.PointMode.points,
-        flakes,
-        _falling(size, art, opacity)..strokeWidth = 2 * radius,
-      );
     }
+    mesh.draw(canvas);
   }
 
   static const _flashEvery = 6.0;

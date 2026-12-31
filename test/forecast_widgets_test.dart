@@ -3,6 +3,7 @@ import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/l10n/l10n.dart';
 import 'package:flutter_weather/utils/clock_format.dart';
 import 'package:flutter_weather/widgets/forecast_widgets.dart';
+import 'package:flutter_weather/widgets/weather_glyph.dart';
 import 'package:material_ui/material_ui.dart';
 
 Widget _app(Widget child) => MaterialApp(
@@ -191,5 +192,25 @@ void main() {
     expect(await timeFor('en', use24Hour: true), '15:05');
     expect(await timeFor('en', use24Hour: false), '3:05\u202fPM');
     expect(await timeFor('nl', use24Hour: false), '15:05');
+  });
+
+  testWidgets('a day with rain and snow names both', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        DailyForecastList(
+          forecast: _days(2).copyWith(rainAndSnow: [(63, 71), null]),
+          utcOffset: Duration.zero,
+          nowUtc: DateTime.utc(2026, 12, 21, 9),
+        ),
+      ),
+    );
+    final glyphs = tester
+        .widgetList<WeatherGlyph>(find.byType(WeatherGlyph))
+        .map((glyph) => glyph.semanticLabel);
+    expect(glyphs, ['Moderate rain · Light snow', 'Overcast']);
+
+    await tester.tap(find.text('Today'));
+    await tester.pump();
+    expect(find.textContaining('Moderate rain · Light snow'), findsOne);
   });
 }

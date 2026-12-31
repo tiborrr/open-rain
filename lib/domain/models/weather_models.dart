@@ -384,6 +384,10 @@ class DailyForecast {
   final List<double> minTemps;
   final List<int> weatherCodes;
 
+  /// The codes of the rain and the snow on a day with both, in the order in which
+  /// they come. `null` on any other day; may be shorter than [times].
+  final List<(int, int)?> rainAndSnow;
+
   /// Precipitation (mm) per day; may be shorter than [times].
   final List<double?> precipitationSums;
 
@@ -398,10 +402,14 @@ class DailyForecast {
     required this.maxTemps,
     required this.minTemps,
     required this.weatherCodes,
+    this.rainAndSnow = const [],
     this.precipitationSums = const [],
     this.rainChances = const [],
     this.details = const [],
   });
+
+  (int, int)? rainAndSnowAt(int index) =>
+      index < rainAndSnow.length ? rainAndSnow[index] : null;
 
   double? precipitationSumAt(int index) =>
       index < precipitationSums.length ? precipitationSums[index] : null;
@@ -429,6 +437,7 @@ class DailyForecast {
   /// The same days with other weather or rain.
   DailyForecast copyWith({
     List<int>? weatherCodes,
+    List<(int, int)?>? rainAndSnow,
     List<double?>? precipitationSums,
     List<int?>? rainChances,
   }) => DailyForecast(
@@ -436,6 +445,7 @@ class DailyForecast {
     maxTemps: maxTemps,
     minTemps: minTemps,
     weatherCodes: weatherCodes ?? this.weatherCodes,
+    rainAndSnow: rainAndSnow ?? this.rainAndSnow,
     precipitationSums: precipitationSums ?? this.precipitationSums,
     rainChances: rainChances ?? this.rainChances,
     details: details,
