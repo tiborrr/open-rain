@@ -39,7 +39,7 @@ Before marking any task complete or notifying the user:
 - **Task Boundaries**: Avoid calling `task_boundary` on single-step or trivial 1–2 line fixes.
 
 ## Architecture & Layout Invariants
-- **Single Page View**: Keep weather, radar, precipitation chart, and forecast controls on the primary dashboard. Do not introduce multi-screen routing or bottom navigation bars.
+- **Single Page View**: Keep weather, radar, precipitation chart, and forecast controls on the primary dashboard. Do not introduce multi-screen routing or bottom navigation bars. The order is the rain, the forecast (24 hours, 14 days), and then the rest.
 - **Web Constraints**: Preserve the centered `maxWidth: 1000` layout constraint on web targets (`main.dart`).
 - **Map Base Layer**: Use OpenFreeMap's Positron style through MapLibre (`lib/widgets/basemap_layer.dart`). It needs no API key. Keep its attribution in `AttributionFooter`. Do not configure public OpenStreetMap tile endpoints (`tile.openstreetmap.org`).
 - **Radar Animation**: Toggle layer `Opacity` across preloaded frames. Do not unmount or recreate the radar layers during playback ticks.
