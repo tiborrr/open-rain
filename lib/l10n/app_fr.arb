@@ -180,7 +180,7 @@
   "dropsOnRadar": "Quelques gouttes en ce moment",
   "rainLikelyAfter": "{type, select, snow{Neige probable après {time} ({chance} %)} other{Pluie probable après {time} ({chance} %)}}",
   "homeWidgetAdd": "Ajouter le widget à l'écran d'accueil",
-  "homeWidgetExplanation": "Montre quand il va pleuvoir, sans ouvrir l'application.",
+  "homeWidgetExplanation": "Montre quand il va pleuvoir, sans ouvrir l'application. Appuyez longuement sur le widget pour choisir son arrière-plan.",
   "settingsAlertsHeading": "ALERTES PLUIE",
   "settingsPreferencesHeading": "PRÉFÉRENCES",
   "settingsRadarHeading": "DONNÉES RADAR",

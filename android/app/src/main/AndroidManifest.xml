@@ -51,6 +51,18 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/rain_widget" />
         </receiver>
+        <!-- The settings of a widget, which the launcher opens. -->
+        <activity
+            android:name=".WidgetSettingsActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/widget_background"
+            android:taskAffinity=""
+            android:theme="@style/WidgetSettingsTheme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
         <!-- Starts the Dart code that gets new weather for the widget. -->
         <receiver
             android:name="es.antonborri.home_widget.HomeWidgetBackgroundReceiver"

@@ -4,5 +4,6 @@
     <!-- The home screen widget lies on the wallpaper, so the same in both themes. -->
     <color name="widget_text">#FFFFFFFF</color>
     <color name="widget_shadow">#FF000000</color>
-    <color name="widget_preview">#FF1D3F70</color>
+    <color name="widget_background">#FF1D3F70</color>
+    <color name="widget_settings_accent">#FF1F5FBF</color>
 </resources>
