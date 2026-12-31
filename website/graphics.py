@@ -5,8 +5,8 @@
     python3 website/graphics.py          # needs Pillow and Google Chrome
 
 Reads build/store/shots/<language>-<screen>.png. Writes website/static/img
-(committed, the website needs them) and build/store/<language> (upload these in
-Play Console).
+(committed, the website needs them) and the pictures in fastlane/metadata/android
+(committed too; listings.yml uploads them to Google Play).
 """
 import shutil
 import subprocess
@@ -21,6 +21,8 @@ import build
 ROOT = Path(__file__).resolve().parent
 STORE = ROOT.parent / "build" / "store"
 SHOTS = STORE / "shots"
+PLAY = ROOT.parent / "fastlane" / "metadata" / "android"
+PLAY_LANGS = {"nl": "nl-NL", "en": "en-GB", "de": "de-DE", "fr": "fr-FR"}
 IMG = ROOT / "static" / "img"
 CHROME = (shutil.which("google-chrome") or shutil.which("chromium")
           or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
@@ -98,7 +100,7 @@ def store_shot(lang, index, name):
         inside = f'<img class="phone" style="width:860px;left:110px;top:400px" src="{(SHOTS / f"{lang}-{name}.png").as_uri()}">'
     body = (f'<body class="{"dark" if name == "dark" else ""}">'
             f'<div style="height:400px;display:grid;place-items:center;padding:0 70px;text-align:center"><h1 style="font-size:92px">{build.esc(title[name])}</h1></div>{inside}</body>')
-    shoot(body, (1080, 1920), STORE / lang / f"{index}-{name}.png")
+    shoot(body, (1080, 1920), PLAY / PLAY_LANGS[lang] / "images" / "phoneScreenshots" / f"{index}-{name}.png")
 
 
 def banner(lang, size, target, k):
@@ -120,7 +122,7 @@ def main():
         for lang in build.LANGS:
             jobs.append(pool.submit(web_images, lang))
             jobs.append(pool.submit(banner, lang, (1200, 630), IMG / f"og-{lang}.png", 1))
-            jobs.append(pool.submit(banner, lang, (1024, 500), STORE / lang / "feature-graphic.png", .82))
+            jobs.append(pool.submit(banner, lang, (1024, 500), PLAY / PLAY_LANGS[lang] / "images" / "featureGraphic.png", .82))
             jobs += [pool.submit(store_shot, lang, i, name) for i, name in enumerate(STORE_SHOTS, 1)]
         for job in jobs:
             job.result()

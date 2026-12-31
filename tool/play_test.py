@@ -1,11 +1,12 @@
 """What tool/play.py makes of the releases on production. tool/check.sh runs it."""
 
+import hashlib
 import tempfile
 import unittest
 from datetime import timedelta
 from pathlib import Path
 
-from play import changed, changed_listings, load_listings, staged
+from play import changed, changed_listings, load_images, load_listings, same_images, staged
 
 OLD = {"name": "1.0.0", "versionCodes": ["1"], "status": "completed"}
 NEW = {"name": "1.1.0", "versionCodes": ["2"]}
@@ -58,6 +59,18 @@ class PlayTest(unittest.TestCase):
             self.assertTrue(entry["title"])
             self.assertTrue(entry["shortDescription"])
             self.assertTrue(entry["fullDescription"])
+
+    def test_every_listing_has_its_pictures(self):
+        for lang in load_listings("fastlane/metadata/android"):
+            images = load_images("fastlane/metadata/android", lang)
+            self.assertEqual({k: len(v) for k, v in images.items()}, {"phoneScreenshots": 6, "featureGraphic": 1})
+
+    def test_uploads_pictures_only_when_they_or_their_order_changed(self):
+        a, b = ({"sha256": hashlib.sha256(x).hexdigest()} for x in (b"a", b"b"))
+        self.assertTrue(same_images([a, b], [b"a", b"b"]))
+        self.assertFalse(same_images([b, a], [b"a", b"b"]))
+        self.assertFalse(same_images([a], [b"a", b"b"]))
+        self.assertFalse(same_images([], [b"a"]))
 
     def test_rejects_overlong_title(self):
         with tempfile.TemporaryDirectory() as tmp:
