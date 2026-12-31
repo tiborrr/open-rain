@@ -332,22 +332,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               offer,
             ],
             const SizedBox(height: 24),
-            conditions,
-            if (sun != null || (isWide && airQuality != null)) ...[
-              const SizedBox(height: 12),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 12,
-                  children: [
-                    if (sun != null) Expanded(child: sun),
-                    if (isWide && airQuality != null)
-                      Expanded(child: airQuality),
-                  ],
-                ),
-              ),
-            ],
-            const SizedBox(height: 24),
+            // From what people open the app for to what is nice to know: the
+            // rain, the forecast, and then the rest.
             HourlyForecastList(
               forecast: weather.hourlyFrom(now),
               utcOffset: weather.utcOffset,
@@ -360,10 +346,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               utcOffset: weather.utcOffset,
               units: vm.units,
             ),
-            if (!isWide && airQuality != null) ...[
-              const SizedBox(height: 16),
-              airQuality,
-            ],
+            const SizedBox(height: 24),
+            conditions,
+            if (isWide && airQuality != null && sun != null) ...[
+              const SizedBox(height: 12),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [
+                    Expanded(child: airQuality),
+                    Expanded(child: sun),
+                  ],
+                ),
+              ),
+            ] else
+              for (final card in [?airQuality, ?sun]) ...[
+                const SizedBox(height: 12),
+                card,
+              ],
             const AttributionFooter(),
           ],
         ),

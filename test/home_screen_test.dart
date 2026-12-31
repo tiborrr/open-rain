@@ -12,8 +12,12 @@ import 'package:flutter_weather/services/rain_widget_platform.dart';
 import 'package:flutter_weather/theme.dart';
 import 'package:flutter_weather/utils/result.dart';
 import 'package:flutter_weather/view_models/home_view_model.dart';
+import 'package:flutter_weather/widgets/air_quality_card.dart';
 import 'package:flutter_weather/widgets/basemap_layer.dart';
+import 'package:flutter_weather/widgets/current_conditions_card.dart';
+import 'package:flutter_weather/widgets/forecast_widgets.dart';
 import 'package:flutter_weather/widgets/location_search_overlay.dart';
+import 'package:flutter_weather/widgets/precipitation_chart.dart';
 import 'package:flutter_weather/widgets/radar_map.dart';
 import 'package:flutter_weather/widgets/rain_outlook_card.dart';
 import 'package:material_ui/material_ui.dart';
@@ -108,6 +112,26 @@ void main() {
     expect(find.textContaining('Moderate rain from'), findsOneWidget);
     expect(find.textContaining('Dry from about'), findsOneWidget);
     expect(find.text('Radar not available right now'), findsOneWidget);
+  });
+
+  testWidgets('the rain comes first, then the forecast, then the rest', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    final tops = [
+      for (final part in [
+        RainOutlookCard,
+        RadarMap,
+        PrecipitationChart,
+        HourlyForecastList,
+        DailyForecastList,
+        CurrentConditionsCard,
+        AirQualityCard,
+      ])
+        tester.getTopLeft(find.byType(part)).dy,
+    ];
+    expect(tops, [...tops]..sort());
   });
 
   testWidgets('without any weather: retry works', (tester) async {
