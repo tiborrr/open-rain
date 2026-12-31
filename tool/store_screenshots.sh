@@ -20,7 +20,9 @@ mkdir -p "$out"
 a() { "$sdk/platform-tools/adb" -s "emulator-$port" "$@" </dev/null; }
 
 nc -z localhost "$port" 2>/dev/null && { echo "Port $port is in use by another emulator." >&2; exit 1; }
-tool/flutter build apk --release --target-platform android-arm64 --target=integration_test/store_demo.dart
+# The emulator has the processor of this computer.
+[ "$(uname -m)" = x86_64 ] && platform=android-x64 || platform=android-arm64
+tool/flutter build apk --release --target-platform "$platform" --target=integration_test/store_demo.dart
 "$sdk/emulator/emulator" -avd "${1:-Pixel_10}" -port "$port" -read-only -no-snapshot -no-window \
   -no-audio -no-boot-anim > build/store/emulator.log 2>&1 &
 trap 'a emu kill >/dev/null 2>&1 || true' EXIT
@@ -56,6 +58,19 @@ shot() {
 }
 start() { a shell am force-stop "$app"; a shell am start -n "$app/.MainActivity" >/dev/null; sleep 12; }
 notifications() { a shell pm "$1" "$app" android.permission.POST_NOTIFICATIONS; }
+# Taps the first text or label that starts with $1, as soon as it is there.
+tap() {
+  local xy=
+  for _ in $(seq 10); do
+    sleep 2
+    a shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true
+    xy=$(a shell cat /sdcard/u.xml | grep -oE "(text|content-desc)=\"$1[^>]*bounds=\"[^\"]+\"" | head -1 \
+      | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr '][,' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}') || true
+    [ -z "$xy" ] || break
+  done
+  # shellcheck disable=SC2086
+  [ -n "$xy" ] && a shell input tap $xy
+}
 # 15:10 in the Netherlands, so that the rain starts at 15:35.
 set_clock() {
   a shell cmd alarm set-time "$(python3 -c "import datetime as d; n = d.datetime.now(d.timezone.utc)
@@ -69,21 +84,13 @@ sleep 4
 notifications revoke
 start; start  # the first start is slow
 a shell input tap 973 227; sleep 2
-a shell input tap 540 1400
-for _ in $(seq 10); do
-  sleep 2
-  a shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || true
-  xy=$(a shell cat /sdcard/u.xml | grep -oE 'text="Add to home screen"[^>]*bounds="[^"]+"' \
-    | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr '][,' '   ' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}') || true
-  [ -z "$xy" ] || break
-done
-[ -n "$xy" ] || { shot problem; echo "Could not add the widget, see $out/problem.png" >&2; exit 1; }
-# shellcheck disable=SC2086
-a shell input tap $xy
+a shell input tap 540 1230
+tap "Add to home screen" || { shot problem; echo "Could not add the widget, see $out/problem.png" >&2; exit 1; }
 sleep 6
 
 for language in ${LANGUAGES:-nl-NL en-GB de-DE fr-FR}; do
   l=${language%-*}
+  case $l in en) tomorrow=Tomorrow ;; fr) tomorrow=Demain ;; *) tomorrow=Morgen ;; esac
   a shell cmd statusbar collapse
   a shell cmd locale set-device-locale "$language"
   sleep 4
@@ -91,8 +98,10 @@ for language in ${LANGUAGES:-nl-NL en-GB de-DE fr-FR}; do
   notifications revoke
   a shell cmd uimode night no >/dev/null
   start; shot "$l-main"
-  a shell input tap 957 818; sleep 4; shot "$l-map"
-  start; a shell input swipe 540 2200 540 600 600; sleep 2; shot "$l-forecast"
+  a shell input tap 957 868; sleep 4; shot "$l-map"
+  # The forecast, with tomorrow open.
+  start; a shell input swipe 540 2200 540 500 600; sleep 1; a shell input swipe 540 2200 540 1300 900
+  tap "$tomorrow"; sleep 1; a shell input swipe 540 2000 540 1700 900; sleep 2; shot "$l-forecast"
   a shell input keyevent HOME; sleep 2; shot "$l-widget"
   a shell cmd uimode night yes >/dev/null
   start; shot "$l-dark"

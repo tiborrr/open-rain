@@ -8,6 +8,7 @@ Reads build/store/shots/<language>-<screen>.png. Writes website/static/img
 (committed, the website needs them) and build/store/<language> (upload these in
 Play Console).
 """
+import shutil
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -21,10 +22,12 @@ ROOT = Path(__file__).resolve().parent
 STORE = ROOT.parent / "build" / "store"
 SHOTS = STORE / "shots"
 IMG = ROOT / "static" / "img"
-CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+CHROME = (shutil.which("google-chrome") or shutil.which("chromium")
+          or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 
-# Where the widget and the notification are on the 1080 x 2424 screenshots.
-CARDS = {"widget": ((50, 171, 1031, 706), 64), "alert": ((42, 646, 1038, 913), 76)}
+# Where the widget and the notification are on the 1080 x 2424 screenshots. The
+# widget has no background, so its picture is a piece of the wallpaper.
+CARDS = {"widget": ((40, 225, 1040, 1000), 64), "alert": ((42, 585, 1038, 893), 76)}
 
 STORE_SHOTS = ["main", "map", "alert", "widget", "forecast", "dark"]
 DARK = {"nl": "Ook in het donker goed te lezen", "en": "Easy to read in the dark too",
@@ -89,7 +92,7 @@ def store_shot(lang, index, name):
         file = STORE / "cards" / f"{lang}-{name}.png"
         file.parent.mkdir(parents=True, exist_ok=True)
         card(lang, name).save(file)
-        inside = (f'<img class="phone" style="width:820px;left:130px;top:{1010 if name == "widget" else 760}px" src="{(SHOTS / f"{lang}-{under}.png").as_uri()}">'
+        inside = (f'<img class="phone" style="width:820px;left:130px;top:{1270 if name == "widget" else 790}px" src="{(SHOTS / f"{lang}-{under}.png").as_uri()}">'
                   f'<img style="position:absolute;left:40px;top:400px;width:1000px;filter:drop-shadow(0 24px 40px #12315355)" src="{file.as_uri()}">')
     else:
         inside = f'<img class="phone" style="width:860px;left:110px;top:400px" src="{(SHOTS / f"{lang}-{name}.png").as_uri()}">'

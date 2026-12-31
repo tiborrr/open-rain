@@ -1,4 +1,4 @@
-Va-t-il bientôt pleuvoir ? Open Rain écrit simplement la réponse : « Pluie modérée à partir de 15:35, sec vers 16:35. » Juste en dessous, le radar de pluie en direct du KNMI, l’institut météo néerlandais, montre où sont les averses.
+Va-t-il bientôt pleuvoir ? Open Rain écrit simplement la réponse : « Pluie modérée à partir de 15:35, sec vers 16:30. » Pas de nuages à compter, pas de couleurs à deviner. Juste en dessous, le radar de pluie en direct du KNMI, l’institut météo néerlandais, pour voir vous-même l’averse arriver.
 
 RADAR DE PLUIE
 • Aux Pays-Bas et aux alentours : carte radar du KNMI d’une demi-heure en arrière à deux heures en avant, synchronisée avec le graphique
@@ -7,18 +7,20 @@ RADAR DE PLUIE
 • Couleurs selon l’intensité, de quelques gouttes au déluge, en millimètres par heure
 
 UNE ALERTE PLUIE AVANT D’ÊTRE MOUILLÉ
-• Une notification peu avant la pluie, le plus souvent 15 à 30 minutes à l’avance
+• Une notification peu avant la pluie, le plus souvent 15 à 30 minutes à l’avance. Juste le temps de rentrer le linge
 • Pour l’endroit où vous êtes ou un lieu de votre choix
 • Silencieuse la nuit, si vous le souhaitez
 
 WIDGET POUR L’ÉCRAN D’ACCUEIL
 • Voyez quand la pluie commence ou s’arrête sans ouvrir l’application
-• Avec un graphique pour les deux prochaines heures
+• Avec un graphique dès que la pluie s’annonce dans les deux prochaines heures
+• Sans arrière-plan : la pluie tombe directement sur votre fond d’écran
 
 PRÉVISIONS MÉTÉO PAR HEURE ET PAR JOUR
 • Heure par heure pour les prochaines 24 heures
 • Prévisions à 14 jours avec probabilité et quantité de pluie
-• Température, température ressentie, vent, rafales et humidité
+• Touchez un jour pour voir le vent, l’humidité, l’indice UV et les heures de lever et de coucher du soleil
+• En ce moment : température, température ressentie, vent, rafales et indice UV. Certains jours, il faut de la crème solaire, pas un parapluie
 • Qualité de l’air chez vous
 
 SIMPLE ET PRIVÉ

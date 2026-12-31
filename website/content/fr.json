@@ -8,7 +8,7 @@
   "play": "Télécharger sur Google Play",
   "web": "Ouvrir dans le navigateur",
   "h1": "Sachez quand il va pleuvoir",
-  "lead": "Open Rain est une application de radar de pluie qui écrit simplement la réponse : « Pluie modérée à partir de 15:35, sec vers 16:35. » Juste en dessous, le radar en direct du KNMI, l’institut météo néerlandais, couvre les Pays-Bas et leurs environs, Belgique comprise.",
+  "lead": "Open Rain est une application de radar de pluie qui écrit simplement la réponse : « Pluie modérée à partir de 15:35, sec vers 16:30. » Juste en dessous, le radar en direct du KNMI, l’institut météo néerlandais, couvre les Pays-Bas et leurs environs, Belgique comprise.",
   "facts": "Gratuit. Sans publicité, sans compte.",
   "heroAlt": "Open Rain sur un téléphone Android : l’heure de la pluie, le radar au-dessus d’Utrecht et un graphique des précipitations",
   "chartNow": "maintenant",
@@ -26,19 +26,19 @@
       "shot": "alert",
       "alt": "Une alerte pluie d’Open Rain pour Utrecht, avec l’heure et la durée prévue",
       "title": "Une alerte avant d’être mouillé",
-      "text": "Vous recevez une notification peu avant la pluie, en général 15 à 30 minutes à l’avance. Pour l’endroit où vous êtes ou une ville de votre choix, et en silence la nuit si vous préférez. C’est le téléphone qui décide quand une application peut vérifier en arrière-plan : une alerte peut donc arriver en retard."
+      "text": "Vous recevez une notification peu avant la pluie, en général 15 à 30 minutes à l’avance. Pour l’endroit où vous êtes ou une ville de votre choix, et en silence la nuit si vous préférez. Juste le temps de rentrer le linge. C’est le téléphone qui décide quand une application peut vérifier en arrière-plan : une alerte peut donc arriver en retard."
     },
     {
       "shot": "widget",
       "alt": "Le widget Open Rain, avec l’heure de la pluie et un graphique des précipitations",
       "title": "La réponse sur l’écran d’accueil",
-      "text": "Ajoutez le widget et vous n’avez même plus besoin d’ouvrir l’application. Son texte change tout seul quand la pluie commence ou s’arrête."
+      "text": "Ajoutez le widget et vous n’avez même plus besoin d’ouvrir l’application. Il n’a pas d’arrière-plan : la pluie tombe directement sur votre photo de vacances. Son texte change tout seul quand l’averse commence ou s’arrête."
     },
     {
       "shot": "forecast",
-      "alt": "Prévisions dans Open Rain : température, vent et pluie pour 24 heures et 14 jours",
+      "alt": "Prévisions dans Open Rain : température et pluie pour 24 heures et 14 jours, avec le détail d’un jour ouvert",
       "title": "Et le reste de la semaine",
-      "text": "Température, vent et rafales du moment, météo heure par heure pour les prochaines 24 heures et tendance à 14 jours, avec le risque et la quantité de pluie. La qualité de l’air aussi."
+      "text": "La météo heure par heure pour les prochaines 24 heures et la tendance à 14 jours, avec le risque et la quantité de pluie. Touchez un jour et il vous en dit plus : vent, humidité, indice UV, lever et coucher du soleil. De quoi choisir entre le parapluie et la crème solaire. Aux Pays-Bas, c’est parfois les deux."
     }
   ],
   "scaleTitle": "Quelle intensité ? Lisez-la à la couleur",

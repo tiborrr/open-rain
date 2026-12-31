@@ -8,7 +8,7 @@
   "play": "Bei Google Play laden",
   "web": "Im Browser öffnen",
   "h1": "Wissen, wann es regnet",
-  "lead": "Open Rain ist eine Regenradar-App, die die Antwort einfach hinschreibt: „Mäßiger Regen ab 15:35, trocken ab etwa 16:35.“ Darunter siehst du das Live-Radar des niederländischen Wetterdienstes KNMI. Praktisch für alle, die in den Niederlanden wohnen, arbeiten oder Urlaub machen.",
+  "lead": "Open Rain ist eine Regenradar-App, die die Antwort einfach hinschreibt: „Mäßiger Regen ab 15:35, trocken ab etwa 16:30.“ Darunter siehst du das Live-Radar des niederländischen Wetterdienstes KNMI. Praktisch für alle, die in den Niederlanden wohnen, arbeiten oder Urlaub machen.",
   "facts": "Kostenlos. Keine Werbung, kein Konto.",
   "heroAlt": "Open Rain auf einem Android-Handy: „Mäßiger Regen ab 15:35“, mit dem Regenradar über Utrecht und einem Niederschlagsdiagramm",
   "chartNow": "jetzt",
@@ -26,19 +26,19 @@
       "shot": "alert",
       "alt": "Regenwarnung von Open Rain für Utrecht mit Uhrzeit und erwarteter Dauer",
       "title": "Eine Regenwarnung, bevor du nass wirst",
-      "text": "Du bekommst eine Mitteilung kurz vor dem Regen, meist 15 bis 30 Minuten vorher. Für deinen Standort oder einen Ort deiner Wahl, und nachts auf Wunsch still. Dein Handy entscheidet, wann eine App im Hintergrund nachsehen darf. Manchmal kommt die Warnung deshalb später."
+      "text": "Du bekommst eine Mitteilung kurz vor dem Regen, meist 15 bis 30 Minuten vorher. Für deinen Standort oder einen Ort deiner Wahl, und nachts auf Wunsch still. Gerade genug Zeit, um die Wäsche zu retten. Dein Handy entscheidet, wann eine App im Hintergrund nachsehen darf. Manchmal kommt die Warnung deshalb später."
     },
     {
       "shot": "widget",
       "alt": "Das Widget von Open Rain mit Regenbeginn und einem Niederschlagsdiagramm",
       "title": "Die Antwort auf dem Startbildschirm",
-      "text": "Mit dem Widget musst du die App nicht einmal öffnen. Der Text ändert sich von selbst, wenn der Regen beginnt oder aufhört."
+      "text": "Mit dem Widget musst du die App nicht einmal öffnen. Es hat keinen Hintergrund, der Regen fällt also einfach über dein Urlaubsfoto. Der Text ändert sich von selbst, wenn der Schauer beginnt oder aufhört."
     },
     {
       "shot": "forecast",
-      "alt": "Vorhersage in Open Rain: Temperatur, Wind und Regen für 24 Stunden und 14 Tage",
+      "alt": "Vorhersage in Open Rain: Temperatur und Regen für 24 Stunden und 14 Tage, mit den geöffneten Details eines Tages",
       "title": "Und der Rest der Woche",
-      "text": "Temperatur, Wind und Böen von jetzt, das Wetter pro Stunde für die nächsten 24 Stunden und ein Ausblick auf 14 Tage, mit Regenwahrscheinlichkeit und Menge. Auch die Luftqualität ist dabei."
+      "text": "Das Wetter pro Stunde für die nächsten 24 Stunden und ein Ausblick auf 14 Tage, mit Regenwahrscheinlichkeit und Menge. Tipp auf einen Tag und er erzählt mehr: Wind, Luftfeuchtigkeit, UV-Index und wann die Sonne auf- und untergeht. So weißt du, ob Schirm oder Sonnencreme in die Tasche gehört. In den Niederlanden manchmal beides."
     }
   ],
   "scaleTitle": "Wie stark regnet es? Lies es an der Farbe ab",

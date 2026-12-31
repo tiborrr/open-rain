@@ -1,4 +1,4 @@
-Gaat het zo regenen? Open Rain schrijft het antwoord gewoon op: ‘Matige regen vanaf 15:35, droog vanaf ongeveer 16:35.’ Eronder staat de live regenradar van het KNMI, zodat je zelf ziet waar de buien zijn.
+Gaat het zo regenen? Open Rain schrijft het antwoord gewoon op: ‘Matige regen vanaf 15:35, droog vanaf ongeveer 16:30.’ Geen wolkjes tellen, geen kleuren raden. Eronder staat de live regenradar van het KNMI, voor wie de bui liever zelf ziet aankomen.
 
 REGENRADAR
 • In Nederland en omgeving: KNMI-radarkaart van een halfuur terug tot twee uur vooruit, gesynchroniseerd met de neerslaggrafiek
@@ -7,18 +7,20 @@ REGENRADAR
 • Kleuren per intensiteit: van een paar druppels tot een wolkbreuk, in millimeter per uur
 
 REGENMELDING VOORDAT JE NAT WORDT
-• Een melding kort voordat het gaat regenen, meestal 15 tot 30 minuten van tevoren
+• Een melding kort voordat het gaat regenen, meestal 15 tot 30 minuten van tevoren. Net genoeg om de was binnen te halen
 • Voor de plek waar je bent, of voor een vaste plaats
 • ’s Nachts stil, als je dat wilt
 
 WIDGET OP JE STARTSCHERM
 • Zie zonder de app te openen wanneer de regen begint of stopt
-• Met een grafiek van de neerslag voor de komende twee uur
+• Met een grafiek zodra er de komende twee uur regen aankomt
+• Zonder achtergrond: de regen valt gewoon over je eigen achtergrondfoto
 
 WEERBERICHT VOOR UREN EN DAGEN
 • Het weer per uur voor de komende 24 uur
 • Weersverwachting voor 14 dagen, met kans op regen en hoeveelheid neerslag
-• Temperatuur, gevoelstemperatuur, wind, windstoten en luchtvochtigheid
+• Tik op een dag voor wind, luchtvochtigheid, UV-index, zonsopkomst en zonsondergang
+• Voor nu: temperatuur, gevoelstemperatuur, wind, windstoten en UV-index. Want soms heb je zonnebrand nodig in plaats van een paraplu
 • Luchtkwaliteit op jouw plek
 
 RUSTIG EN PRIVÉ
