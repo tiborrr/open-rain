@@ -3,6 +3,7 @@
      rain check and when its text changes. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:configure="com.casteleijn.openrain.WidgetSettingsActivity"
     android:description="@string/widget_description"
     android:initialLayout="@layout/rain_widget"
     android:minWidth="250dp"
@@ -16,4 +17,5 @@
     android:targetCellHeight="2"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     tools:targetApi="s" />

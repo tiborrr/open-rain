@@ -70,6 +70,14 @@ class RainWidgetProvider : HomeWidgetProvider() {
         newOptions: Bundle,
     ) = draw(context, appWidgetManager, appWidgetId, HomeWidgetPlugin.getData(context))
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        HomeWidgetPlugin.getData(context).edit().run {
+            for (id in appWidgetIds) remove(backgroundKey(id))
+            apply()
+        }
+    }
+
     /** Runs rainWidgetCallback in lib/services/rain_widget_service_io.dart. */
     private fun requestWeather(context: Context) =
         HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse("openrain://refresh")).send()
@@ -85,6 +93,12 @@ class RainWidgetProvider : HomeWidgetProvider() {
             android.R.id.background,
             HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
         )
+        val background = data.getInt(backgroundKey(id), 0).coerceIn(0, 100)
+        views.setViewVisibility(
+            R.id.widget_background,
+            if (background == 0) View.GONE else View.VISIBLE,
+        )
+        views.setInt(R.id.widget_background, "setImageAlpha", background * 255 / 100)
         val content =
             try {
                 data.getString(CONTENT_KEY, null)?.let(::JSONObject)
@@ -483,30 +497,33 @@ class RainWidgetProvider : HomeWidgetProvider() {
 
     private fun JSONArray.objects() = List(length()) { getJSONObject(it) }
 
-    private companion object {
-        const val ACTION_REFRESH = "com.casteleijn.openrain.REFRESH_WIDGET"
-        const val CONTENT_KEY = "rain_widget"
+    companion object {
+        /** Where the opacity of the background of widget [id] is, in percent. */
+        fun backgroundKey(id: Int) = "rain_widget_background_$id"
+
+        private const val ACTION_REFRESH = "com.casteleijn.openrain.REFRESH_WIDGET"
+        private const val CONTENT_KEY = "rain_widget"
 
         // In dp.
-        const val PADDING = 28
-        const val VERTICAL_PADDING = 26 // 10dp top + 10dp bottom + 6dp chart top margin
-        const val HEADER_ICON_SIZE = 28
-        const val REFRESH_ICON_SIZE = 24
-        const val HEADER_ICON_WIDTH = 38 // 28dp icon + 10dp marginEnd
-        const val FOOTER_HEIGHT = 36
-        const val MIN_CHART_HEIGHT = 24
-        const val MIN_PLOT_WIDTH = 56
-        const val FOOTER_MIN_HEIGHT = 100
-        const val CHART_MIN_HEIGHT = 150
-        const val LARGE_TEXT_MIN_WIDTH = 250
+        private const val PADDING = 28
+        private const val VERTICAL_PADDING = 26 // 10dp top + 10dp bottom + 6dp chart top margin
+        private const val HEADER_ICON_SIZE = 28
+        private const val REFRESH_ICON_SIZE = 24
+        private const val HEADER_ICON_WIDTH = 38 // 28dp icon + 10dp marginEnd
+        private const val FOOTER_HEIGHT = 36
+        private const val MIN_CHART_HEIGHT = 24
+        private const val MIN_PLOT_WIDTH = 56
+        private const val FOOTER_MIN_HEIGHT = 100
+        private const val CHART_MIN_HEIGHT = 150
+        private const val LARGE_TEXT_MIN_WIDTH = 250
 
-        const val LEVEL_TEXT_SP = 10f
-        const val MAX_LEVEL_FONT_SCALE = 1.5f
+        private const val LEVEL_TEXT_SP = 10f
+        private const val MAX_LEVEL_FONT_SCALE = 1.5f
 
         // As in rain_widget.xml. The padding keeps the shadow from being cut off.
-        const val TEXT_PADDING = 2
-        const val SHADOW_RADIUS = 2f
-        const val SHADOW_OFFSET = 0.5f
-        const val SHADOW_COLOR = 0xFF000000.toInt()
+        private const val TEXT_PADDING = 2
+        private const val SHADOW_RADIUS = 2f
+        private const val SHADOW_OFFSET = 0.5f
+        private const val SHADOW_COLOR = 0xFF000000.toInt()
     }
 }

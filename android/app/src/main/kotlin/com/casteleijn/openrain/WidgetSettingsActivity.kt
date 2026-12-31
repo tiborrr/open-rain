@@ -1,0 +1,70 @@
+package com.casteleijn.openrain
+
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.os.Bundle
+import android.view.Gravity
+import android.widget.Button
+import android.widget.SeekBar
+import android.widget.TextView
+import es.antonborri.home_widget.HomeWidgetPlugin
+import java.text.NumberFormat
+
+/**
+ * The settings of one widget: how opaque its background is.
+ *
+ * The launcher opens it when the user holds the widget and picks its settings. It lies over the
+ * home screen, where the widget follows the slider.
+ */
+class WidgetSettingsActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val id =
+            intent.getIntExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_ID,
+                AppWidgetManager.INVALID_APPWIDGET_ID,
+            )
+        if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return finish()
+        // Before Android 12 this also opens for a new widget, which is only added when it is OK.
+        setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+
+        setContentView(R.layout.widget_settings)
+        window.setGravity(Gravity.BOTTOM)
+        val data = HomeWidgetPlugin.getData(this)
+        val key = RainWidgetProvider.backgroundKey(id)
+        val value = findViewById<TextView>(R.id.widget_settings_value)
+        fun describe(percent: Int) {
+            value.text =
+                if (percent == 0) getString(R.string.widget_background_none)
+                else NumberFormat.getPercentInstance().format(percent / 100.0)
+        }
+        findViewById<SeekBar>(R.id.widget_settings_background).run {
+            progress = data.getInt(key, 0) / STEP
+            describe(progress * STEP)
+            setOnSeekBarChangeListener(
+                object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                        describe(progress * STEP)
+                        data.edit().putInt(key, progress * STEP).apply()
+                        sendBroadcast(
+                            Intent(this@WidgetSettingsActivity, RainWidgetProvider::class.java)
+                                .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(id)),
+                        )
+                    }
+
+                    override fun onStartTrackingTouch(bar: SeekBar) = Unit
+
+                    override fun onStopTrackingTouch(bar: SeekBar) = Unit
+                },
+            )
+        }
+        findViewById<Button>(R.id.widget_settings_done).setOnClickListener { finish() }
+    }
+
+    private companion object {
+        /** In percent; the slider in widget_settings.xml has 10 steps. */
+        const val STEP = 10
+    }
+}
