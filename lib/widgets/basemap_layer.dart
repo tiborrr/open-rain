@@ -24,6 +24,11 @@ class BasemapLayer extends StatelessWidget {
   @visibleForTesting
   static bool enabled = true;
 
+  /// Whether the last map has drawn all it had to load. The smoke test waits
+  /// for this, and turns it off itself before it opens another map.
+  @visibleForTesting
+  static bool isIdle = false;
+
   /// Whether the rain shows through, so the map can lie over it.
   static const bool isTransparent = !kIsWeb;
 
@@ -54,6 +59,7 @@ class BasemapLayer extends StatelessWidget {
     if (!enabled) return const SizedBox.shrink();
     final map = MapLibreLayer(
       style: const MapStyle.url(styleUrl),
+      onIdle: (_) => isIdle = true,
       // Radar, weather and the marker keep working without the basemap.
       onError: (event) => debugPrint('Basemap error: $event'),
     );
