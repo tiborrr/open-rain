@@ -275,20 +275,21 @@ class _SkyPainter extends CustomPainter {
       case SkyCover.overcast:
         final (shade, light) = _cloudColors(isDeck: true);
         Color lit(Color color) => Color.lerp(color, Colors.white, 0.4 * flash)!;
+        // What is far away is hazy, and seems to move slowly.
+        final haze = Color.lerp(scene.colors.first, scene.colors.last, 0.3)!;
+        ColorFilter tint(double depth, [double opacity = 1]) => _tint(
+          Color.lerp(shade, haze, 0.6 * depth)!,
+          lit(Color.lerp(light, shade, 0.5 * depth)!),
+          opacity,
+        );
+        final [back, middle, front] = images.decks;
         // All over the sky, but calm behind the text.
         _endless(canvas, size, [
-          (
-            images.farDeck,
-            art.height * 0.92,
-            drift * 0.55 + 300,
-            _tint(shade, lit(Color.lerp(shade, light, 0.62)!), 1),
-          ),
-          (
-            images.nearDeck,
-            art.height * 0.84,
-            drift,
-            _tint(shade, lit(light), 1),
-          ),
+          (back, art.height * 0.95, drift * 0.3 + 300, tint(1)),
+          (middle, art.height * 0.9, drift * 0.6 + 120, tint(0.5)),
+          (front, art.height * 0.92, drift, tint(0)),
+          if (scene.falling != null)
+            (images.scud, art.height, drift * 1.7 + 60, tint(0.35, 0.75)),
         ]);
       case SkyCover.fog:
         final (shade, light) = switch (scene.light) {
@@ -367,26 +368,34 @@ class _SkyPainter extends CustomPainter {
     final (shade, light) = _cloudColors(isDeck: false);
     final left = art.left + 10;
     final way = art.right - left;
-    // Always as far apart, so there is never none and never a heap.
-    final count = way > 380 ? 3 : 2;
-    for (var i = 0; i < count; i++) {
-      final x = ((i + 0.42) / count * way + drift) % way;
-      final opacity = Curves.easeInOut.transform((x / 55).clamp(0.0, 1.0));
-      final image = clouds[i % clouds.length];
-      final width = math.min(art.width * 0.72, 200) * (i.isEven ? 1.0 : 0.8);
-      canvas.drawImageRect(
-        image,
-        Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
-        Rect.fromLTWH(
-          left + x,
-          art.height * (i.isEven ? 0.46 : 0.2),
-          width,
-          width * image.height / image.width,
-        ),
-        Paint()
-          ..filterQuality = FilterQuality.medium
-          ..colorFilter = _tint(shade, light, opacity),
-      );
+    final isWide = way > 380;
+    // From the back to the front: the small ones are far away, so they are pale
+    // and seem to move slowly. [start] is the place of the first one.
+    for (final (layer, (count, start, top, size, speed, strength)) in [
+      (isWide ? 4 : 2, 0.1, 0.24, 0.42, 0.35, 0.6),
+      (isWide ? 2 : 1, 0.7, 0.3, 0.72, 0.65, 0.85),
+      (isWide ? 2 : 1, 0.2, 0.5, 1.0, 1.0, 1.0),
+    ].indexed) {
+      for (var i = 0; i < count; i++) {
+        // Those of one layer are always as far apart.
+        final x = ((i + start) / count * way + drift * speed) % way;
+        final opacity = Curves.easeInOut.transform((x / 55).clamp(0.0, 1.0));
+        final image = clouds[(layer + i) % clouds.length];
+        final width = math.min(art.width * 0.72, 200) * size;
+        canvas.drawImageRect(
+          image,
+          Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+          Rect.fromLTWH(
+            left + x,
+            art.height * (top + (i.isOdd ? 0.1 : 0)),
+            width,
+            width * image.height / image.width,
+          ),
+          Paint()
+            ..filterQuality = FilterQuality.medium
+            ..colorFilter = _tint(shade, light, opacity * strength),
+        );
+      }
     }
   }
 

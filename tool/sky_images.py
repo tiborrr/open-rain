@@ -163,7 +163,9 @@ def cum(seed, name, puffs):
     save(C, A, name, (C.shape[1], C.shape[0]))
 
 
-def deck(seed, name, rows, W=900, H=230):
+def deck(seed, name, rows, W=900, H=230, stretch=1.15, thin=0):
+    # Each row: where its clouds end, how many, how large and how light. A deck
+    # with few of them has gaps, to see the one behind it.
     rng = np.random.default_rng(seed)
     C = np.zeros((H, W))
     A = np.zeros((H, W))
@@ -172,7 +174,7 @@ def deck(seed, name, rows, W=900, H=230):
             im = src[rng.integers(3)]
             s = scale * rng.uniform(0.8, 1.25)
             im = im.resize(
-                (int(im.width * s * 1.15), int(im.height * s)), Image.LANCZOS
+                (int(im.width * s * stretch), int(im.height * s)), Image.LANCZOS
             )
             if rng.random() < 0.5:
                 im = im.transpose(Image.FLIP_LEFT_RIGHT)
@@ -195,6 +197,12 @@ def deck(seed, name, rows, W=900, H=230):
     pre = C
     A = np.clip(A, 0, 1)
     v = pre / np.maximum(A, 1e-3)
+    if thin:
+        # The wind tears holes in it.
+        n = fbm((1, H * 2, W // 2), 34, rng, 5, 0.6, wrapx=True)[0]
+        n = zoom(n, (0.5, 2), order=1)[:H]
+        A = gaussian_filter(A, 2, mode=('nearest', 'wrap'))
+        A *= np.clip((n - thin) / 0.28, 0, 1)
     fade = np.clip((1 - np.linspace(0, 1, H)) / 0.25, 0, 1)[:, None]
     save(v, A * fade, name, (W, H), 0.12, 1.02, border=4)
 
@@ -286,16 +294,10 @@ if __name__ == '__main__':
         ],
     )
     src = [Image.open(OUT / f'cumulus{i}.webp') for i in (1, 2, 3)]
-    deck(
-        2,
-        'deck1',
-        [
-            (0.25, 6, 0.95, 0.62),
-            (0.42, 6, 0.9, 0.75),
-            (0.6, 6, 0.85, 0.9),
-            (0.74, 5, 0.6, 1.0),
-        ],
-    )
-    deck(8, 'deck2', [(0.3, 5, 1.15, 0.6), (0.52, 6, 1.0, 0.8), (0.7, 5, 0.8, 0.95)])
+    # From the back to the front. Each moves at its own speed.
+    deck(2, 'deck1', [(0.22, 6, 1.0, 0.62), (0.4, 6, 0.95, 0.72), (0.54, 6, 0.9, 0.8)])
+    deck(8, 'deck2', [(0.6, 3, 0.9, 0.92)])
+    deck(5, 'deck3', [(0.72, 3, 0.8, 1.0)])
+    deck(4, 'scud', [(0.8, 4, 0.55, 0.85)], stretch=1.9, thin=0.34)
     fog()
     moon()
