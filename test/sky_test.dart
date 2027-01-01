@@ -1,9 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/domain/models/rain_outlook.dart';
 import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/utils/sky_scene.dart';
 import 'package:flutter_weather/utils/sun_path.dart';
 import 'package:flutter_weather/utils/weather_utils.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'support/fakes.dart';
 
 void main() {
   test('white text is readable on every sky', () {
@@ -26,6 +29,37 @@ void main() {
         }
       }
     }
+  });
+
+  test('the sun that sets after midnight still lights the sky', () {
+    // Far north in May: the sun sets at 0:50 and rises at 4:00.
+    final day = DateTime.utc(2026, 5, 16);
+    final weather = fakeWeather();
+    SkyLight lightAt(Duration time) => SkyScene.from(
+      weather.copyWith(
+        daily: DailyForecast(
+          times: [day],
+          maxTemps: const [9],
+          minTemps: const [3],
+          weatherCodes: const [0],
+          details: [
+            DayDetails(
+              sunrise: day.add(const Duration(hours: 4)),
+              sunset: day.add(const Duration(hours: 24, minutes: 50)),
+            ),
+          ],
+        ),
+      ),
+      outlook: RainOutlook.from(weather.minutely, day),
+      type: PrecipitationType.rain,
+      nowUtc: day.add(time),
+    ).light;
+
+    expect(lightAt(const Duration(minutes: 5)), SkyLight.day);
+    expect(lightAt(const Duration(minutes: 50)), SkyLight.twilight);
+    expect(lightAt(const Duration(hours: 2)), SkyLight.night);
+    expect(lightAt(const Duration(hours: 4)), SkyLight.twilight);
+    expect(lightAt(const Duration(hours: 23)), SkyLight.day);
   });
 
   group('SunPath', () {

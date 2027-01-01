@@ -43,7 +43,7 @@ class _SkyBackdropState extends State<SkyBackdrop> {
   Future<void> _loadImages() async {
     try {
       await SkyImages.load();
-    } on Exception catch (error) {
+    } catch (error) {
       debugPrint('SkyBackdrop: no images: $error');
       return;
     }
@@ -366,12 +366,12 @@ class _SkyPainter extends CustomPainter {
           SkyLight.night => const (Color(0xFF52627A), Color(0xFF94A4BA)),
         };
         _endless(canvas, size, [
-          (images.fog, size.height * 0.85, time * 5, _tint(shade, light, 0.5)),
+          (images.fog, size.height * 0.85, time * 5, _tint(shade, light, 0.35)),
           (
             images.fog,
             size.height * 1.15,
             420 - time * 3.2,
-            _tint(shade, light, 0.5),
+            _tint(shade, light, 0.35),
           ),
         ]);
     }
