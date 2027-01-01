@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/utils/radar_palette.dart';
+import 'package:flutter_weather/utils/rain_intensity_scale.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/canned_weather.dart';
@@ -44,6 +45,24 @@ void main() {
       expect(brightness[1], greaterThan(brightness[2]), reason: '$palette');
       expect(brightness.last, brightness.reduce(math.min), reason: '$palette');
     }
+  });
+
+  test('below the rain line, the middle of each band has its colour', () {
+    const palette = RadarPalette.light;
+    double y(double mm) => RainIntensityScale.toChartY(mm);
+    for (final (from, to) in [(0.3, 1.0), (1.0, 3.0), (3.0, 10.0)]) {
+      // With the top in the band, the last colour is the one at that height.
+      final middle = (y(from) + y(to)) / 2;
+      expect(palette.chartFill(middle).last.$2, palette.colorOf(from));
+      // Where the next colour starts, it is halfway.
+      final edge = palette.chartFill(y(to)).last.$2;
+      expect(edge, isNot(palette.colorOf(from)));
+      expect(edge, isNot(palette.colorOf(to)));
+    }
+    expect(palette.chartFill(0), [
+      (0.0, palette.legend.first.$2),
+      (1.0, palette.legend.first.$2),
+    ], reason: 'dry');
   });
 
   test('an image gets the colours of the legend', () async {

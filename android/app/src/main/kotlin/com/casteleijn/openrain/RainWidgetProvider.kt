@@ -467,16 +467,14 @@ class RainWidgetProvider : HomeWidgetProvider() {
                 if (colors.isEmpty()) {
                     color = Color.argb(77, 255, 255, 255)
                 } else {
-                    // Each colour from its start to the next one: sharp edges, as in the app.
-                    val starts = colors.map { it.getDouble("height").toFloat() }
                     shader =
                         LinearGradient(
                             0f,
                             y(0f),
                             0f,
                             y(1f),
-                            colors.flatMap { c -> List(2) { c.getInt("color") } }.toIntArray(),
-                            (starts.zip(starts.drop(1) + 1f).flatMap { it.toList() }).toFloatArray(),
+                            colors.map { it.getInt("color") }.toIntArray(),
+                            colors.map { it.getDouble("height").toFloat() }.toFloatArray(),
                             Shader.TileMode.CLAMP,
                         )
                 }

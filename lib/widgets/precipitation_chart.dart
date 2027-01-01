@@ -325,8 +325,8 @@ class _RainPlot extends StatelessWidget {
 
     final chart = LayoutBuilder(
       builder: (context, constraints) => LineChart(
-        // Between two gradients, Flutter blurs the sharp edges of the colours:
-        // they would flicker at every step of the radar.
+        // No animation: the colours would leave the height of their amount
+        // while the rain changes.
         duration: Duration.zero,
         LineChartData(
           minX: minX,
@@ -376,34 +376,19 @@ class _RainPlot extends StatelessWidget {
     );
   }
 
-  /// The map's colours, each from the height of the amount it starts at.
+  /// The map's colours, each at the height of its amount.
   LinearGradient _fill(RadarPalette palette) {
     // The chart stretches this from the baseline to the highest point.
-    final top = RainIntensityScale.toChartY(
-      points.fold(0.0, (best, point) => math.max(best, point.$2)),
+    final fill = palette.chartFill(
+      RainIntensityScale.toChartY(
+        points.fold(0.0, (best, point) => math.max(best, point.$2)),
+      ),
     );
-    final bands = [
-      for (final (i, (from, color)) in palette.legend.indexed)
-        // The first colour starts at the baseline, so no gap is left there.
-        if (i == 0)
-          (0.0, color)
-        else if (RainIntensityScale.toChartY(from) case final y when y < top)
-          (y / top, color),
-    ];
     return LinearGradient(
       begin: Alignment.bottomCenter,
       end: Alignment.topCenter,
-      // Each colour from its start to the next one: sharp edges, as in the
-      // legend.
-      colors: [
-        for (final (_, color) in bands) ...[color, color],
-      ],
-      stops: [
-        for (final (i, (start, _)) in bands.indexed) ...[
-          start,
-          i + 1 < bands.length ? bands[i + 1].$1 : 1.0,
-        ],
-      ],
+      colors: [for (final (_, color) in fill) color],
+      stops: [for (final (height, _) in fill) height],
     );
   }
 
