@@ -11,5 +11,6 @@
     <string name="widget_preview_detail">Trocken ab etwa 15:55</string>
     <string name="widget_background">Hintergrund</string>
     <string name="widget_background_none">Keiner</string>
+    <string name="widget_shadow">Schatten</string>
     <string name="widget_settings_done">Fertig</string>
 </resources>

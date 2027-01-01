@@ -57,7 +57,7 @@
             android:name=".WidgetSettingsActivity"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:label="@string/widget_background"
+            android:label="@string/widget_name"
             android:taskAffinity=""
             android:theme="@style/WidgetSettingsTheme">
             <intent-filter>

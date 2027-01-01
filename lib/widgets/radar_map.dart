@@ -19,6 +19,8 @@ import '../utils/radar_image.dart';
 import '../utils/radar_palette.dart';
 import '../utils/weather_units.dart';
 import 'basemap_layer.dart';
+import 'radar_controls.dart';
+import 'section_header.dart';
 
 /// The map with the rain radar.
 ///
@@ -40,6 +42,10 @@ class RadarMap extends StatefulWidget {
   final bool isTall;
   final WeatherUnits units;
 
+  /// Whether the map is the lower half of the card of the chart, which then has
+  /// the heading and the controls. Otherwise the map has them itself.
+  final bool isBelowChart;
+
   /// Opens the setting for the user's own KNMI key.
   final VoidCallback? onUseOwnKey;
 
@@ -53,6 +59,7 @@ class RadarMap extends StatefulWidget {
     this.utcOffset = Duration.zero,
     this.onUseOwnKey,
     this.isTall = false,
+    this.isBelowChart = true,
     this.units = WeatherUnits.metric,
   });
 
@@ -383,19 +390,38 @@ class _RadarMapState extends State<RadarMap> {
         ),
       ),
     );
-    // The lower half of the card that starts with the chart. Without a legend
-    // the map itself has the round corners.
+    // Without a legend the map itself has the round corners.
     return Container(
       decoration: AppTheme.card(
         context,
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(AppTheme.borderRadius),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(
+            widget.isBelowChart ? 0 : AppTheme.borderRadius,
+          ),
+          bottom: const Radius.circular(AppTheme.borderRadius),
         ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [map, _buildLegend()],
+        children: [
+          if (!widget.isBelowChart)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(child: SectionHeader(context.l10n.radarHeading)),
+                  RadarControls(
+                    controller: widget.controller,
+                    utcOffset: widget.utcOffset,
+                    isRadarLoading: widget.isLoading,
+                  ),
+                ],
+              ),
+            ),
+          map,
+          _buildLegend(),
+        ],
       ),
     );
   }
