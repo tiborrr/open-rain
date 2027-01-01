@@ -12,9 +12,9 @@ import '../utils/clock_format.dart';
 import '../utils/temperature_colors.dart';
 import '../utils/weather_units.dart';
 import '../utils/weather_utils.dart';
+import 'day_sun_tile.dart';
 import 'living_background.dart';
 import 'section_header.dart';
-import 'sun_tile.dart';
 import 'weather_glyph.dart';
 import 'weather_tiles.dart';
 
@@ -635,7 +635,7 @@ class _DailyForecastListState extends State<DailyForecastList> {
           ]),
           if (day.sunPath case final path?) ...[
             const SizedBox(height: 8),
-            SunTile(path: path, utcOffset: widget.utcOffset, isInset: true),
+            DaySunTile(path: path, utcOffset: widget.utcOffset),
           ],
         ],
       ),
