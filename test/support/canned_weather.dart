@@ -75,6 +75,13 @@ enum CannedWeather {
   /// Never more than a few drops, below what the app calls rain.
   drops(nearRain: [(10, 90, 0.3)], fallsAs: CannedFall.drizzle),
 
+  /// A few drops now, and light rain from 40 minutes from now.
+  dropsThenRain(
+    nearRain: [(-30, 40, 0.24), (40, 80, 1.2)],
+    temperature: 2,
+    humidity: 94,
+  ),
+
   /// Three showers in two hours, dry in between.
   showers(
     nearRain: [(-10, 15, 3), (40, 60, 7), (85, 110, 2)],

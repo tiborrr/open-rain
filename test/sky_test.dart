@@ -51,7 +51,6 @@ void main() {
         ),
       ),
       outlook: RainOutlook.from(weather.minutely, day),
-      type: PrecipitationType.rain,
       nowUtc: day.add(time),
     ).light;
 
@@ -60,6 +59,33 @@ void main() {
     expect(lightAt(const Duration(hours: 2)), SkyLight.night);
     expect(lightAt(const Duration(hours: 4)), SkyLight.twilight);
     expect(lightAt(const Duration(hours: 23)), SkyLight.day);
+  });
+
+  test('a few drops fall in the sky too, whatever comes later', () {
+    final now = DateTime.now().toUtc();
+    SkyScene sceneOf(List<double> rain, {double temperature = 8}) {
+      final weather = fakeWeather(rain: rain, temperature: temperature);
+      return SkyScene.from(
+        weather,
+        outlook: RainOutlook.from(weather.minutely, now),
+        nowUtc: now,
+      );
+    }
+
+    // Drops until the rain starts, and drops only.
+    for (final rain in [
+      [0.2, 0.2, 0.2, 0.2, 1.0, 1.0],
+      [0.2, 0.2, 0.0, 0.0],
+    ]) {
+      expect(sceneOf(rain).falling, PrecipitationType.rain);
+      expect(sceneOf(rain).hasOnlyDrops, isTrue);
+    }
+    expect(
+      sceneOf([0.2, 0.2, 0, 0], temperature: -3).falling,
+      PrecipitationType.snow,
+    );
+    expect(sceneOf([0, 0, 0.2, 1]).falling, isNull, reason: 'not yet');
+    expect(sceneOf([1, 1, 0.2, 0.2]).hasOnlyDrops, isFalse);
   });
 
   group('SunPath', () {

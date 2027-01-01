@@ -75,7 +75,6 @@ class RainOutlookCard extends StatelessWidget {
     final scene = SkyScene.from(
       weather,
       outlook: outlook,
-      type: type,
       nowUtc: now,
     );
     // Open when it rains, closed when that is for later.
