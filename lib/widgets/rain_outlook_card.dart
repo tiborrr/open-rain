@@ -12,6 +12,7 @@ import '../utils/rain_outlook_text.dart';
 import '../utils/sky_scene.dart';
 import '../utils/weather_units.dart';
 import '../utils/weather_utils.dart';
+import 'open_umbrella.dart';
 import 'sky_backdrop.dart';
 
 /// The headline for [weather], for screen readers of the chart.
@@ -71,7 +72,18 @@ class RainOutlookCard extends StatelessWidget {
 
     // Large text needs the width.
     final isLargeText = MediaQuery.textScalerOf(context).scale(10) > 13;
-    final outlookIcon = Icon(icon, size: 30, color: Colors.white);
+    final scene = SkyScene.from(
+      weather,
+      outlook: outlook,
+      type: type,
+      nowUtc: now,
+    );
+    // Open when it rains, closed when that is for later.
+    final isOpen =
+        outlook.kind == RainOutlookKind.rainNow && icon == Icons.umbrella;
+    final outlookIcon = isOpen
+        ? OpenUmbrella(size: 36, scene: scene)
+        : Icon(icon, size: 30, color: Colors.white);
     final answer = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -118,48 +130,56 @@ class RainOutlookCard extends StatelessWidget {
         decoration: AppTheme.card(context),
         clipBehavior: Clip.antiAlias,
         child: SkyBackdrop(
-          scene: SkyScene.from(
-            weather,
-            outlook: outlook,
-            type: type,
-            nowUtc: now,
-          ),
+          scene: scene,
           artSize: _artSize,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (isCurrent)
-                // At least as high as the sky next to it.
-                Container(
-                  constraints: BoxConstraints(minHeight: _artSize.height),
-                  padding: const EdgeInsets.fromLTRB(16, 14, 156, 14),
-                  child: _now(
-                    context,
-                    now,
-                    isRaining: outlook.kind == RainOutlookKind.rainNow,
+          child: Container(
+            // The answer has a calmer part of the sky. It gets darker slowly, or
+            // there is a line across the sky.
+            decoration: isCurrent
+                ? const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x00001026), Color(0x33001026)],
+                      stops: [0.25, 0.65],
+                    ),
+                  )
+                : null,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (isCurrent)
+                  // At least as high as the sky next to it.
+                  Container(
+                    constraints: BoxConstraints(minHeight: _artSize.height),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 156, 14),
+                    child: _now(
+                      context,
+                      now,
+                      isRaining: outlook.kind == RainOutlookKind.rainNow,
+                    ),
                   ),
+                Padding(
+                  // Room for what lies on the ground.
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 22),
+                  child: isLargeText
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 8,
+                          children: [outlookIcon, answer],
+                        )
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          // The text starts at the same place for every icon.
+                          spacing: isOpen ? 6 : 12,
+                          children: [
+                            outlookIcon,
+                            Expanded(child: answer),
+                          ],
+                        ),
                 ),
-              // The answer has a calmer part of the sky.
-              Container(
-                width: double.infinity,
-                color: isCurrent ? const Color(0x33001026) : null,
-                padding: const EdgeInsets.all(16),
-                child: isLargeText
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 8,
-                        children: [outlookIcon, answer],
-                      )
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 12,
-                        children: [
-                          outlookIcon,
-                          Expanded(child: answer),
-                        ],
-                      ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

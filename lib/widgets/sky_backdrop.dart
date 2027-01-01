@@ -11,11 +11,13 @@ import '../utils/sky_scene.dart';
 import 'falling_mesh.dart';
 import 'living_background.dart';
 import 'moon_light.dart';
+import 'sky_ground.dart';
 import 'sky_images.dart';
 import 'sun_light.dart';
 
 /// Paints [scene] behind [child], and lets it live: clouds drift and rain falls
-/// with the real wind. The sun, moon and clouds stay in the top right corner of
+/// with the real wind. Rain splashes on the bottom, snow stays there, and when it
+/// freezes there is ice. The sun, moon and clouds stay in the top right corner of
 /// [artSize], or in the right half when that is wider, so keep text out of there.
 class SkyBackdrop extends StatefulWidget {
   const SkyBackdrop({
@@ -127,16 +129,38 @@ class _SkyPainter extends CustomPainter {
       _clouds(canvas, size, art, cover, images, time, flash);
     }
     if (flash > 0) _bolt(canvas, art, flash, (time / _flashEvery).floor());
-    switch (scene.falling) {
-      case null:
-        break;
-      case PrecipitationType.snow:
-        _snow(canvas, size, art, time);
-      case PrecipitationType.ice:
-        _rain(canvas, size, art, time, share: 0.5);
-        _snow(canvas, size, art, time, share: 0.5);
-      case _:
-        _rain(canvas, size, art, time);
+    final falling = scene.falling;
+    final isSnow = falling == PrecipitationType.snow;
+    // Ice: some of both.
+    final share = falling == PrecipitationType.ice ? 0.5 : 1.0;
+    if (falling != null && !isSnow) {
+      _rain(canvas, size, art, time, share: share);
+    }
+    if (isSnow || falling == PrecipitationType.ice) {
+      _snow(canvas, size, art, time, share: share);
+    }
+    // The ground. Snow lies on top of ice.
+    if (isSnow) {
+      paintLyingSnow(
+        canvas,
+        size,
+        time,
+        light: scene.light,
+        intensity: scene.intensity,
+      );
+    } else if (scene.isFreezing) {
+      if (images case final images?) _coldMist(canvas, size, images.fog, time);
+      paintIceSheet(canvas, size, time);
+    }
+    if (falling != null && !isSnow) {
+      paintSplashes(
+        canvas,
+        size,
+        time,
+        intensity: scene.intensity,
+        share: share,
+        slant: scene.slant,
+      );
     }
   }
 
@@ -309,6 +333,20 @@ class _SkyPainter extends CustomPainter {
     }
   }
 
+  /// Cold air that creeps over the ice.
+  void _coldMist(Canvas canvas, Size size, ui.Image fog, double time) {
+    const height = 62.0;
+    final tint = _tint(const Color(0xFF9CC4E4), const Color(0xFFEAF6FF), 0.45);
+    canvas
+      ..save()
+      ..translate(0, size.height - height + 6);
+    _endless(canvas, size, [
+      (fog, height, time * 4, tint),
+      (fog, height * 0.8, 200 - time * 2.5, tint),
+    ]);
+    canvas.restore();
+  }
+
   /// Images as wide as the sky that go on without an end: each with its height,
   /// how far it has moved, and its colours.
   void _endless(
@@ -399,9 +437,6 @@ class _SkyPainter extends CustomPainter {
     }
   }
 
-  /// How far the wind takes what falls to the side, for each pixel down.
-  double get _slant => (scene.windAcross / 70).clamp(-0.75, 0.75);
-
   /// White, bright below the clouds and faint behind the text.
   static Color _fallingColor(Offset at, Rect art, double opacity) {
     final center = Offset(art.center.dx, art.bottom * 0.85);
@@ -412,10 +447,19 @@ class _SkyPainter extends CustomPainter {
     return Colors.white.withValues(alpha: opacity * (1 - 0.7 * faint));
   }
 
+  /// How many flakes there are.
   double get _perArea => switch (scene.intensity) {
     RainIntensity.light => 1.0,
     RainIntensity.moderate => 1.9,
     RainIntensity.heavy => 3.2,
+  };
+
+  /// How many drops there are, and how big they are: most rain is fine and calm,
+  /// and only a downpour is full of long streaks.
+  (double, double) get _rainStrength => switch (scene.intensity) {
+    RainIntensity.light => (0.55, 0.75),
+    RainIntensity.moderate => (1.0, 0.85),
+    RainIntensity.heavy => (2.6, 1.1),
   };
 
   /// Far away the rain is a curtain of thin threads. Close by there are few drops,
@@ -428,17 +472,18 @@ class _SkyPainter extends CustomPainter {
     double share = 1,
   }) {
     final random = math.Random(3);
-    final base = size.width * size.height / 3400 * _perArea * share;
+    final (many, big) = _rainStrength;
+    final base = size.width * size.height / 3400 * many * share;
     final mesh = FallingMesh();
-    for (final (many, length, speed, width, opacity) in const [
+    for (final (part, length, speed, width, opacity) in const [
       (2.6, 13.0, 260.0, 0.75, 0.38),
       (1.3, 24.0, 430.0, 1.1, 0.6),
       (0.4, 46.0, 700.0, 1.7, 0.62),
     ]) {
-      for (var i = 0; i < base * many; i++) {
+      for (var i = 0; i < base * part; i++) {
         // No two drops are alike.
-        final own = 0.8 + 0.4 * random.nextDouble();
-        final slant = _slant + 0.05 * (random.nextDouble() - 0.5);
+        final own = big * (0.8 + 0.4 * random.nextDouble());
+        final slant = scene.slant + 0.05 * (random.nextDouble() - 0.5);
         final way = size.height + length * own;
         final aside = size.height * slant.abs() + 10;
         final x = random.nextDouble() * (size.width + aside);
@@ -450,7 +495,7 @@ class _SkyPainter extends CustomPainter {
         mesh.drop(
           head,
           head - Offset(slant, 1) * length * own,
-          width,
+          width * big,
           _fallingColor(head, art, opacity * (0.6 + 0.4 * random.nextDouble())),
         );
       }
@@ -485,7 +530,7 @@ class _SkyPainter extends CustomPainter {
             7 * math.sin(time * (0.5 + start) + i) +
             3 * math.sin(time * (1.3 + own) + 2.1 * i) +
             // Snow drifts further than rain, but not out of the picture.
-            time * speed * _slant * 1.4;
+            time * speed * scene.slant * 1.4;
         final span = size.width + 2 * radius;
         final at = Offset(
           (random.nextDouble() * span + swing) % span - radius,

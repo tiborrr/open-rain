@@ -147,6 +147,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
                     kind == "drops" -> R.drawable.widget_ic_drops
                     kind == "unknown" -> R.drawable.widget_ic_unknown
                     text.optBoolean("isSnow") -> R.drawable.widget_ic_snow
+                    kind == "rainNow" -> R.drawable.widget_ic_umbrella_open
                     else -> R.drawable.widget_ic_umbrella
                 },
                 HEADER_ICON_SIZE,

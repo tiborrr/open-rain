@@ -24,6 +24,7 @@ class SkyScene {
     this.falling,
     this.intensity = RainIntensity.light,
     this.hasThunder = false,
+    this.isFreezing = false,
     this.sunProgress = 0.5,
     this.moonPhase = 0.5,
     this.isSouthern = false,
@@ -58,6 +59,8 @@ class SkyScene {
       falling: isCurrent && isRaining ? type : null,
       intensity: outlook.intensityNow ?? RainIntensity.light,
       hasThunder: isRaining && code >= 95,
+      // As the card shows it: 0° is freezing.
+      isFreezing: isCurrent && weather.current.temperature.round() <= 0,
       sunProgress: path?.progressAt(nowUtc) ?? 0.5,
       moonPhase: moonPhaseAt(nowUtc),
       isSouthern: weather.current.lat < 0,
@@ -101,6 +104,9 @@ class SkyScene {
   final RainIntensity intensity;
   final bool hasThunder;
 
+  /// It is 0 °C or colder.
+  final bool isFreezing;
+
   /// From sunrise (0) to sunset (1).
   final double sunProgress;
 
@@ -112,6 +118,9 @@ class SkyScene {
 
   /// How fast the wind blows from left to right in km/h; negative the other way.
   final double windAcross;
+
+  /// How far the wind takes what falls to the side, for each pixel down.
+  double get slant => (windAcross / 70).clamp(-0.75, 0.75);
 
   /// From the top of the sky down. Dark enough for white text, all of them.
   List<Color> get colors {
@@ -149,6 +158,7 @@ class SkyScene {
       other.falling == falling &&
       other.intensity == intensity &&
       other.hasThunder == hasThunder &&
+      other.isFreezing == isFreezing &&
       other.sunProgress == sunProgress &&
       other.moonPhase == moonPhase &&
       other.isSouthern == isSouthern &&
@@ -161,6 +171,7 @@ class SkyScene {
     falling,
     intensity,
     hasThunder,
+    isFreezing,
     sunProgress,
     moonPhase,
     isSouthern,
