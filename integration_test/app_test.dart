@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_weather/l10n/l10n.dart';
 import 'package:flutter_weather/main.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
 import 'package:flutter_weather/services/rain_notification_service.dart';
@@ -15,6 +14,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/support/canned_weather.dart';
+import 'is_loading.dart';
 
 /// Runs the real app on each [CannedWeather] that `SMOKE_WEATHER` names, with a
 /// comma between them, or against the live services for `live`. Start it with
@@ -44,18 +44,6 @@ void _testWeather(String weather, {required String folder}) {
     }
   }
 
-  /// Whether the dashboard still waits for the map, the radar or the rain.
-  bool isLoading(WidgetTester tester) {
-    final radar = find.byType(RadarMap);
-    if (radar.evaluate().isEmpty) return false; // the search page
-    final context = tester.element(radar);
-    final home = context.read<HomeViewModel>();
-    return !BasemapLayer.isIdle ||
-        home.loadDashboard.running ||
-        home.isRadarLoading ||
-        find.text(context.l10n.loadingRadar).evaluate().isNotEmpty;
-  }
-
   Future<void> screenshot(WidgetTester tester, String name) async {
     // Until everything has been there for a second, in which it fades in, but
     // at most 10 seconds. KNMI itself can be later than it seems, so the live
@@ -67,7 +55,7 @@ void _testWeather(String weather, {required String folder}) {
       final pause = find.byIcon(Icons.pause);
       if (pause.evaluate().isNotEmpty) await tester.tap(pause);
       await tester.pump(const Duration(milliseconds: 250));
-      stillFor = isLive || isLoading(tester) ? 0 : stillFor + 1;
+      stillFor = isLive || isLoading() ? 0 : stillFor + 1;
     }
     await binding.takeScreenshot('$folder$name');
   }
