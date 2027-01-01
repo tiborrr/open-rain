@@ -19,6 +19,7 @@ class WeatherGlyph extends StatelessWidget {
     this.semanticLabel,
     this.rainAndSnow,
     this.seconds,
+    this.ahead = 0,
   });
 
   /// A [WMO weather code](https://open-meteo.com/en/docs).
@@ -34,6 +35,10 @@ class WeatherGlyph extends StatelessWidget {
   /// Lets it move; see [LivingClock]. Without it the icon stands still.
   final ValueListenable<double>? seconds;
 
+  /// How many seconds it is ahead of [seconds], so that icons next to each other
+  /// do not move as one.
+  final double ahead;
+
   @override
   Widget build(BuildContext context) => Semantics(
     label: semanticLabel,
@@ -44,6 +49,7 @@ class WeatherGlyph extends StatelessWidget {
           code,
           rainAndSnow: rainAndSnow,
           seconds: seconds,
+          ahead: ahead,
           isDay: isDay,
           colors: Theme.of(context).brightness == Brightness.dark
               ? _GlyphColors.dark
@@ -100,10 +106,12 @@ class _GlyphPainter extends CustomPainter {
     required this.colors,
     this.rainAndSnow,
     this.seconds,
+    required this.ahead,
   }) : super(repaint: seconds);
 
   final (int, int)? rainAndSnow;
   final ValueListenable<double>? seconds;
+  final double ahead;
 
   final int code;
   final bool isDay;
@@ -149,7 +157,7 @@ class _GlyphPainter extends CustomPainter {
     }
   }
 
-  double get _time => seconds?.value ?? LivingClock.still;
+  double get _time => (seconds?.value ?? LivingClock.still) + ahead;
 
   /// From -1 to 1 and back.
   double get _sway => math.sin(_time * 2 * math.pi / 7.5);
@@ -235,6 +243,7 @@ class _GlyphPainter extends CustomPainter {
       old.code != code ||
       old.rainAndSnow != rainAndSnow ||
       old.seconds != seconds ||
+      old.ahead != ahead ||
       old.isDay != isDay ||
       old.colors != colors;
 }

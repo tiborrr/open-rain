@@ -56,6 +56,32 @@ void main() {
     expect(find.text('3%'), findsNothing, reason: 'too small to matter');
   });
 
+  testWidgets('the icons of the hours move, but not as one', (tester) async {
+    final now = DateTime.utc(2026, 12, 21, 7);
+    await tester.pumpWidget(
+      _app(
+        HourlyForecastList(
+          forecast: HourlyForecast(
+            times: List.generate(24, (i) => now.add(Duration(hours: i))),
+            temperatures: List.filled(24, 6.0),
+            weatherCodes: List.filled(24, 63),
+          ),
+          utcOffset: Duration.zero,
+          localNow: now,
+        ),
+      ),
+    );
+    await tester.pump();
+    final glyphs = tester
+        .widgetList<WeatherGlyph>(find.byType(WeatherGlyph))
+        .toList();
+    final before = glyphs.first.seconds!.value;
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(glyphs.first.seconds!.value, greaterThan(before));
+    expect({for (final glyph in glyphs) glyph.ahead}, hasLength(24));
+  });
+
   testWidgets('the outlook offers the days it does not show yet', (
     tester,
   ) async {
