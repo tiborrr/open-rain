@@ -233,5 +233,16 @@
   "dewPoint": "Taupunkt {temperature}°",
   "daylightLeft": "Noch {time} Tageslicht",
   "daylightTotal": "{time} Tageslicht",
-  "hoursAndMinutes": "{hours, plural, =0{} other{{hours} Std. }}{minutes} Min."
+  "hoursAndMinutes": "{hours, plural, =0{} other{{hours} Std. }}{minutes} Min.",
+  "radarHeading": "REGENRADAR",
+  "settingsDashboardHeading": "WETTERSEITE",
+  "settingsDashboardNote": "Schalte aus, was du nicht brauchst, und ziehe, um die Reihenfolge zu ändern. Der Regen in Worten und Wetterwarnungen stehen immer oben.",
+  "settingsDashboardReset": "Ursprüngliche Seite wiederherstellen",
+  "sectionRainChart": "Regendiagramm",
+  "sectionRadarMap": "Radarkarte",
+  "sectionHourly": "Nächste 24 Stunden",
+  "sectionDaily": "14-Tage-Ausblick",
+  "sectionConditions": "Das Wetter gerade",
+  "sectionAirQuality": "Luftqualität",
+  "sectionSun": "Sonnenauf- und -untergang"
 }

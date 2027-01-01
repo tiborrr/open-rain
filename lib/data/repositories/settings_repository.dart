@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../domain/models/dashboard_layout.dart';
 import '../../domain/models/location_models.dart';
 
 /// Repository interface for user preferences and app settings.
@@ -22,6 +23,10 @@ abstract class SettingsRepository {
   /// the user did not choose.
   Future<bool?> getUseImperialUnits();
   Future<void> saveUseImperialUnits(bool useImperial);
+
+  /// The parts of the dashboard that the user wants to see, in their order.
+  Future<DashboardLayout> getDashboardLayout();
+  Future<void> saveDashboardLayout(DashboardLayout layout);
 }
 
 /// [SettingsRepository] backed by [SharedPreferencesAsync].
@@ -38,6 +43,17 @@ class SharedPreferencesSettingsRepository implements SettingsRepository {
   static const String _selectedPlaceKey = 'selected_place';
   static const String _recentPlacesKey = 'recent_places';
   static const String _imperialUnitsKey = 'use_imperial_units';
+  static const String _dashboardLayoutKey = 'dashboard_layout';
+
+  @override
+  Future<DashboardLayout> getDashboardLayout() async =>
+      DashboardLayout.fromJson(await _readJson(_dashboardLayoutKey));
+
+  /// Who has the order that everybody starts with also gets its changes.
+  @override
+  Future<void> saveDashboardLayout(DashboardLayout layout) => layout.isDefault
+      ? _prefs.remove(_dashboardLayoutKey)
+      : _prefs.setString(_dashboardLayoutKey, json.encode(layout.toJson()));
 
   @override
   Future<bool?> getUseImperialUnits() async {

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/domain/models/dashboard_layout.dart';
 import 'package:flutter_weather/providers/radar_provider.dart';
 import 'package:flutter_weather/screens/home_screen.dart';
 import 'package:flutter_weather/utils/radar_image.dart';
@@ -18,6 +19,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 void setUpWholeApp({
   ({double lat, double lon}) place = utrecht,
   String name = 'Utrecht',
+  DashboardLayout layout = const DashboardLayout(),
 }) {
   SharedPreferencesAsyncPlatform.instance =
       InMemorySharedPreferencesAsync.withData({
@@ -28,6 +30,7 @@ void setUpWholeApp({
         }),
         // The test device is American.
         'use_imperial_units': false,
+        'dashboard_layout': json.encode(layout.toJson()),
       });
   MapLibrePlatform.instance = _NoBasemap();
   final position = {

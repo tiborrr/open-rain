@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/controllers/rain_alerts_controller.dart';
+import 'package:flutter_weather/domain/models/dashboard_layout.dart';
 import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/l10n/l10n.dart';
 import 'package:flutter_weather/providers/location_provider.dart';
@@ -19,6 +20,7 @@ import 'package:flutter_weather/widgets/current_conditions_card.dart';
 import 'package:flutter_weather/widgets/forecast_widgets.dart';
 import 'package:flutter_weather/widgets/location_search_overlay.dart';
 import 'package:flutter_weather/widgets/precipitation_chart.dart';
+import 'package:flutter_weather/widgets/radar_controls.dart';
 import 'package:flutter_weather/widgets/radar_map.dart';
 import 'package:flutter_weather/widgets/rain_outlook_card.dart';
 import 'package:flutter_weather/widgets/section_header.dart';
@@ -426,5 +428,86 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add home screen widget'));
     expect(homeWidget.added, 1);
+  });
+
+  testWidgets('a part can be hidden, moved and brought back', (tester) async {
+    // The whole settings page.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 3000);
+    addTearDown(tester.view.reset);
+    double top(Type part) => tester.getTopLeft(find.byType(part)).dy;
+
+    await pumpApp(tester);
+    expect(top(HourlyForecastList), lessThan(top(DailyForecastList)));
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await settle(tester);
+
+    await tester.tap(find.text('Air quality'));
+    await settle(tester);
+    expect(find.byType(AirQualityCard), findsNothing);
+    expect(settings.layout.hidden, {DashboardSection.airQuality});
+
+    // The handle of the 24 hours, to below the 14 days.
+    final drag = await tester.startGesture(
+      tester.getCenter(find.byIcon(Icons.drag_handle).at(2)),
+    );
+    for (var i = 0; i < 7; i++) {
+      await drag.moveBy(const Offset(0, 10));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await drag.up();
+    await settle(tester);
+    expect(settings.layout.order.sublist(2, 4), [
+      DashboardSection.daily,
+      DashboardSection.hourly,
+    ]);
+    expect(top(HourlyForecastList), greaterThan(top(DailyForecastList)));
+
+    await tester.tap(find.text('Restore the original page'));
+    await settle(tester);
+    expect(settings.layout, const DashboardLayout());
+    expect(find.byType(AirQualityCard), findsOneWidget);
+    expect(top(HourlyForecastList), lessThan(top(DailyForecastList)));
+  });
+
+  testWidgets('with every part hidden, the rain in words is still there', (
+    tester,
+  ) async {
+    settings.layout = DashboardLayout(hidden: DashboardSection.values.toSet());
+    await pumpApp(tester);
+    expect(find.byType(RainOutlookCard), findsOneWidget);
+    expect(find.text('Turn on'), findsOneWidget);
+    for (final part in [PrecipitationChart, RadarMap, DailyForecastList]) {
+      expect(find.byType(part), findsNothing);
+    }
+  });
+
+  testWidgets('the radar is controlled from the card that the map is on', (
+    tester,
+  ) async {
+    final controls = find.byType(RadarControls);
+    Finder controlsIn(Type part) =>
+        find.descendant(of: find.byType(part), matching: controls);
+    await pumpApp(tester);
+    expect(controls, findsOneWidget);
+    expect(controlsIn(PrecipitationChart), findsOneWidget);
+    final map = tester.state(find.byType(RadarMap));
+
+    final model = tester.element(find.byType(HomeScreen)).read<HomeViewModel>();
+    await model.setDashboardLayout(const DashboardLayout().moved(1, 4));
+    await settle(tester);
+    expect(controls, findsOneWidget);
+    expect(controlsIn(RadarMap), findsOneWidget);
+    expect(
+      tester.state(find.byType(RadarMap)),
+      same(map),
+      reason: 'a new map would load its images again',
+    );
+
+    await model.setDashboardLayout(
+      const DashboardLayout(hidden: {DashboardSection.radarMap}),
+    );
+    await settle(tester);
+    expect(controls, findsNothing);
   });
 }
