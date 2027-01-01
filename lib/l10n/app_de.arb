@@ -248,5 +248,9 @@
   "sectionDaily": "14-Tage-Ausblick",
   "sectionConditions": "Das Wetter gerade",
   "sectionAirQuality": "Luftqualität",
-  "sectionSun": "Sonnenauf- und -untergang"
+  "sectionSun": "Sonne und Mond",
+  "moonNew": "Neu",
+  "moonHalf": "Halb",
+  "moonFull": "Voll",
+  "moonPhases": "Mond: {phases}"
 }

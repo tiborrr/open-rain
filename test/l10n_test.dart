@@ -25,6 +25,7 @@ const _sameAsEnglish = <String, Set<String>>{
   'nl': {
     'minimumShort',
     'maximumShort',
+    'moonHalf',
     'recentPlaces',
     'windLabel',
     'radarTimeValue',

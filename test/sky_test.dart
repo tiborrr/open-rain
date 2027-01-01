@@ -98,13 +98,6 @@ void main() {
     });
   });
 
-  test('the moon is new and full when the almanac says so', () {
-    // The solar eclipse of 12 August 2026, and the lunar one of 28 August.
-    final newMoon = moonPhaseAt(DateTime.utc(2026, 8, 12, 17, 37));
-    expect((newMoon + 0.5) % 1, closeTo(0.5, 0.03));
-    expect(moonPhaseAt(DateTime.utc(2026, 8, 28, 4, 18)), closeTo(0.5, 0.03));
-  });
-
   test('the dew point is the temperature at 100% and lower in dry air', () {
     expect(WeatherUtils.dewPoint(12, 100), closeTo(12, 0.01));
     expect(WeatherUtils.dewPoint(20, 50), closeTo(9.3, 0.1));

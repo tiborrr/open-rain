@@ -40,11 +40,3 @@ class SunPath {
       ? utc.difference(sunrise).inSeconds / daylight.inSeconds
       : null;
 }
-
-/// How far the moon is in its cycle: 0 is new, 0.25 the first quarter, 0.5 full.
-/// Right to within half a day, which nobody sees in a drawing.
-double moonPhaseAt(DateTime utc) {
-  const cycleDays = 29.530588853;
-  final newMoon = DateTime.utc(2000, 1, 6, 18, 14);
-  return utc.difference(newMoon).inMinutes / 1440 / cycleDays % 1;
-}
