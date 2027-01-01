@@ -13,15 +13,17 @@ A RAIN ALERT BEFORE YOU GET WET
 
 HOME SCREEN WIDGET
 • See when the rain starts or stops without opening the app
-• With the temperature, and a chart as soon as rain is coming in the next two hours
+• With the temperature, and a chart in the radar’s colours as soon as rain is coming in the next two hours
 • No background: the rain simply falls across your own wallpaper
 
 HOURLY AND DAILY WEATHER FORECAST
 • Hour by hour for the next 24 hours
 • 14-day forecast with the chance and amount of rain
-• Tap a day for its wind, humidity, UV index, sunrise and sunset
+• Tap a day for its night, morning, afternoon and evening, with wind, humidity, UV index, sunrise and sunset
 • For right now: temperature, feels-like temperature, wind, gusts and UV index. Some days call for sunscreen, not an umbrella
 • Air quality for your place
+• The moon today, and the dates of the next new, half and full moon
+• Your own page: hide what you don’t need and choose the order
 
 CALM AND PRIVATE
 • No ads, no account, no tracking

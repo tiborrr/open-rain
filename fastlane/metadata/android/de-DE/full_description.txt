@@ -13,15 +13,17 @@ REGENWARNUNG, BEVOR DU NASS WIRST
 
 WIDGET FÜR DEN STARTBILDSCHIRM
 • Sieh ohne die App zu öffnen, wann der Regen beginnt oder aufhört
-• Mit der Temperatur und einem Diagramm, sobald in den nächsten zwei Stunden Regen kommt
+• Mit der Temperatur und einem Diagramm in den Farben des Radars, sobald in den nächsten zwei Stunden Regen kommt
 • Ohne Hintergrund: Der Regen fällt einfach über dein eigenes Hintergrundbild
 
 WETTERVORHERSAGE FÜR STUNDEN UND TAGE
 • Stündlich für die nächsten 24 Stunden
 • 14-Tage-Vorhersage mit Regenwahrscheinlichkeit und Regenmenge
-• Tippe auf einen Tag für Wind, Luftfeuchtigkeit, UV-Index, Sonnenaufgang und Sonnenuntergang
+• Tippe auf einen Tag für Nacht, Vormittag, Nachmittag und Abend, mit Wind, Luftfeuchtigkeit, UV-Index, Sonnenaufgang und Sonnenuntergang
 • Für jetzt: Temperatur, gefühlte Temperatur, Wind, Böen und UV-Index. Manchmal brauchst du eben Sonnencreme statt Schirm
 • Luftqualität an deinem Ort
+• Der Mond von heute und die Termine von Neumond, Halbmond und Vollmond
+• Deine eigene Seite: Blende aus, was du nicht brauchst, und wähle die Reihenfolge
 
 RUHIG UND PRIVAT
 • Keine Werbung, kein Konto, kein Tracking
