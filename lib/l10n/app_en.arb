@@ -968,7 +968,7 @@
   "@homeWidgetAdd": {
     "description": "Settings: button that adds the home screen widget."
   },
-  "homeWidgetExplanation": "Shows when it will rain, without opening the app. Hold the widget to choose its background.",
+  "homeWidgetExplanation": "Shows when it will rain, without opening the app. Hold the widget to choose its background and shadow.",
   "@homeWidgetExplanation": {
     "description": "Settings: explains the home screen widget."
   },

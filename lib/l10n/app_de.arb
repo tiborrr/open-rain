@@ -180,7 +180,7 @@
   "dropsOnRadar": "Gerade ein paar Tropfen",
   "rainLikelyAfter": "{type, select, snow{Schnee wahrscheinlich nach {time} ({chance} %)} other{Regen wahrscheinlich nach {time} ({chance} %)}}",
   "homeWidgetAdd": "Widget zum Startbildschirm hinzufügen",
-  "homeWidgetExplanation": "Zeigt, wann es regnet, ohne die App zu öffnen. Halte das Widget gedrückt, um den Hintergrund zu wählen.",
+  "homeWidgetExplanation": "Zeigt, wann es regnet, ohne die App zu öffnen. Halte das Widget gedrückt, um Hintergrund und Schatten zu wählen.",
   "settingsAlertsHeading": "REGENWARNUNGEN",
   "settingsPreferencesHeading": "ALLGEMEIN",
   "settingsRadarHeading": "RADARDATEN",

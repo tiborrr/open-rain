@@ -7,15 +7,17 @@ import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import es.antonborri.home_widget.HomeWidgetPlugin
 import java.text.NumberFormat
 
 /**
- * The settings of one widget: how opaque its background is.
+ * The settings of one widget: how opaque its background is, and whether the texts have a
+ * shadow.
  *
  * The launcher opens it when the user holds the widget and picks its settings. It lies over the
- * home screen, where the widget follows the slider.
+ * home screen, where the widget follows each change.
  */
 class WidgetSettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,6 +36,12 @@ class WidgetSettingsActivity : Activity() {
         val data = HomeWidgetPlugin.getData(this)
         val key = RainWidgetProvider.backgroundKey(id)
         val value = findViewById<TextView>(R.id.widget_settings_value)
+        fun redraw() =
+            sendBroadcast(
+                Intent(this, RainWidgetProvider::class.java)
+                    .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(id)),
+            )
         fun describe(percent: Int) {
             value.text =
                 if (percent == 0) getString(R.string.widget_background_none)
@@ -47,11 +55,7 @@ class WidgetSettingsActivity : Activity() {
                     override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                         describe(progress * STEP)
                         data.edit().putInt(key, progress * STEP).apply()
-                        sendBroadcast(
-                            Intent(this@WidgetSettingsActivity, RainWidgetProvider::class.java)
-                                .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-                                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(id)),
-                        )
+                        redraw()
                     }
 
                     override fun onStartTrackingTouch(bar: SeekBar) = Unit
@@ -59,6 +63,14 @@ class WidgetSettingsActivity : Activity() {
                     override fun onStopTrackingTouch(bar: SeekBar) = Unit
                 },
             )
+        }
+        findViewById<Switch>(R.id.widget_settings_shadow).run {
+            val shadowKey = RainWidgetProvider.shadowKey(id)
+            isChecked = data.getBoolean(shadowKey, true)
+            setOnCheckedChangeListener { _, isOn ->
+                data.edit().putBoolean(shadowKey, isOn).apply()
+                redraw()
+            }
         }
         findViewById<Button>(R.id.widget_settings_done).setOnClickListener { finish() }
     }

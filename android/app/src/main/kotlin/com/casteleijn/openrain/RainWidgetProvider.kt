@@ -49,7 +49,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
         if (intent.action != ACTION_REFRESH) return super.onReceive(context, intent)
         val manager = AppWidgetManager.getInstance(context)
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
-        val views = RemoteViews(context.packageName, R.layout.rain_widget)
+        val views = views(context, id, HomeWidgetPlugin.getData(context))
         views.setTextViewText(R.id.widget_updated, context.getString(R.string.widget_updating))
         manager.partiallyUpdateAppWidget(id, views)
         requestWeather(context)
@@ -74,7 +74,10 @@ class RainWidgetProvider : HomeWidgetProvider() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
         HomeWidgetPlugin.getData(context).edit().run {
-            for (id in appWidgetIds) remove(backgroundKey(id))
+            for (id in appWidgetIds) {
+                remove(backgroundKey(id))
+                remove(shadowKey(id))
+            }
             apply()
         }
     }
@@ -83,13 +86,22 @@ class RainWidgetProvider : HomeWidgetProvider() {
     private fun requestWeather(context: Context) =
         HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse("openrain://refresh")).send()
 
+    /** Every update of a widget, a partial one too, must name the layout that it has. */
+    private fun views(context: Context, id: Int, data: SharedPreferences) =
+        RemoteViews(
+            context.packageName,
+            if (hasShadow(id, data)) R.layout.rain_widget else R.layout.rain_widget_no_shadow,
+        )
+
+    private fun hasShadow(id: Int, data: SharedPreferences) = data.getBoolean(shadowKey(id), true)
+
     private fun draw(
         context: Context,
         manager: AppWidgetManager,
         id: Int,
         data: SharedPreferences,
     ) {
-        val views = RemoteViews(context.packageName, R.layout.rain_widget)
+        val views = views(context, id, data)
         views.setOnClickPendingIntent(
             android.R.id.background,
             HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
@@ -108,7 +120,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
             }
         if (content != null) {
             val (width, height) = size(context, manager.getAppWidgetOptions(id))
-            show(context, views, content, width, height)
+            show(context, views, content, width, height, hasShadow(id, data))
             views.setOnClickPendingIntent(R.id.widget_refresh, refreshIntent(context, id))
         }
         manager.updateAppWidget(id, views)
@@ -120,6 +132,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
         content: JSONObject,
         width: Int,
         height: Int,
+        hasShadow: Boolean,
     ) {
         val now = System.currentTimeMillis()
         val texts = content.getJSONArray("texts").objects()
@@ -137,11 +150,12 @@ class RainWidgetProvider : HomeWidgetProvider() {
                     else -> R.drawable.widget_ic_umbrella
                 },
                 HEADER_ICON_SIZE,
+                hasShadow,
             ),
         )
         views.setImageViewBitmap(
             R.id.widget_refresh,
-            icon(context, R.drawable.widget_ic_refresh, REFRESH_ICON_SIZE),
+            icon(context, R.drawable.widget_ic_refresh, REFRESH_ICON_SIZE, hasShadow),
         )
         val title = text.getString("title")
         val detail = text.getString("detail")
@@ -228,7 +242,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
         val availableHeightPx = (height * dp).toInt() - (fixedHeightDp * dp).toInt() - headerHeightPx
         val chart =
             if (room >= CHART_MIN_HEIGHT) {
-                chart(context, content, now, width - PADDING, availableHeightPx)
+                chart(context, content, now, width - PADDING, availableHeightPx, hasShadow)
             } else {
                 null
             }
@@ -240,8 +254,8 @@ class RainWidgetProvider : HomeWidgetProvider() {
         }
     }
 
-    /** A white icon with a shadow, so it shows on a light wallpaper too. */
-    private fun icon(context: Context, id: Int, sizeDp: Int): Bitmap {
+    /** A white icon. The shadow makes it show on a light wallpaper too. */
+    private fun icon(context: Context, id: Int, sizeDp: Int, hasShadow: Boolean): Bitmap {
         val dp = context.resources.displayMetrics.density
         val size = (sizeDp * dp).toInt()
         val shape = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -250,7 +264,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
             setBounds(0, 0, size, size)
             draw(Canvas(shape))
         }
-        return withShadow(shape, dp)
+        return if (hasShadow) withShadow(shape, dp) else shape
     }
 
     /** Puts a soft dark edge behind what is drawn on [shape]. */
@@ -271,6 +285,8 @@ class RainWidgetProvider : HomeWidgetProvider() {
         }
         return result
     }
+
+    private data class Level(val height: Float, val label: String, val color: Int)
 
     private data class ChartBitmaps(val grid: Bitmap, val line: Bitmap, val hours: Bitmap)
 
@@ -322,7 +338,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
 
     /**
      * The intensity guide lines, rain line and clock times below it, or null when it stays dry.
-     * White with a shadow, like the texts: they lie on the wallpaper.
+     * White, like the texts, with the map's colours below the rain line.
      */
     private fun chart(
         context: Context,
@@ -330,6 +346,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
         now: Long,
         widthDp: Int,
         availableHeightPx: Int,
+        hasShadow: Boolean,
     ): ChartBitmaps? {
         val step = content.getLong("stepMs")
         val points = content.getJSONArray("bars").objects().filter { it.getLong("at") + step > now }
@@ -352,7 +369,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
                 val label = obj.optString("label", "")
                 val h = obj.optDouble("height", Double.NaN)
                 if (label.isEmpty() || h.isNaN() || h <= 0.0 || h >= 1.0) null
-                else h.toFloat() to label
+                else Level(h.toFloat(), label, obj.optInt("color", Color.WHITE))
             } ?: emptyList()
 
         val fontScale = context.resources.configuration.fontScale
@@ -362,7 +379,10 @@ class RainWidgetProvider : HomeWidgetProvider() {
                 textSize = LEVEL_TEXT_SP * dp * fontScale.coerceAtMost(MAX_LEVEL_FONT_SCALE)
             }
         val labelGap = 6f * dp
-        val maxLabelWidth = levels.maxOfOrNull { levelTextPaint.measureText(it.second) } ?: 0f
+        // The map's colour for this much rain, before its name.
+        val dotRadius = 4f * dp
+        val dotWidth = 2 * dotRadius + 4f * dp
+        val maxLabelWidth = levels.maxOfOrNull { dotWidth + levelTextPaint.measureText(it.label) } ?: 0f
         val showLevelLabels =
             levels.isNotEmpty() && width - maxLabelWidth - labelGap >= MIN_PLOT_WIDTH * dp
         val plotWidth =
@@ -390,13 +410,14 @@ class RainWidgetProvider : HomeWidgetProvider() {
                     style = Paint.Style.STROKE
                     this.strokeWidth = 1f * dp
                 }
+            val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
             val fm = levelTextPaint.fontMetrics
             val minLabelHeight = fm.bottom - fm.top
             val minGap = 1f * dp
             var lastBottom = Float.NEGATIVE_INFINITY
             Canvas(gridBitmap).run {
                 if (chartHeight >= minLabelHeight) {
-                    for ((levelHeight, label) in levels.sortedByDescending { it.first }) {
+                    for ((levelHeight, label, levelColor) in levels.sortedByDescending { it.height }) {
                         val ly = y(levelHeight)
                         val baseline =
                             (ly - (fm.ascent + fm.descent) / 2f).coerceIn(
@@ -406,7 +427,14 @@ class RainWidgetProvider : HomeWidgetProvider() {
                         val ascentTop = baseline + fm.ascent
                         if (ascentTop < lastBottom + minGap) continue
                         drawLine(0f, ly, plotWidth, ly, gridLinePaint)
-                        drawText(label, plotWidth + labelGap, baseline, levelTextPaint)
+                        dotPaint.color = levelColor
+                        drawCircle(
+                            plotWidth + labelGap + dotRadius,
+                            baseline + (fm.ascent + fm.descent) / 2f,
+                            dotRadius,
+                            dotPaint,
+                        )
+                        drawText(label, plotWidth + labelGap + dotWidth, baseline, levelTextPaint)
                         lastBottom = baseline + fm.descent
                     }
                 }
@@ -431,20 +459,27 @@ class RainWidgetProvider : HomeWidgetProvider() {
                 lineTo(xs.first(), chartHeight)
                 close()
             }
-        val peakY = ys.min().coerceAtMost(chartHeight - 1f)
+        // Not in what an older version of the app saved.
+        val colors = content.optJSONArray("colors")?.objects() ?: emptyList()
         val fillPaint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
-                shader =
-                    LinearGradient(
-                        0f,
-                        peakY,
-                        0f,
-                        chartHeight,
-                        Color.argb(115, 255, 255, 255),
-                        Color.argb(26, 255, 255, 255),
-                        Shader.TileMode.CLAMP,
-                    )
+                if (colors.isEmpty()) {
+                    color = Color.argb(77, 255, 255, 255)
+                } else {
+                    // Each colour from its start to the next one: sharp edges, as in the app.
+                    val starts = colors.map { it.getDouble("height").toFloat() }
+                    shader =
+                        LinearGradient(
+                            0f,
+                            y(0f),
+                            0f,
+                            y(1f),
+                            colors.flatMap { c -> List(2) { c.getInt("color") } }.toIntArray(),
+                            (starts.zip(starts.drop(1) + 1f).flatMap { it.toList() }).toFloatArray(),
+                            Shader.TileMode.CLAMP,
+                        )
+                }
             }
         val strokePaint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -473,11 +508,8 @@ class RainWidgetProvider : HomeWidgetProvider() {
                 free = left + labelWidth + 8 * dp
             }
         }
-        return ChartBitmaps(
-            withShadow(gridBitmap, dp),
-            withShadow(lineBitmap, dp),
-            withShadow(hoursBitmap, dp),
-        )
+        fun finish(shape: Bitmap) = if (hasShadow) withShadow(shape, dp) else shape
+        return ChartBitmaps(finish(gridBitmap), finish(lineBitmap), finish(hoursBitmap))
     }
 
     /**
@@ -565,6 +597,9 @@ class RainWidgetProvider : HomeWidgetProvider() {
         /** Where the opacity of the background of widget [id] is, in percent. */
         fun backgroundKey(id: Int) = "rain_widget_background_$id"
 
+        /** Where it is whether widget [id] has a shadow behind its texts, icons and chart. */
+        fun shadowKey(id: Int) = "rain_widget_shadow_$id"
+
         private const val ACTION_REFRESH = "com.casteleijn.openrain.REFRESH_WIDGET"
         private const val CONTENT_KEY = "rain_widget"
 
@@ -586,7 +621,7 @@ class RainWidgetProvider : HomeWidgetProvider() {
         private const val LEVEL_TEXT_SP = 10f
         private const val MAX_LEVEL_FONT_SCALE = 1.5f
 
-        // As in rain_widget.xml. The padding keeps the shadow from being cut off.
+        // As in rain_widget_content.xml. The padding keeps the shadow from being cut off.
         private const val TEXT_PADDING = 2
         private const val SHADOW_RADIUS = 2f
         private const val SHADOW_OFFSET = 0.5f

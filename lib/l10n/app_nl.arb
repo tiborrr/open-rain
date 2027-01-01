@@ -180,7 +180,7 @@
   "dropsOnRadar": "Nu een paar druppels",
   "rainLikelyAfter": "{type, select, snow{Waarschijnlijk sneeuw na {time} ({chance}%)} other{Waarschijnlijk regen na {time} ({chance}%)}}",
   "homeWidgetAdd": "Widget op startscherm zetten",
-  "homeWidgetExplanation": "Laat zien wanneer het gaat regenen, zonder de app te openen. Houd de widget ingedrukt om de achtergrond te kiezen.",
+  "homeWidgetExplanation": "Laat zien wanneer het gaat regenen, zonder de app te openen. Houd de widget ingedrukt om de achtergrond en de schaduw te kiezen.",
   "settingsAlertsHeading": "REGENMELDINGEN",
   "settingsPreferencesHeading": "VOORKEUREN",
   "settingsRadarHeading": "RADARGEGEVENS",
