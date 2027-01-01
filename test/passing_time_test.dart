@@ -14,6 +14,7 @@ import 'package:flutter_weather/widgets/attribution_footer.dart';
 import 'package:flutter_weather/widgets/current_conditions_card.dart';
 import 'package:flutter_weather/widgets/forecast_widgets.dart';
 import 'package:flutter_weather/widgets/knmi_warning_card.dart';
+import 'package:flutter_weather/widgets/open_umbrella.dart';
 import 'package:flutter_weather/widgets/rain_outlook_card.dart';
 import 'package:flutter_weather/widgets/severe_alert_card.dart';
 import 'package:flutter_weather/widgets/sky_backdrop.dart';
