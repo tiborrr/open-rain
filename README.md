@@ -70,6 +70,8 @@ python3 website/graphics.py   # makes the website's images, and those of the Pla
 website/deploy.sh             # builds the website and puts it live
 ```
 
+`store_screenshots.sh` makes its own emulator the first time, and needs the Android 37 system image for that. The app fixes its time at 15:10 and checks each screen before the picture is taken: a wrong language, time or map stops the script with the reason.
+
 Run the **Play Listings** workflow (`gh workflow run listings.yml`) to upload the texts and pictures in `fastlane/metadata/android/` to Google Play. It replaces only what changed.
 
 ## Releasing
