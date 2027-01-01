@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/controllers/rain_alerts_controller.dart';
 import 'package:flutter_weather/domain/models/weather_models.dart';
@@ -343,6 +344,24 @@ void main() {
     expect(find.text('A few drops possible'), findsOneWidget);
     expect(find.text('A few drops now'), findsNothing);
   });
+
+  for (final (mode, icons) in [
+    (ThemeMode.light, Brightness.dark),
+    (ThemeMode.dark, Brightness.light),
+  ]) {
+    for (final page in ['Search', 'Settings']) {
+      testWidgets('$page, ${mode.name}: the status bar can be read', (
+        tester,
+      ) async {
+        await pumpApp(tester, themeMode: mode);
+        expect(SystemChrome.latestStyle?.statusBarIconBrightness, icons);
+        await tester.tap(find.byTooltip(page));
+        await tester.pumpAndSettle();
+        expect(find.byType(AppBar), findsOneWidget);
+        expect(SystemChrome.latestStyle?.statusBarIconBrightness, icons);
+      });
+    }
+  }
 
   testWidgets('US units are a setting', (tester) async {
     Finder now(String temperature) => find.descendant(
