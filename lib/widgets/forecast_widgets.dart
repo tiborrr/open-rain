@@ -313,6 +313,7 @@ class DailyForecastList extends StatefulWidget {
 
 class _DailyForecastListState extends State<DailyForecastList> {
   static const _collapsedCount = 5;
+  static const _arrowSize = 20.0;
   bool _isExpanded = false;
 
   /// The day whose details are shown.
@@ -333,11 +334,6 @@ class _DailyForecastListState extends State<DailyForecastList> {
     if (days.isEmpty) return const SizedBox.shrink();
     final hiddenCount = days.length - _collapsedCount;
     final shown = _isExpanded ? days : days.take(_collapsedCount).toList();
-    // Of all days, so the bars stay when more of them are shown.
-    final range = (
-      days.map((i) => widget.forecast.minTemps[i]).reduce(math.min),
-      days.map((i) => widget.forecast.maxTemps[i]).reduce(math.max),
-    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -354,9 +350,10 @@ class _DailyForecastListState extends State<DailyForecastList> {
             child: LivingClock(
               builder: (context, seconds) => Column(
                 children: [
+                  if (!_isLargeText(context)) _buildTemperatureHeader(context),
                   for (final (row, index) in shown.indexed) ...[
                     if (row > 0) const Divider(indent: 20, endIndent: 20),
-                    _buildDay(context, index, today, range, seconds),
+                    _buildDay(context, index, today, seconds),
                     if (widget.forecast.times[index] == _openDay)
                       _buildDetails(context, index),
                   ],
@@ -386,11 +383,57 @@ class _DailyForecastListState extends State<DailyForecastList> {
     );
   }
 
+  /// Large text needs the width: a day becomes two lines, each temperature with
+  /// its own label instead of a header.
+  static bool _isLargeText(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(10) > 13;
+
+  /// Says which temperature is which. Screen readers hear that in each row.
+  Widget _buildTemperatureHeader(BuildContext context) => ExcludeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 12 + _arrowSize + 4, 0),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: _temperatureColumns(
+          context,
+          _temperatureLabel(context, context.l10n.minimumShort),
+          _temperatureLabel(context, context.l10n.maximumShort),
+        ),
+      ),
+    ),
+  );
+
+  static Widget _temperatureLabel(BuildContext context, String label) {
+    final theme = Theme.of(context);
+    return Text(
+      label,
+      textAlign: TextAlign.end,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+
+  /// As wide in the header as in each day, with room for "-12°".
+  static Widget _temperatureColumns(
+    BuildContext context,
+    Widget low,
+    Widget high,
+  ) {
+    final width = MediaQuery.textScalerOf(context).scale(42);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(width: width, child: low),
+        SizedBox(width: width, child: high),
+      ],
+    );
+  }
+
   Widget _buildDay(
     BuildContext context,
     int index,
     DateTime today,
-    (double, double) range,
     ValueNotifier<double> seconds,
   ) {
     final l10n = context.l10n;
@@ -405,9 +448,7 @@ class _DailyForecastListState extends State<DailyForecastList> {
     };
     final code = forecast.weatherCodes[index];
     final sum = forecast.precipitationSumAt(index);
-    final scaler = MediaQuery.textScalerOf(context);
-    // Large text needs the width: the row becomes two lines.
-    final isLargeText = scaler.scale(10) > 13;
+    final isLargeText = _isLargeText(context);
 
     final nameText = Text(
       name,
@@ -458,41 +499,39 @@ class _DailyForecastListState extends State<DailyForecastList> {
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
-    final bar = _TemperatureBar(
-      low: forecast.minTemps[index],
-      high: forecast.maxTemps[index],
-      range: range,
-    );
     final temperatures = Semantics(
       label: l10n.highAndLow(
         widget.units.temperature(forecast.maxTemps[index]),
         widget.units.temperature(forecast.minTemps[index]),
       ),
       excludeSemantics: true,
-      child: Row(
-        mainAxisSize: isLargeText ? MainAxisSize.min : MainAxisSize.max,
-        children: [
-          if (isLargeText) ...[
-            low,
-            const SizedBox(width: 10),
-            SizedBox(width: 64, child: bar),
-            const SizedBox(width: 10),
-            high,
-          ] else ...[
-            // The bars stay in line, also next to "-12°".
-            SizedBox(width: scaler.scale(34), child: low),
-            const SizedBox(width: 8),
-            Expanded(child: bar),
-            SizedBox(width: scaler.scale(36), child: high),
-          ],
-        ],
-      ),
+      child: isLargeText
+          ? Wrap(
+              spacing: 12,
+              children: [
+                for (final (label, value) in [
+                  (l10n.minimumShort, low),
+                  (l10n.maximumShort, high),
+                ])
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      _temperatureLabel(context, label),
+                      const SizedBox(width: 6),
+                      value,
+                    ],
+                  ),
+              ],
+            )
+          : _temperatureColumns(context, low, high),
     );
 
     final isOpen = forecast.times[index] == _openDay;
     final arrow = Icon(
       isOpen ? Icons.expand_less : Icons.expand_more,
-      size: 20,
+      size: _arrowSize,
       color: colors.onSurfaceVariant,
     );
     final content = Padding(
@@ -520,13 +559,13 @@ class _DailyForecastListState extends State<DailyForecastList> {
             )
           : Row(
               children: [
-                _cell(5, Alignment.centerLeft, nameText),
+                _cell(Alignment.centerLeft, nameText),
                 const SizedBox(width: 6),
                 icon,
                 const SizedBox(width: 6),
-                _cell(3, Alignment.centerLeft, rain),
+                _cell(Alignment.centerLeft, rain),
                 const SizedBox(width: 4),
-                Expanded(flex: 9, child: temperatures),
+                temperatures,
                 const SizedBox(width: 4),
                 arrow,
               ],
@@ -604,73 +643,7 @@ class _DailyForecastListState extends State<DailyForecastList> {
   }
 
   /// Shrinks a text that is a little too wide, such as a long day name.
-  static Widget _cell(int flex, Alignment alignment, Widget child) => Expanded(
-    flex: flex,
+  static Widget _cell(Alignment alignment, Widget child) => Expanded(
     child: FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child),
   );
-}
-
-/// From the lowest to the highest temperature of a day, on the [range] of all
-/// days: which day is the warmest shows at a glance.
-class _TemperatureBar extends StatelessWidget {
-  const _TemperatureBar({
-    required this.low,
-    required this.high,
-    required this.range,
-  });
-
-  final double low;
-  final double high;
-  final (double, double) range;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-    size: const Size(double.infinity, 6),
-    painter: _TemperatureBarPainter(
-      this,
-      track: Theme.of(context).colorScheme.surfaceContainer,
-    ),
-  );
-}
-
-class _TemperatureBarPainter extends CustomPainter {
-  const _TemperatureBarPainter(this.bar, {required this.track});
-
-  final _TemperatureBar bar;
-  final Color track;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final radius = Radius.circular(size.height / 2);
-    final (from, to) = bar.range;
-    final span = math.max(to - from, 1);
-    double x(double t) => (t - from) / span * (size.width - size.height);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & size, radius),
-      Paint()..color = track,
-    );
-    final day = Rect.fromLTRB(
-      x(bar.low),
-      0,
-      x(bar.high) + size.height,
-      size.height,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(day, radius),
-      Paint()
-        ..shader = LinearGradient(
-          colors: [
-            for (var i = 0; i <= 4; i++)
-              temperatureColor(bar.low + (bar.high - bar.low) * i / 4),
-          ],
-        ).createShader(day),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_TemperatureBarPainter old) =>
-      old.bar.low != bar.low ||
-      old.bar.high != bar.high ||
-      old.bar.range != bar.range ||
-      old.track != track;
 }

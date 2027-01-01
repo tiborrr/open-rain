@@ -756,6 +756,14 @@
       }
     }
   },
+  "minimumShort": "min",
+  "@minimumShort": {
+    "description": "Short label at the lowest temperature of a day."
+  },
+  "maximumShort": "max",
+  "@maximumShort": {
+    "description": "Short label at the highest temperature of a day."
+  },
   "highAndLow": "High {high}, low {low}",
   "@highAndLow": {
     "description": "For screen readers: the temperatures of a day.",

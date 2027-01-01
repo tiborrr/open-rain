@@ -150,6 +150,8 @@
   "radarFrom": "Radarvorhersage von {time}",
   "radarImageMissing": "Kein Radarbild für diese Zeit",
   "dryThen": "Trocken {from}–{until}, dann {precipitation}",
+  "minimumShort": "min",
+  "maximumShort": "max",
   "highAndLow": "Höchstwert {high}, Tiefstwert {low}",
   "iceAlertTitle": "Glatteiswarnung",
   "iceAlertMessage": "Gefrierender Regen kann Straßen und Wege in den nächsten 2 Stunden glatt machen.",
