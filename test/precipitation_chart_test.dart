@@ -5,7 +5,6 @@ import 'package:flutter_weather/domain/models/radar_frame.dart';
 import 'package:flutter_weather/domain/models/weather_models.dart';
 import 'package:flutter_weather/l10n/l10n.dart';
 import 'package:flutter_weather/utils/radar_palette.dart';
-import 'package:flutter_weather/utils/rain_intensity_scale.dart';
 import 'package:flutter_weather/widgets/precipitation_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -169,24 +168,20 @@ void main() {
     expect(
       chart.duration,
       Duration.zero,
-      reason: 'an animation blurs the edges between the colours',
+      reason: 'an animation moves the colours away from their amount',
     );
     final fill =
         chart.data.lineBarsData.single.belowBarData.gradient! as LinearGradient;
-    double height(double mm) =>
-        RainIntensityScale.toChartY(mm) / RainIntensityScale.toChartY(5);
+    final plain = [for (final (_, color) in RadarPalette.light.legend) color];
+    expect(fill.colors.first, plain.first);
+    expect(fill.colors, containsAllInOrder(plain.take(3)));
     // Not the colours of 10 and 30 mm/h: it does not rain that hard.
-    expect(fill.colors, [
-      for (final (_, color) in RadarPalette.light.legend.take(4)) ...[
-        color,
-        color,
-      ],
-    ]);
-    expect(fill.stops, [
-      0.0,
-      for (final mm in [0.3, 1.0, 3.0]) ...[height(mm), height(mm)],
-      1.0,
-    ]);
+    expect(fill.colors, isNot(contains(plain[4])));
+    expect(fill.colors, isNot(contains(plain[5])));
+    // No hard edges: two colours never meet at one height.
+    for (final (i, stop) in fill.stops!.indexed.skip(1)) {
+      expect(stop, greaterThan(fill.stops![i - 1]));
+    }
   });
 
   testWidgets('advances chart window with time and drops past rain', (

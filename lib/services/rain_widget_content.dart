@@ -116,13 +116,11 @@ Map<String, Object?> rainWidgetContent({
             'color': palette.colorOf(level.minMmPerHour).toARGB32(),
           },
     ],
-    // The map's colours below the rain line, each from the height of the amount
-    // it starts at. The first starts at the baseline, so no gap is left there.
+    // The map's colours below the rain line, as in the app: a gradient from the
+    // baseline to the top of the chart.
     'colors': [
-      for (final (i, (from, color)) in palette.legend.indexed)
-        if (i == 0 ? 0.0 : RainIntensityScale.toChartY(from) / top
-            case final height when height < 1)
-          {'height': height, 'color': color.toARGB32()},
+      for (final (height, color) in palette.chartFill(top))
+        {'height': height, 'color': color.toARGB32()},
     ],
     'hours': [
       for (final i in ahead)
