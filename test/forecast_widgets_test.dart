@@ -196,10 +196,16 @@ void main() {
 
     await tester.tap(find.text('Today'));
     await tester.pump();
-    expect(find.text('8:45\u202fAM'), findsOneWidget);
-    expect(find.text('4:31\u202fPM'), findsOneWidget);
+    expect(find.text('8:45\u202fAM', findRichText: true), findsOneWidget);
+    expect(find.text('4:31\u202fPM', findRichText: true), findsOneWidget);
     expect(find.text('3 moderate', findRichText: true), findsOneWidget);
-    expect(find.text('7 h 46 min of daylight'), findsOneWidget);
+    expect(find.textContaining('7 h 46 min'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        'Sunrise 8:45\u202fAM\nSunset 4:31\u202fPM\n7 h 46 min of daylight',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('91%'), findsOneWidget);
     expect(find.text('Wind · SW'), findsOneWidget);
     expect(find.text('21 km/h', findRichText: true), findsOneWidget);

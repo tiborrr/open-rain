@@ -11,23 +11,19 @@ import '../utils/sun_path.dart';
 import 'sun_light.dart';
 import 'weather_tiles.dart';
 
-/// The way of the sun through a day, over a landscape in the light of now. When
+/// The way of the sun through today, over a landscape in the light of now. When
 /// it comes on the screen, the sun rises and goes to where it is.
 class SunTile extends StatelessWidget {
   const SunTile({
     super.key,
     required this.path,
     required this.utcOffset,
-    this.nowUtc,
-    this.isInset = false,
+    required this.nowUtc,
   });
 
   final SunPath path;
   final Duration utcOffset;
-
-  /// `null` for another day than today.
-  final DateTime? nowUtc;
-  final bool isInset;
+  final DateTime nowUtc;
 
   static final _softWhite = Colors.white.withValues(alpha: 0.92);
 
@@ -60,7 +56,6 @@ class SunTile extends StatelessWidget {
     );
 
     return TileSurface(
-      isInset: isInset,
       background: (seconds) => SunScenePainter(
         seconds,
         path: path,
@@ -74,7 +69,7 @@ class SunTile extends StatelessWidget {
           TileLabel(
             icon: Symbols.wb_twilight_rounded,
             color: _softWhite,
-            label: now != null && path.isUpAt(now)
+            label: path.isUpAt(now)
                 ? l10n.daylightLeft(length(path.sunset.difference(now)))
                 : l10n.daylightTotal(length(path.daylight)),
           ),
@@ -112,7 +107,7 @@ class SunScenePainter extends CustomPainter {
 
   final ValueListenable<double> seconds;
   final SunPath path;
-  final DateTime? now;
+  final DateTime now;
 
   /// How high the land is, with the times on it.
   final double ground;
@@ -153,9 +148,7 @@ class SunScenePainter extends CustomPainter {
 
   /// Where the sun is, from 0 to 1 by [SunPath.positionOf]. First it goes there,
   /// from sunrise or, before that, from midnight.
-  double? _sunAt(double time) {
-    final now = this.now;
-    if (now == null) return null;
+  double _sunAt(double time) {
     final at = path.positionOf(now);
     final from = at < _rise ? at : _rise;
     final part = Curves.easeInOutCubic.transform(
@@ -170,10 +163,7 @@ class SunScenePainter extends CustomPainter {
     final time = seconds.value;
     final horizon = size.height - ground;
     final sunAt = _sunAt(time);
-    // Another day is a picture of its middle.
-    final minutesUp = sunAt == null
-        ? 1440.0
-        : math.min(sunAt - _rise, _set - sunAt) * 1440;
+    final minutesUp = math.min(sunAt - _rise, _set - sunAt) * 1440;
     final sky = skyColors(minutesUp);
     canvas
       ..clipRect(page)
@@ -202,15 +192,15 @@ class SunScenePainter extends CustomPainter {
     );
 
     _arc(canvas, at, sunAt, 1 - 0.65 * dark);
-    if (sunAt != null) _sun(canvas, at(sunAt), minutesUp, time);
-    _land(canvas, size, horizon, sky, sunAt == null ? null : at(sunAt));
+    _sun(canvas, at(sunAt), minutesUp, time);
+    _land(canvas, size, horizon, sky, at(sunAt));
   }
 
   /// Dots for the way to go, and a line for the way the sun has gone.
   void _arc(
     Canvas canvas,
     Offset Function(double) at,
-    double? sunAt,
+    double sunAt,
     double light,
   ) {
     // It starts and ends behind the hills.
@@ -220,14 +210,14 @@ class SunScenePainter extends CustomPainter {
     const dots = 36;
     for (var i = 0; i <= dots; i++) {
       final position = start + (end - start) * i / dots;
-      if (sunAt != null && position < sunAt) continue;
+      if (position < sunAt) continue;
       canvas.drawCircle(
         at(position),
         1.3,
         Paint()..color = Colors.white.withValues(alpha: 0.6),
       );
     }
-    if (sunAt == null || sunAt <= _rise) return;
+    if (sunAt <= _rise) return;
     final until = math.min(sunAt, end);
     const steps = 60;
     final points = [
