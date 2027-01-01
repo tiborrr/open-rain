@@ -13,6 +13,7 @@ import '../utils/radar_palette.dart';
 import '../utils/rain_intensity_scale.dart';
 import '../utils/rain_outlook_text.dart';
 import '../utils/weather_units.dart';
+import 'radar_controls.dart';
 import 'section_header.dart';
 
 /// Layout and axis tuning for the precipitation chart timeline.
@@ -52,6 +53,10 @@ class PrecipitationChart extends StatelessWidget {
 
   final WeatherUnits units;
 
+  /// Whether the radar map is right below, on the same card. Without it the
+  /// chart is a card of its own, that has nothing to do with the radar.
+  final bool movesRadar;
+
   /// The headline of the dashboard, for screen readers.
   final String? outlookTitle;
 
@@ -64,6 +69,7 @@ class PrecipitationChart extends StatelessWidget {
     this.isRadarLoading = false,
     this.hasPointNowcast = true,
     this.outlookTitle,
+    this.movesRadar = true,
     this.units = WeatherUnits.metric,
   });
 
@@ -82,8 +88,9 @@ class PrecipitationChart extends StatelessWidget {
     return Container(
       decoration: AppTheme.card(
         context,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppTheme.borderRadius),
+        borderRadius: BorderRadius.vertical(
+          top: const Radius.circular(AppTheme.borderRadius),
+          bottom: Radius.circular(movesRadar ? 0 : AppTheme.borderRadius),
         ),
       ),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -98,6 +105,7 @@ class PrecipitationChart extends StatelessWidget {
               utcOffset: utcOffset,
               isRadarLoading: isRadarLoading,
               hasPointNowcast: hasPointNowcast,
+              movesRadar: movesRadar,
               // A flat line alone reads like missing data.
               isDry: outlook.kind == RainOutlookKind.dry && peak == 0,
             ),
@@ -106,6 +114,7 @@ class PrecipitationChart extends StatelessWidget {
           _ChartSemantics(
             forecast: forecast,
             controller: controller,
+            movesRadar: movesRadar,
             utcOffset: utcOffset,
             units: units,
             summary: l10n.chartSummary(
@@ -134,9 +143,11 @@ class PrecipitationChart extends StatelessWidget {
                   utcOffset: utcOffset,
                   peak: peak,
                   units: units,
+                  movesRadar: movesRadar,
                   canSeekRadar:
-                      hasPointNowcast ||
-                      controller.frames.any((f) => !f.isMeasured),
+                      movesRadar &&
+                      (hasPointNowcast ||
+                          controller.frames.any((f) => !f.isMeasured)),
                 ),
               ),
             ),
@@ -191,6 +202,7 @@ class _ChartHeader extends StatelessWidget {
     required this.utcOffset,
     required this.isRadarLoading,
     required this.hasPointNowcast,
+    required this.movesRadar,
     required this.isDry,
   });
 
@@ -198,6 +210,7 @@ class _ChartHeader extends StatelessWidget {
   final Duration utcOffset;
   final bool isRadarLoading;
   final bool hasPointNowcast;
+  final bool movesRadar;
   final bool isDry;
 
   @override
@@ -205,11 +218,16 @@ class _ChartHeader extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final hasRadar = controller.frames.isNotEmpty && controller.hasImages;
     final canSeekRadar =
-        hasRadar &&
+        movesRadar &&
+        controller.frames.isNotEmpty &&
+        controller.hasImages &&
         (hasPointNowcast || controller.frames.any((f) => !f.isMeasured));
-    final isWaiting = isRadarLoading && controller.frames.isEmpty;
+    // Without the map, only the rain at this place is worth waiting for.
+    final isWaiting =
+        isRadarLoading &&
+        controller.frames.isEmpty &&
+        (movesRadar || hasPointNowcast);
     // The chart moves the radar when the radar looks ahead too.
     final note = isWaiting
         ? (hasPointNowcast ? l10n.loadingPrecipitation : l10n.loadingRadar)
@@ -244,62 +262,11 @@ class _ChartHeader extends StatelessWidget {
             ],
           ),
         ),
-        // Not on the chart's line: the line would run through it, and it
-        // would cover "now".
-        if (controller.currentFrame case final frame? when hasRadar)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                ClockFormat.of(context).time(frame.time.add(utcOffset)),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: colors.primary,
-                ),
-              ),
-              // The heading needs the width when the text is large.
-              if (MediaQuery.textScalerOf(context).scale(10) <= 13)
-                Text(
-                  frame.isMeasured ? l10n.radarMeasured : l10n.radarForecast,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-            ],
-          ),
-        if (isWaiting)
-          IconButton(
-            tooltip: l10n.loadingRadar,
-            onPressed: null,
-            icon: SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: colors.primary,
-              ),
-            ),
-          )
-        else if (!controller.hasImages)
-          // As high as the button, or the chart would jump.
-          const SizedBox(height: kMinInteractiveDimension)
-        else
-          IconButton(
-            tooltip: controller.isPlaying ? l10n.pauseRadar : l10n.playRadar,
-            icon: controller.isWaiting
-                ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: colors.primary,
-                      semanticsLabel: l10n.loadingRadar,
-                    ),
-                  )
-                : Icon(controller.isPlaying ? Icons.pause : Icons.play_arrow),
-            color: colors.primary,
-            onPressed: hasRadar ? controller.togglePlay : null,
+        if (movesRadar)
+          RadarControls(
+            controller: controller,
+            utcOffset: utcOffset,
+            isRadarLoading: isRadarLoading,
           ),
       ],
     );
@@ -316,6 +283,7 @@ class _RainPlot extends StatelessWidget {
     required this.utcOffset,
     required this.peak,
     required this.units,
+    required this.movesRadar,
     required this.canSeekRadar,
   });
 
@@ -326,6 +294,7 @@ class _RainPlot extends StatelessWidget {
   final Duration utcOffset;
   final double peak;
   final WeatherUnits units;
+  final bool movesRadar;
   final bool canSeekRadar;
 
   static double axisHeight(BuildContext context) => MediaQuery.textScalerOf(
@@ -579,7 +548,8 @@ class _RainPlot extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final labelStyle = _labelStyle(context);
     // While the radar shows the present, the line of now is enough.
-    final frame = controller.hasImages && !controller.followsNow
+    final frame =
+        movesRadar && controller.hasImages && !controller.followsNow
         ? controller.currentFrame
         : null;
     // No label where the radar's line would run through it.
@@ -677,6 +647,7 @@ class _ChartSemantics extends StatelessWidget {
   const _ChartSemantics({
     required this.forecast,
     required this.controller,
+    required this.movesRadar,
     required this.utcOffset,
     required this.units,
     required this.summary,
@@ -685,6 +656,7 @@ class _ChartSemantics extends StatelessWidget {
 
   final MinutelyForecast forecast;
   final RadarController controller;
+  final bool movesRadar;
   final Duration utcOffset;
   final WeatherUnits units;
   final String summary;
@@ -696,7 +668,9 @@ class _ChartSemantics extends StatelessWidget {
       listenable: controller,
       child: child,
       builder: (context, child) {
-        if (controller.currentFrame == null || !controller.hasImages) {
+        if (!movesRadar ||
+            controller.currentFrame == null ||
+            !controller.hasImages) {
           return Semantics(
             label: summary,
             excludeSemantics: true,

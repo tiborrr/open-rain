@@ -6,9 +6,11 @@ import 'package:clock/clock.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/domain/models/dashboard_layout.dart';
 import 'package:flutter_weather/services/rain_notification_service.dart';
 import 'package:flutter_weather/widgets/forecast_widgets.dart';
 import 'package:flutter_weather/widgets/radar_map.dart';
+import 'package:flutter_weather/widgets/settings_dialog.dart';
 import 'package:flutter_weather/widgets/sky_images.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,11 +44,13 @@ void main() {
     ({double lat, double lon}) place = utrecht,
     String placeName = 'Utrecht',
     bool opensDay = false,
+    bool opensSettings = false,
+    DashboardLayout layout = const DashboardLayout(),
     bool highContrast = false,
     DateTime? at,
   }) {
     Future<void> show(WidgetTester tester) async {
-      setUpWholeApp(place: place, name: placeName);
+      setUpWholeApp(place: place, name: placeName, layout: layout);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(width, 844);
       tester.platformDispatcher.localesTestValue = [locale];
@@ -83,10 +87,20 @@ void main() {
         await tester.pump();
       }
 
+      if (opensSettings) {
+        await tester.tap(find.byIcon(Icons.settings_outlined));
+        await runFor(tester, const Duration(seconds: 1));
+      }
+
       // Tall enough for the whole page, so nothing needs scrolling.
       if (find.byType(Scrollable).evaluate().isNotEmpty) {
         final page = tester.state<ScrollableState>(
-          find.byType(Scrollable).first,
+          opensSettings
+              ? find.descendant(
+                  of: find.byType(SettingsDialog),
+                  matching: find.byType(Scrollable),
+                )
+              : find.byType(Scrollable).first,
         );
         tester.view.physicalSize = Size(
           width,
@@ -110,7 +124,10 @@ void main() {
         await file.writeAsBytes(png!.buffer.asUint8List());
       });
 
-      if (weather != CannedWeather.offline) expectNoOverlap(tester);
+      // The settings lie over the dashboard.
+      if (weather != CannedWeather.offline && !opensSettings) {
+        expectNoOverlap(tester);
+      }
       await closeWholeApp(tester);
     }
 
@@ -190,6 +207,41 @@ void main() {
     locale: const Locale('nl'),
     opensDay: true,
   );
+  // The map and the chart apart, and some parts hidden.
+  for (final (name, width) in [('rearranged', 390.0), ('rearranged_wide', 1000.0)]) {
+    screen(
+      name,
+      CannedWeather.rain,
+      until: radar,
+      width: width,
+      layout: const DashboardLayout(
+        order: [
+          DashboardSection.radarMap,
+          DashboardSection.sun,
+          DashboardSection.airQuality,
+          DashboardSection.daily,
+          DashboardSection.rainChart,
+          DashboardSection.conditions,
+          DashboardSection.hourly,
+        ],
+        hidden: {DashboardSection.conditions},
+      ),
+    );
+  }
+  for (final (name, locale, textScale) in [
+    ('settings', const Locale('en'), 1.0),
+    ('settings_german_large_text', const Locale('de'), 2.0),
+  ]) {
+    screen(
+      name,
+      CannedWeather.rain,
+      until: radar,
+      locale: locale,
+      textScale: textScale,
+      opensSettings: true,
+      layout: const DashboardLayout(hidden: {DashboardSection.sun}),
+    );
+  }
   screen(
     'london_rain',
     CannedWeather.rain,

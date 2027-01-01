@@ -756,6 +756,14 @@
       }
     }
   },
+  "minimumShort": "min",
+  "@minimumShort": {
+    "description": "Short label at the lowest temperature of a day."
+  },
+  "maximumShort": "max",
+  "@maximumShort": {
+    "description": "Short label at the highest temperature of a day."
+  },
   "highAndLow": "High {high}, low {low}",
   "@highAndLow": {
     "description": "For screen readers: the temperatures of a day.",
@@ -1255,5 +1263,49 @@
         "type": "int"
       }
     }
+  },
+  "radarHeading": "RAIN RADAR",
+  "@radarHeading": {
+    "description": "Heading of the radar map when it is not below the rain chart, in capitals."
+  },
+  "settingsDashboardHeading": "WEATHER PAGE",
+  "@settingsDashboardHeading": {
+    "description": "Settings: uppercase heading above the parts of the page that the user can hide and move."
+  },
+  "settingsDashboardNote": "Turn off what you don't need, and drag to change the order. The rain in words and weather warnings are always at the top.",
+  "@settingsDashboardNote": {
+    "description": "Settings: short note below the parts of the page that the user can hide and move."
+  },
+  "settingsDashboardReset": "Restore the original page",
+  "@settingsDashboardReset": {
+    "description": "Settings: button that shows every part of the page again, in the original order."
+  },
+  "sectionRainChart": "Rain chart",
+  "@sectionRainChart": {
+    "description": "Settings: name of the rain chart for the next two hours."
+  },
+  "sectionRadarMap": "Radar map",
+  "@sectionRadarMap": {
+    "description": "Settings: name of the map with the rain radar."
+  },
+  "sectionHourly": "Next 24 hours",
+  "@sectionHourly": {
+    "description": "Settings: name of the hourly forecast."
+  },
+  "sectionDaily": "14-day outlook",
+  "@sectionDaily": {
+    "description": "Settings: name of the daily forecast."
+  },
+  "sectionConditions": "Current conditions",
+  "@sectionConditions": {
+    "description": "Settings: name of the tiles with the current conditions."
+  },
+  "sectionAirQuality": "Air quality",
+  "@sectionAirQuality": {
+    "description": "Settings: name of the air quality card."
+  },
+  "sectionSun": "Sunrise and sunset",
+  "@sectionSun": {
+    "description": "Settings: name of the card with the sun."
   }
 }

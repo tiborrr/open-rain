@@ -150,6 +150,8 @@
   "radarFrom": "Prévision radar de {time}",
   "radarImageMissing": "Pas d'image radar pour cette heure",
   "dryThen": "Sec {from}–{until}, puis {precipitation}",
+  "minimumShort": "min",
+  "maximumShort": "max",
   "highAndLow": "Maximum {high}, minimum {low}",
   "iceAlertTitle": "Alerte verglas",
   "iceAlertMessage": "La pluie verglaçante peut rendre les routes et les chemins glissants dans les 2 prochaines heures.",
@@ -231,5 +233,16 @@
   "dewPoint": "Point de rosée {temperature}°",
   "daylightLeft": "Encore {time} de jour",
   "daylightTotal": "{time} de jour",
-  "hoursAndMinutes": "{hours, plural, =0{} other{{hours} h }}{minutes} min"
+  "hoursAndMinutes": "{hours, plural, =0{} other{{hours} h }}{minutes} min",
+  "radarHeading": "RADAR DE PLUIE",
+  "settingsDashboardHeading": "PAGE MÉTÉO",
+  "settingsDashboardNote": "Désactivez ce dont vous n’avez pas besoin et faites glisser pour changer l’ordre. La pluie en mots et les alertes météo restent toujours en haut.",
+  "settingsDashboardReset": "Rétablir la page d’origine",
+  "sectionRainChart": "Graphique de pluie",
+  "sectionRadarMap": "Carte radar",
+  "sectionHourly": "Prochaines 24 heures",
+  "sectionDaily": "Prévisions sur 14 jours",
+  "sectionConditions": "Conditions actuelles",
+  "sectionAirQuality": "Qualité de l’air",
+  "sectionSun": "Lever et coucher du soleil"
 }

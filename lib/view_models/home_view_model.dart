@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../constants/knmi_radar_constants.dart';
 import '../data/repositories/settings_repository.dart';
+import '../domain/models/dashboard_layout.dart';
 import '../domain/models/precipitation_nowcast.dart';
 import '../domain/models/radar_frame.dart';
 import '../domain/models/weather_models.dart';
@@ -114,6 +115,7 @@ class HomeViewModel extends ChangeNotifier {
   WeatherUnits _units = WeatherUnits.forLocale(
     PlatformDispatcher.instance.locale,
   );
+  DashboardLayout _dashboardLayout = const DashboardLayout();
   LocationSelection? _manualLocation;
 
   /// Set by [refresh] so the *next* dashboard load bypasses the radar cache.
@@ -153,6 +155,9 @@ class HomeViewModel extends ChangeNotifier {
 
   bool get useGps => _useGps;
   WeatherUnits get units => _units;
+
+  /// What the dashboard shows, and in what order.
+  DashboardLayout get dashboardLayout => _dashboardLayout;
 
   /// True at the first start: the app explains why it wants the location, and
   /// the user picks between that and a city. There is no weather yet.
@@ -230,6 +235,12 @@ class HomeViewModel extends ChangeNotifier {
         await _onWeather?.call(weather);
       }
     });
+  }
+
+  Future<void> setDashboardLayout(DashboardLayout layout) {
+    _dashboardLayout = layout;
+    notifyListeners();
+    return _save(() => _settingsRepository.saveDashboardLayout(layout));
   }
 
   /// Loads again soon when there is no weather, or no radar where there should
@@ -371,7 +382,9 @@ class HomeViewModel extends ChangeNotifier {
     final place = await _settingsRepository.getSelectedPlace();
     final recent = await _settingsRepository.getRecentPlaces();
     final useImperial = await _settingsRepository.getUseImperialUnits();
+    final layout = await _settingsRepository.getDashboardLayout();
     if (_disposed) return;
+    _dashboardLayout = layout;
     if (useImperial != null) {
       _units = useImperial ? WeatherUnits.imperial : WeatherUnits.metric;
     }
