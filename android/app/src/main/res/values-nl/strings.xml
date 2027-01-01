@@ -11,5 +11,6 @@
     <string name="widget_preview_detail">Droog vanaf ongeveer 15:55</string>
     <string name="widget_background">Achtergrond</string>
     <string name="widget_background_none">Geen</string>
+    <string name="widget_shadow">Schaduw</string>
     <string name="widget_settings_done">Klaar</string>
 </resources>

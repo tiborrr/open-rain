@@ -11,5 +11,6 @@
     <string name="widget_preview_detail">Sec à partir de 15:55 environ</string>
     <string name="widget_background">Arrière-plan</string>
     <string name="widget_background_none">Aucun</string>
+    <string name="widget_shadow">Ombre</string>
     <string name="widget_settings_done">OK</string>
 </resources>

@@ -1,6 +1,9 @@
+import 'dart:ui' show Brightness;
+
 import '../domain/models/weather_models.dart';
 import '../l10n/l10n.dart';
 import '../utils/clock_format.dart';
+import '../utils/radar_palette.dart';
 import '../utils/rain_intensity_scale.dart';
 import '../utils/rain_outlook_text.dart';
 import '../utils/weather_units.dart';
@@ -77,6 +80,8 @@ Map<String, Object?> rainWidgetContent({
         minutely.precipitation[i] > peak ? minutely.precipitation[i] : peak,
   );
   final top = RainIntensityScale.maxChartY(peak);
+  // The widget's texts are white, as on the dark map.
+  final palette = RadarPalette.of(Brightness.dark);
   final updated = minutely.issuedAt ?? weather.updatedAt;
   return {
     'place': placeName ?? l10n.currentLocation,
@@ -108,7 +113,16 @@ Map<String, Object?> rainWidgetContent({
               RainIntensity.moderate => l10n.rainModerate,
               RainIntensity.heavy => l10n.rainHeavy,
             },
+            'color': palette.colorOf(level.minMmPerHour).toARGB32(),
           },
+    ],
+    // The map's colours below the rain line, each from the height of the amount
+    // it starts at. The first starts at the baseline, so no gap is left there.
+    'colors': [
+      for (final (i, (from, color)) in palette.legend.indexed)
+        if (i == 0 ? 0.0 : RainIntensityScale.toChartY(from) / top
+            case final height when height < 1)
+          {'height': height, 'color': color.toARGB32()},
     ],
     'hours': [
       for (final i in ahead)

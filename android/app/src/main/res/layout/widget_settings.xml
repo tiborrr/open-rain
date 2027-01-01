@@ -30,6 +30,17 @@
         android:layout_marginTop="8dp"
         android:max="10" />
 
+    <Switch
+        android:id="@+id/widget_settings_shadow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="8dp"
+        android:minHeight="48dp"
+        android:text="@string/widget_shadow"
+        android:textAppearance="?android:attr/textAppearanceLarge"
+        android:textColor="?android:attr/textColorPrimary" />
+
     <Button
         android:id="@+id/widget_settings_done"
         style="?android:attr/borderlessButtonStyle"

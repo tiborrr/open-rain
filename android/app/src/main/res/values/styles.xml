@@ -36,4 +36,11 @@
         <item name="android:backgroundDimEnabled">false</item>
         <item name="android:colorAccent">@color/widget_settings_accent</item>
     </style>
+    <!-- For the home screen widget, see rain_widget.xml. -->
+    <style name="WidgetShadow" parent="">
+        <item name="widgetShadowColor">@color/widget_shadow</item>
+    </style>
+    <style name="WidgetNoShadow" parent="">
+        <item name="widgetShadowColor">@android:color/transparent</item>
+    </style>
 </resources>
