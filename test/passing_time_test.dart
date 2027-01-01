@@ -129,7 +129,9 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
   // Nobody walks in the rain with a closed umbrella.
   expect(
     find.byType(OpenUmbrella),
-    sky.falling == null || sky.falling == PrecipitationType.snow
+    sky.falling == null ||
+            sky.hasOnlyDrops ||
+            sky.falling == PrecipitationType.snow
         ? findsNothing
         : findsOne,
   );
@@ -190,9 +192,21 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
   );
 
   expect(
-    sky.falling != null,
+    sky.falling != null && !sky.hasOnlyDrops,
     headline.endsWith(' now') && !headline.contains('drops'),
     reason: 'rain or snow in the sky, but "$headline", $when',
+  );
+
+  // What the chart shows at "now" also falls in the sky, if only a few drops.
+  final mmNow = tester
+      .widget<RainOutlookCard>(find.byType(RainOutlookCard))
+      .weather
+      .minutely
+      .intensityAt(clock.now().toUtc());
+  expect(
+    sky.falling != null,
+    (mmNow ?? 0) >= RainIntensity.dropsMinMmPerHour,
+    reason: '$mmNow mm/h now, $when',
   );
 
   if (texts.contains(l10n.noRainExpected)) {

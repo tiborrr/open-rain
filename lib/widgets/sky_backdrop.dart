@@ -139,8 +139,8 @@ class _SkyPainter extends CustomPainter {
     if (isSnow || falling == PrecipitationType.ice) {
       _snow(canvas, size, art, time, share: share);
     }
-    // The ground. Snow lies on top of ice.
-    if (isSnow) {
+    // The ground. Snow lies on top of ice, but a few flakes do not stay.
+    if (isSnow && !scene.hasOnlyDrops) {
       paintLyingSnow(
         canvas,
         size,
@@ -158,6 +158,7 @@ class _SkyPainter extends CustomPainter {
         size,
         time,
         intensity: scene.intensity,
+        hasOnlyDrops: scene.hasOnlyDrops,
         share: share,
         slant: scene.slant,
       );
@@ -245,7 +246,7 @@ class _SkyPainter extends CustomPainter {
 
   /// The shade and the light of the clouds, single ones or a grey deck.
   (Color, Color) _cloudColors({required bool isDeck}) {
-    final isWet = scene.falling != null;
+    final isWet = scene.falling != null && !scene.hasOnlyDrops;
     return switch (scene.light) {
       SkyLight.day when !isDeck => const (Color(0xFF7B92B0), Colors.white),
       SkyLight.day when isWet => const (Color(0xFF36465A), Color(0xFF9DACBC)),
@@ -312,7 +313,7 @@ class _SkyPainter extends CustomPainter {
           (back, art.height * 0.95, drift * 0.3 + 300, tint(1)),
           (middle, art.height * 0.9, drift * 0.6 + 120, tint(0.5)),
           (front, art.height * 0.92, drift, tint(0)),
-          if (scene.falling != null)
+          if (scene.falling != null && !scene.hasOnlyDrops)
             (images.scud, art.height, drift * 1.7 + 60, tint(0.35, 0.75)),
         ]);
       case SkyCover.fog:
@@ -449,6 +450,7 @@ class _SkyPainter extends CustomPainter {
 
   /// How many flakes there are.
   double get _perArea => switch (scene.intensity) {
+    _ when scene.hasOnlyDrops => 0.25,
     RainIntensity.light => 1.0,
     RainIntensity.moderate => 1.9,
     RainIntensity.heavy => 3.2,
@@ -457,6 +459,7 @@ class _SkyPainter extends CustomPainter {
   /// How many drops there are, and how big they are: most rain is fine and calm,
   /// and only a downpour is full of long streaks.
   (double, double) get _rainStrength => switch (scene.intensity) {
+    _ when scene.hasOnlyDrops => (0.28, 0.75),
     RainIntensity.light => (0.55, 0.75),
     RainIntensity.moderate => (1.0, 0.85),
     RainIntensity.heavy => (2.6, 1.1),

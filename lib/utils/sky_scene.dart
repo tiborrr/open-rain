@@ -22,6 +22,7 @@ class SkyScene {
     required this.light,
     this.cover,
     this.falling,
+    this.hasOnlyDrops = false,
     this.intensity = RainIntensity.light,
     this.hasThunder = false,
     this.isFreezing = false,
@@ -32,11 +33,10 @@ class SkyScene {
   });
 
   /// The picture never says something else than the headline: it rains or snows
-  /// in it exactly when [outlook] says so.
+  /// in it exactly when [outlook] says so, and a few drops are only a few.
   factory SkyScene.from(
     WeatherData weather, {
     required RainOutlook outlook,
-    required PrecipitationType type,
     required DateTime nowUtc,
   }) {
     final code = weather.codeNow(nowUtc);
@@ -56,7 +56,11 @@ class SkyScene {
               45 || 48 => SkyCover.fog,
               _ => SkyCover.overcast,
             },
-      falling: isCurrent && isRaining ? type : null,
+      // Not what the headline is about: that can be rain later.
+      falling: isCurrent && (isRaining || outlook.hasDropsNow)
+          ? weather.typeAt(nowUtc)
+          : null,
+      hasOnlyDrops: isCurrent && outlook.hasDropsNow,
       intensity: outlook.intensityNow ?? RainIntensity.light,
       hasThunder: isRaining && code >= 95,
       // As the card shows it: 0° is freezing.
@@ -101,6 +105,9 @@ class SkyScene {
 
   /// What falls right now, or `null` when it is dry.
   final PrecipitationType? falling;
+
+  /// Too little of [falling] to call it rain or snow.
+  final bool hasOnlyDrops;
   final RainIntensity intensity;
   final bool hasThunder;
 
@@ -156,6 +163,7 @@ class SkyScene {
       other.light == light &&
       other.cover == cover &&
       other.falling == falling &&
+      other.hasOnlyDrops == hasOnlyDrops &&
       other.intensity == intensity &&
       other.hasThunder == hasThunder &&
       other.isFreezing == isFreezing &&
@@ -169,6 +177,7 @@ class SkyScene {
     light,
     cover,
     falling,
+    hasOnlyDrops,
     intensity,
     hasThunder,
     isFreezing,

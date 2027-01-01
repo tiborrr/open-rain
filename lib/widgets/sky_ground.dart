@@ -21,11 +21,13 @@ void paintSplashes(
   Size size,
   double time, {
   required RainIntensity intensity,
+  required bool hasOnlyDrops,
   required double share,
   required double slant,
 }) {
   // How many there are for each pixel, how big they are and how bright.
   final (amount, big, bright) = switch (intensity) {
+    _ when hasOnlyDrops => (0.018, 0.6, 0.6),
     RainIntensity.light => (0.03, 0.65, 0.6),
     RainIntensity.moderate => (0.055, 0.75, 0.7),
     RainIntensity.heavy => (0.15, 1.05, 0.95),

@@ -32,6 +32,7 @@ class RainOutlook {
     this.peakAt,
     this.next,
     this.dropsStart,
+    this.hasDropsNow = false,
     this.hasDropsAfter = false,
   });
 
@@ -68,6 +69,9 @@ class RainOutlook {
 
   /// When a few drops start to fall (UTC), well before the rain at [start].
   final DateTime? dropsStart;
+
+  /// Whether a few drops fall right now, and no rain.
+  final bool hasDropsNow;
 
   /// Whether it stays a little wet after [end], until [next] or the [horizon].
   final bool hasDropsAfter;
@@ -109,6 +113,10 @@ class RainOutlook {
         RainIntensity.isRain(forecast.precipitation[i]);
     bool hasDrops(int i) =>
         forecast.precipitation[i] >= RainIntensity.dropsMinMmPerHour;
+    final hasDropsNow =
+        !forecast.times[ahead.first].isAfter(nowUtc) &&
+        hasDrops(ahead.first) &&
+        !isWet(ahead.first);
     final first = ahead.where(isWet).firstOrNull;
     if (first == null) {
       final drops = ahead.where(hasDrops).firstOrNull;
@@ -116,6 +124,7 @@ class RainOutlook {
         kind: drops == null ? RainOutlookKind.dry : RainOutlookKind.drops,
         start: drops == null ? null : forecast.times[drops],
         horizon: horizon,
+        hasDropsNow: hasDropsNow,
       );
     }
 
@@ -171,6 +180,7 @@ class RainOutlook {
               intensity: RainIntensity.of(next!.peak),
             ),
       dropsStart: dropsStart,
+      hasDropsNow: hasDropsNow,
       // A break counts as dry when most of it is.
       hasDropsAfter: nextWet == null
           ? hasLongTail

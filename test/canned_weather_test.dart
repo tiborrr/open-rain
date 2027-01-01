@@ -62,6 +62,11 @@ void main() {
           CannedWeather.steadyRain: (RainOutlookKind.rainNow, null, true),
           CannedWeather.drizzle: (RainOutlookKind.rainNow, null, true),
           CannedWeather.drops: (RainOutlookKind.drops, null, true),
+          CannedWeather.dropsThenRain: (
+            RainOutlookKind.rainLater,
+            null,
+            true,
+          ),
           CannedWeather.showers: (RainOutlookKind.rainNow, null, true),
           CannedWeather.downpour: (
             RainOutlookKind.rainLater,
