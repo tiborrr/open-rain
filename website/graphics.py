@@ -27,9 +27,10 @@ IMG = ROOT / "static" / "img"
 CHROME = (shutil.which("google-chrome") or shutil.which("chromium")
           or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 
-# Where the widget and the notification are on the 1080 x 2424 screenshots. The
-# widget has no background, so its picture is a piece of the wallpaper.
-CARDS = {"widget": ((40, 225, 1040, 1000), 64), "alert": ((42, 585, 1038, 893), 76)}
+# Where the widget and the notification are on the 1080 x 2424 screenshots, and
+# how round their corners are. The widget has no background, so its picture is a
+# piece of the wallpaper.
+CARDS = {"widget": ((40, 150, 1040, 925), 64), "alert": ((42, 646, 1038, 913), 73)}
 
 STORE_SHOTS = ["main", "map", "alert", "widget", "forecast", "dark"]
 DARK = {"nl": "Ook in het donker goed te lezen", "en": "Easy to read in the dark too",
