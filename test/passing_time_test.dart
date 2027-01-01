@@ -125,6 +125,13 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
     find.byType(CurrentConditionsCard),
   );
   final sky = tester.widget<SkyBackdrop>(find.byType(SkyBackdrop)).scene;
+  // Nobody walks in the rain with a closed umbrella.
+  expect(
+    find.byType(OpenUmbrella),
+    sky.falling == null || sky.falling == PrecipitationType.snow
+        ? findsNothing
+        : findsOne,
+  );
   final texts = [
     for (final text in tester.widgetList<Text>(find.byType(Text))) ?text.data,
     for (final glyph in tester.widgetList<WeatherGlyph>(

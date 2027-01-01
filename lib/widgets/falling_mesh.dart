@@ -4,6 +4,11 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
+/// Where drop [i] lands the [turn]th time, from 0 to 1: somewhere else each time,
+/// and spread. Few drops that are only random often land in one place.
+double landingPlace(int i, int turn, math.Random random) =>
+    (i * 0.4142 + turn * 0.618 + 0.25 * random.nextDouble()) % 1;
+
 /// Many drops and flakes that are drawn at once. Each has soft edges, which a
 /// line or a dot does not: that is what makes them look like water and snow.
 class FallingMesh {
