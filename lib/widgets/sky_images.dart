@@ -7,8 +7,8 @@ import 'package:flutter/services.dart';
 class SkyImages {
   const SkyImages._({
     required this.clouds,
-    required this.nearDeck,
-    required this.farDeck,
+    required this.decks,
+    required this.scud,
     required this.fog,
     required this.moon,
   });
@@ -17,8 +17,12 @@ class SkyImages {
 
   /// These and [fog] go on without an end: the right side fits the left one.
   /// Outside their [border], that repeats a little of the other side.
-  final ui.Image nearDeck;
-  final ui.Image farDeck;
+  ///
+  /// From the back, which fills the sky, to the front. The others have gaps.
+  final List<ui.Image> decks;
+
+  /// Shreds that hang below the decks when it rains.
+  final ui.Image scud;
   final ui.Image fog;
 
   /// The near side, full, with the north up.
@@ -57,6 +61,8 @@ class SkyImages {
         'cumulus3',
         'deck1',
         'deck2',
+        'deck3',
+        'scud',
         'fog',
         'moon',
       ])
@@ -64,10 +70,10 @@ class SkyImages {
     ]);
     return loaded = SkyImages._(
       clouds: images.sublist(0, 3),
-      nearDeck: images[3],
-      farDeck: images[4],
-      fog: images[5],
-      moon: images[6],
+      decks: images.sublist(3, 6),
+      scud: images[6],
+      fog: images[7],
+      moon: images[8],
     );
   }
 }
