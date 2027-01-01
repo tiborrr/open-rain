@@ -379,6 +379,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         path: today.sunPath!,
         utcOffset: weather.utcOffset,
         nowUtc: now,
+        isSouthern: weather.current.lat < 0,
       ),
     };
 

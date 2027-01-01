@@ -10,6 +10,7 @@ import '../utils/rain_intensity_scale.dart';
 import '../utils/sky_scene.dart';
 import 'falling_mesh.dart';
 import 'living_background.dart';
+import 'moon_light.dart';
 import 'sky_images.dart';
 import 'sun_light.dart';
 
@@ -160,87 +161,17 @@ class _SkyPainter extends CustomPainter {
     );
   }
 
-  /// As the sun lights it: soft where day and night meet on it.
-  void _moon(Canvas canvas, Rect art, ui.Image image) {
-    final radius = art.height * 0.18;
-    final phase = scene.moonPhase;
-    // A thin moon gives little light.
-    final light = 0.5 - 0.5 * math.cos(2 * math.pi * phase);
-    final disc = Rect.fromCircle(center: Offset.zero, radius: radius);
-    canvas
-      ..save()
-      ..translate(art.left + art.width * 0.62, art.height * 0.42);
-    // In the south everybody sees it upside down.
-    if (scene.isSouthern) canvas.rotate(math.pi);
+  void _moon(Canvas canvas, Rect art, ui.Image image) => paintMoon(
+    canvas,
+    Offset(art.left + art.width * 0.62, art.height * 0.42),
+    radius: art.height * 0.18,
+    phase: scene.moonPhase,
+    isSouthern: scene.isSouthern,
+    image: image,
     // No stars in front of the dark side: that is only as dark as the sky.
-    canvas.drawCircle(
-      Offset.zero,
-      radius - 0.5,
-      Paint()..color = Color.lerp(scene.colors.first, scene.colors.last, 0.25)!,
-    );
-    canvas.drawCircle(
-      Offset.zero,
-      radius * 3.6,
-      Paint()
-        ..blendMode = BlendMode.screen
-        ..shader = ui.Gradient.radial(
-          Offset.zero,
-          radius * 3.6,
-          [
-            Color.fromRGBO(196, 212, 255, 0.1 + 0.3 * light),
-            Color.fromRGBO(170, 192, 255, 0.03 + 0.09 * light),
-            const Color.fromRGBO(160, 184, 255, 0),
-          ],
-          const [0.2, 0.5, 1],
-        ),
-    );
-
-    void draw(double brightness, double opacity) => canvas.drawImageRect(
-      image,
-      Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
-      disc,
-      Paint()
-        ..filterQuality = FilterQuality.medium
-        ..colorFilter = ColorFilter.matrix([
-          for (final channel in const [0, 1, 2]) ...[
-            for (var i = 0; i < 5; i++) i == channel ? brightness : 0.0,
-          ],
-          0, 0, 0, opacity, 0, //
-        ]),
-    );
-
-    // The dark side gets a little light from the earth.
-    draw(0.9, 0.1);
-
-    final side = phase < 0.5 ? 1.0 : -1.0;
-    final inner = math.cos(2 * math.pi * phase);
-    const steps = 32;
-    final lit = Path()
-      ..addPolygon([
-        // Far outside the disc, so only the inner side is soft.
-        for (var i = 0; i <= steps; i++)
-          Offset.fromDirection(
-            (i / steps - 0.5) * math.pi,
-            radius * 1.6,
-          ).scale(side, 1),
-        for (var i = steps; i >= 0; i--)
-          Offset(
-            side * inner * radius * math.sin(math.pi * i / steps),
-            -radius * math.cos(math.pi * i / steps),
-          ),
-      ], true);
-    canvas.saveLayer(disc, Paint());
-    draw(1.12, 1);
-    canvas
-      ..saveLayer(disc, Paint()..blendMode = BlendMode.dstIn)
-      ..drawPath(
-        lit,
-        Paint()..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * 0.09),
-      )
-      ..restore()
-      ..restore()
-      ..restore();
-  }
+    dark: Color.lerp(scene.colors.first, scene.colors.last, 0.25)!,
+    hasGlow: true,
+  );
 
   void _stars(Canvas canvas, Size size, double time) {
     // The same stars every time.

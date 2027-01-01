@@ -21,7 +21,7 @@ A Flutter weather app focused on precipitation, featuring an animated radar map 
 - **Official weather warnings** for the Netherlands (KNMI) and the United Kingdom (Met Office & Environment Agency) via EUMETNET MeteoAlarm, plus local severe weather alerts for freezing rain, thunderstorms, heavy rain and heat
 - **Home screen widget** (Android): when it will rain and how warm it is, with a small chart, without opening the app. Its text changes by itself when the rain starts or stops. Hold it to give it a background, as opaque as you like, or to turn off the shadow behind its text. Add it from the settings, or from the home screen's own list of widgets
 - **Rain alerts**: a notification shortly before it rains (usually 15 to 30 minutes), based on KNMI's radar, or on Open-Meteo where the radar has no answer. The alerts are for your last known location (it moves along while the app is open), or stay at a city you choose. You can turn them off for the night. The app asks for permission only after you turn them on. **iOS & Android:** periodic background checks (subject to OS scheduling). **Web:** checks while the tab is open
-- **Current conditions**: temperature, feels-like, wind, gusts, rain intensity, humidity, UV index, sunrise and sunset
+- **Current conditions**: temperature, feels-like, wind, gusts, rain intensity, humidity, UV index, sunrise and sunset, and the phase of the moon with the dates of the next new, half and full moon
 - **Hourly and 14-day forecast** with the chance and amount of rain. Tap a day for its night, morning, afternoon and evening, wind, humidity, UV index, sunrise and sunset
 - **Air quality index** (European AQI, PM2.5, ozone)
 - **Your location or any city**, with recent places

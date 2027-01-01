@@ -8,22 +8,28 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/l10n.dart';
 import '../utils/clock_format.dart';
 import '../utils/sun_path.dart';
+import 'moon_phases.dart';
 import 'sun_light.dart';
 import 'weather_tiles.dart';
 
 /// The way of the sun through today, over a landscape in the light of now. When
-/// it comes on the screen, the sun rises and goes to where it is.
+/// it comes on the screen, the sun rises and goes to where it is. The phases of
+/// the moon are on the ground: in the sky the summer sun needs the room.
 class SunTile extends StatelessWidget {
   const SunTile({
     super.key,
     required this.path,
     required this.utcOffset,
     required this.nowUtc,
+    this.isSouthern = false,
   });
 
   final SunPath path;
   final Duration utcOffset;
   final DateTime nowUtc;
+
+  /// There the moon is lit from the other side.
+  final bool isSouthern;
 
   static final _softWhite = Colors.white.withValues(alpha: 0.92);
 
@@ -60,7 +66,10 @@ class SunTile extends StatelessWidget {
         seconds,
         path: path,
         now: now,
-        ground: 34 + 44 * scale * (isStacked ? 2 : 1),
+        ground:
+            34 +
+            44 * scale * (isStacked ? 2 : 1) +
+            MoonPhases.heightOf(context),
       ),
       child: Column(
         // Next to a higher card the times stay on the ground.
@@ -74,22 +83,37 @@ class SunTile extends StatelessWidget {
                 : l10n.daylightTotal(length(path.daylight)),
           ),
           const SizedBox(height: 118),
-          SizedBox(
-            width: double.infinity,
-            child: Flex(
-              direction: isStacked ? Axis.vertical : Axis.horizontal,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: isStacked ? MainAxisSize.min : MainAxisSize.max,
-              children: [
-                time(l10n.sunriseLabel, path.sunrise, CrossAxisAlignment.start),
-                time(
-                  l10n.sunsetLabel,
-                  path.sunset,
-                  isStacked ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+          Column(
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: Flex(
+                  direction: isStacked ? Axis.vertical : Axis.horizontal,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: isStacked ? MainAxisSize.min : MainAxisSize.max,
+                  children: [
+                    time(
+                      l10n.sunriseLabel,
+                      path.sunrise,
+                      CrossAxisAlignment.start,
+                    ),
+                    time(
+                      l10n.sunsetLabel,
+                      path.sunset,
+                      isStacked
+                          ? CrossAxisAlignment.start
+                          : CrossAxisAlignment.end,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              MoonPhases(
+                nowUtc: now,
+                utcOffset: utcOffset,
+                isSouthern: isSouthern,
+              ),
+            ],
           ),
         ],
       ),

@@ -248,5 +248,9 @@
   "sectionDaily": "14-daagse verwachting",
   "sectionConditions": "Het weer op dit moment",
   "sectionAirQuality": "Luchtkwaliteit",
-  "sectionSun": "Zonsopkomst en zonsondergang"
+  "sectionSun": "Zon en maan",
+  "moonNew": "Nieuw",
+  "moonHalf": "Half",
+  "moonFull": "Vol",
+  "moonPhases": "Maan: {phases}"
 }

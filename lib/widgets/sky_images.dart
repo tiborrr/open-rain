@@ -29,8 +29,17 @@ class SkyImages {
   /// `null` until [load] is ready.
   static SkyImages? loaded;
 
-  static Future<SkyImages> load() async {
-    if (loaded case final ready?) return ready;
+  static Future<SkyImages>? _loading;
+
+  /// Several widgets may ask at once: they get the same images. After a failure
+  /// the next one tries again.
+  static Future<SkyImages> load() =>
+      _loading ??= _load().onError((Object error, StackTrace stack) {
+        _loading = null;
+        Error.throwWithStackTrace(error, stack);
+      });
+
+  static Future<SkyImages> _load() async {
     Future<ui.Image> image(String name) async {
       // Not ImmutableBuffer.fromAsset: that does not work on the web.
       final data = await rootBundle.load('assets/images/sky/$name.webp');

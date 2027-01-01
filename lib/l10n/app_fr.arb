@@ -248,5 +248,9 @@
   "sectionDaily": "Prévisions sur 14 jours",
   "sectionConditions": "Conditions actuelles",
   "sectionAirQuality": "Qualité de l’air",
-  "sectionSun": "Lever et coucher du soleil"
+  "sectionSun": "Soleil et lune",
+  "moonNew": "Nouvelle",
+  "moonHalf": "Demie",
+  "moonFull": "Pleine",
+  "moonPhases": "Lune : {phases}"
 }

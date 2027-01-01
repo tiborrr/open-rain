@@ -1320,8 +1320,29 @@
   "@sectionAirQuality": {
     "description": "Settings: name of the air quality card."
   },
-  "sectionSun": "Sunrise and sunset",
+  "sectionSun": "Sun and moon",
   "@sectionSun": {
-    "description": "Settings: name of the card with the sun."
+    "description": "Settings: name of the card with the sun and the phases of the moon."
+  },
+  "moonNew": "New",
+  "@moonNew": {
+    "description": "Above the date of the next new moon, under a picture of it. Short: a quarter of a phone wide."
+  },
+  "moonHalf": "Half",
+  "@moonHalf": {
+    "description": "Above the date of the next half moon (first or last quarter), under a picture of it. Short."
+  },
+  "moonFull": "Full",
+  "@moonFull": {
+    "description": "Above the date of the next full moon, under a picture of it. Short."
+  },
+  "moonPhases": "Moon: {phases}",
+  "@moonPhases": {
+    "description": "For screen readers: the moon of today and the next phases, such as \"Moon: Today 33%, New Jan 7, Half Jan 15, Full Jan 22\"",
+    "placeholders": {
+      "phases": {
+        "type": "String"
+      }
+    }
   }
 }
