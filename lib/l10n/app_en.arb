@@ -541,6 +541,22 @@
   "@recentPlaces": {
     "description": "Heading above places the user picked before."
   },
+  "dayPartNight": "Night",
+  "@dayPartNight": {
+    "description": "Part of a day in the outlook, midnight to 6:00. Short: four are next to each other."
+  },
+  "dayPartMorning": "Morning",
+  "@dayPartMorning": {
+    "description": "Part of a day in the outlook, 6:00 to 12:00. Short: four are next to each other."
+  },
+  "dayPartAfternoon": "Afternoon",
+  "@dayPartAfternoon": {
+    "description": "Part of a day in the outlook, 12:00 to 18:00. Short: four are next to each other."
+  },
+  "dayPartEvening": "Evening",
+  "@dayPartEvening": {
+    "description": "Part of a day in the outlook, 18:00 to midnight. Short: four are next to each other."
+  },
   "feelsLike": "Feels like {temperature}°",
   "@feelsLike": {
     "description": "What the temperature feels like, below the current temperature.",

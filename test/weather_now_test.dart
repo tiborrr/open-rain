@@ -183,10 +183,59 @@ void main() {
       final daily = weather(
         hours: {8: (65, 90, 11), 18: (61, 25, 1)},
       ).dailyFrom(now);
-      expect(daily.weatherCodes, [61, 61]);
+      expect(daily.weatherCodes, [61, 3], reason: 'tomorrow has no wet hour');
       expect(daily.rainChances, [25, 40]);
       expect(daily.precipitationSums, [1, 2]);
     });
+  });
+
+  test('a day is split in parts that agree with it', () {
+    // 13:30 at a place in UTC+1.
+    const offset = Duration(hours: 1);
+    final midnight = DateTime.utc(2026, 1, 12).subtract(offset);
+    final now = midnight.add(const Duration(hours: 13, minutes: 30));
+    final codes = {8: 65, 20: 61, 25: 61, 31: 61, 33: 71, 47: 80};
+    final daily = WeatherData(
+      current: fakeWeather().current,
+      minutely: MinutelyForecast(times: [], precipitation: []),
+      hourly: HourlyForecast(
+        times: [for (var h = 0; h < 48; h++) midnight.add(Duration(hours: h))],
+        temperatures: [for (var h = 0; h < 48; h++) h.toDouble()],
+        feelsLike: [for (var h = 0; h < 47; h++) h - 3.0],
+        weatherCodes: [for (var h = 0; h < 48; h++) codes[h] ?? 2],
+        // The rain of the first night is too unlikely to show.
+        rainChances: [
+          for (var h = 0; h < 48; h++)
+            h == 25 ? 10 : (codes.containsKey(h) ? 60 : 5),
+        ],
+        daylight: [for (var h = 0; h < 48; h++) h % 24 >= 9 && h % 24 < 17],
+      ),
+      daily: DailyForecast(
+        times: [midnight, midnight.add(const Duration(days: 1))],
+        maxTemps: const [3, 3],
+        minTemps: const [-1, -1],
+        weatherCodes: const [65, 80],
+      ),
+      timezone: 'Europe/Amsterdam',
+      utcOffset: offset,
+    ).dailyFrom(now);
+
+    final today = daily.partsAt(0);
+    expect(today.map((p) => p.name), [
+      DayPartName.afternoon,
+      DayPartName.evening,
+    ], reason: 'the rest is over');
+    expect(today.map((p) => p.weatherCode), [2, 61]);
+    expect(today.first.temperature, 15, reason: '13:00 to 18:00');
+    expect(today.first.feelsLike, 12);
+
+    final tomorrow = daily.partsAt(1);
+    expect(tomorrow.map((p) => p.name), DayPartName.values);
+    expect(tomorrow.map((p) => p.weatherCode), [3, 71, 2, 80]);
+    expect(tomorrow.map((p) => p.rainChance), [10, 60, 5, 60]);
+    expect(tomorrow.map((p) => p.isDay), [false, true, true, false]);
+    expect(tomorrow[1].rainAndSnow, (61, 71));
+    expect(tomorrow.last.feelsLike, isNull, reason: 'an hour is unknown');
   });
 
   test('a day knows its rain and its snow, in the order they come', () {

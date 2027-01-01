@@ -355,7 +355,7 @@ class _DailyForecastListState extends State<DailyForecastList> {
                     if (row > 0) const Divider(indent: 20, endIndent: 20),
                     _buildDay(context, index, today, seconds),
                     if (widget.forecast.times[index] == _openDay)
-                      _buildDetails(context, index),
+                      _buildDetails(context, index, seconds),
                   ],
                 ],
               ),
@@ -459,7 +459,11 @@ class _DailyForecastListState extends State<DailyForecastList> {
       rainAndSnow: forecast.rainAndSnowAt(index),
       seconds: seconds,
       size: 32,
-      semanticLabel: _describe(l10n, index),
+      semanticLabel: _describe(
+        l10n,
+        code,
+        rainAndSnow: forecast.rainAndSnowAt(index),
+      ),
     );
     final chance = _RainChance(forecast.rainChanceAt(index));
     final amount =
@@ -584,24 +588,23 @@ class _DailyForecastListState extends State<DailyForecastList> {
     );
   }
 
-  /// Such as `Moderate rain · Light snow` when it changes in the day.
-  String _describe(AppLocalizations l10n, int index) => [
-    for (final code in switch (widget.forecast.rainAndSnowAt(index)) {
-      (final first, final second) => [first, second],
-      null => [widget.forecast.weatherCodes[index]],
-    })
-      WeatherUtils.getWeatherDescription(l10n, code),
-  ].join(' · ');
-
   /// Everything about one day, under its row.
-  Widget _buildDetails(BuildContext context, int index) {
+  Widget _buildDetails(
+    BuildContext context,
+    int index,
+    ValueListenable<double> seconds,
+  ) {
     final l10n = context.l10n;
     final units = widget.units;
     final forecast = widget.forecast;
     final day = forecast.detailsAt(index);
     final chance = forecast.rainChanceAt(index);
     final summary = [
-      _describe(l10n, index),
+      _describe(
+        l10n,
+        forecast.weatherCodes[index],
+        rainAndSnow: forecast.rainAndSnowAt(index),
+      ),
       l10n.highAndLow(
         units.temperature(forecast.maxTemps[index]),
         units.temperature(forecast.minTemps[index]),
@@ -617,6 +620,10 @@ class _DailyForecastListState extends State<DailyForecastList> {
             child: Text(summary, style: Theme.of(context).textTheme.bodyMedium),
           ),
           const SizedBox(height: 12),
+          if (forecast.partsAt(index) case final parts when parts.isNotEmpty) ...[
+            _DayParts(parts, units: units, seconds: seconds),
+            const SizedBox(height: 16),
+          ],
           WeatherTileGrid(gap: 8, [
             if (forecast.precipitationSumAt(index) case final mm?)
               DayRainTile(mm: mm, chance: chance, units: units),
@@ -646,4 +653,108 @@ class _DailyForecastListState extends State<DailyForecastList> {
   static Widget _cell(Alignment alignment, Widget child) => Expanded(
     child: FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: child),
   );
+}
+
+/// Such as `Moderate rain · Light snow` when it changes in the day.
+String _describe(
+  AppLocalizations l10n,
+  int code, {
+  required (int, int)? rainAndSnow,
+}) => [
+  for (final code in switch (rainAndSnow) {
+    (final first, final second) => [first, second],
+    null => [code],
+  })
+    WeatherUtils.getWeatherDescription(l10n, code),
+].join(' · ');
+
+/// The weather in the night, morning, afternoon and evening, side by side.
+class _DayParts extends StatelessWidget {
+  const _DayParts(this.parts, {required this.units, required this.seconds});
+
+  final List<DayPart> parts;
+  final WeatherUnits units;
+  final ValueListenable<double> seconds;
+
+  @override
+  Widget build(BuildContext context) {
+    // Large text needs the width: two next to each other.
+    final isLargeText = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final columns = isLargeText ? 2 : DayPartName.values.length;
+    return Column(
+      spacing: 16,
+      children: [
+        for (var first = 0; first < parts.length; first += columns)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, part)
+                    in parts.skip(first).take(columns).indexed) ...[
+                  if (i > 0) const VerticalDivider(width: 1),
+                  Expanded(child: _buildPart(context, part)),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPart(BuildContext context, DayPart part) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final name = switch (part.name) {
+      DayPartName.night => l10n.dayPartNight,
+      DayPartName.morning => l10n.dayPartMorning,
+      DayPartName.afternoon => l10n.dayPartAfternoon,
+      DayPartName.evening => l10n.dayPartEvening,
+    };
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Column(
+          children: [
+            // A long name, such as "Nachmittag", on a narrow phone.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(name, style: theme.textTheme.bodyMedium),
+            ),
+            const SizedBox(height: 10),
+            WeatherGlyph(
+              part.weatherCode,
+              rainAndSnow: part.rainAndSnow,
+              isDay: part.isDay,
+              seconds: seconds,
+              // Or the same rain falls in every part.
+              ahead: part.name.index * 7.3,
+              size: 32,
+              semanticLabel: _describe(
+                l10n,
+                part.weatherCode,
+                rainAndSnow: part.rainAndSnow,
+              ),
+            ),
+            const SizedBox(height: 2),
+            _RainChance(part.rainChance),
+            const SizedBox(height: 6),
+            Text(
+              '${units.degrees(part.temperature)}°',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            if (part.feelsLike case final feelsLike?)
+              Text(
+                l10n.feelsLike(units.degrees(feelsLike)),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

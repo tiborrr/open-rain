@@ -68,7 +68,7 @@ void main() {
         time,
         63,
         other: 73,
-      ).where((p) => p.at.dy > 13 && p.opacity > 0.4);
+      ).where((p) => p.at.dy > 14.5 && p.opacity > 0.4);
       expect(seen.any((p) => p.isSnow), isTrue, reason: 'snow at $time');
       expect(seen.any((p) => !p.isSnow), isTrue, reason: 'rain at $time');
     }
