@@ -79,7 +79,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
           constraints: const BoxConstraints(maxWidth: 600),
           child: Scaffold(
             appBar: AppBar(
-              backgroundColor: Colors.transparent,
               scrolledUnderElevation: 0,
               leading: IconButton(
                 icon: const Icon(Icons.close),

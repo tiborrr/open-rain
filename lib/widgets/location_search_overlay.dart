@@ -75,7 +75,6 @@ class _LocationSearchOverlayState extends State<LocationSearchOverlay> {
     final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
         title: TextField(
           controller: _searchController,
           autofocus: true,

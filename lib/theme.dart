@@ -72,6 +72,9 @@ class AppTheme {
     useMaterial3: true,
     colorScheme: colors,
     scaffoldBackgroundColor: colors.surface,
+    // Not transparent: that counts as black, and then the status bar gets white
+    // icons in the light theme.
+    appBarTheme: AppBarTheme(backgroundColor: colors.surface),
     dividerTheme: DividerThemeData(
       color: colors.outlineVariant,
       thickness: 1,
