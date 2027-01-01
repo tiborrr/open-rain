@@ -20,6 +20,7 @@ import 'package:flutter_weather/widgets/location_search_overlay.dart';
 import 'package:flutter_weather/widgets/precipitation_chart.dart';
 import 'package:flutter_weather/widgets/radar_map.dart';
 import 'package:flutter_weather/widgets/rain_outlook_card.dart';
+import 'package:flutter_weather/widgets/section_header.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -50,6 +51,7 @@ void main() {
     ThemeMode themeMode = ThemeMode.light,
     double textScale = 1,
     Locale locale = const Locale('en'),
+    bool highContrast = false,
   }) async {
     final radar = FakeRadarProvider();
     await tester.pumpWidget(
@@ -76,14 +78,19 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: locale,
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
+          theme: highContrast
+              ? AppTheme.highContrastLightTheme
+              : AppTheme.lightTheme,
+          darkTheme: highContrast
+              ? AppTheme.highContrastDarkTheme
+              : AppTheme.darkTheme,
           themeMode: themeMode,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(textScale),
               // The sky and the wind never settle.
               disableAnimations: true,
+              highContrast: highContrast,
             ),
             child: child!,
           ),
@@ -266,13 +273,34 @@ void main() {
     });
   });
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('text has enough contrast and labels ($mode)', (tester) async {
+  testWidgets('screen readers can jump from heading to heading', (tester) async {
+    tester.view.physicalSize = const Size(400, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final semantics = tester.ensureSemantics();
+    await pumpApp(tester);
+    final headers = find.byType(SectionHeader);
+    expect(headers, findsWidgets);
+    for (var i = 0; i < headers.evaluate().length; i++) {
+      // Phones ignore `header`; only a level makes it a heading there.
+      expect(tester.getSemantics(headers.at(i)).headingLevel, 2);
+    }
+    semantics.dispose();
+  });
+
+  for (final (mode, highContrast) in [
+    (ThemeMode.light, false),
+    (ThemeMode.dark, false),
+    (ThemeMode.light, true),
+    (ThemeMode.dark, true),
+  ]) {
+    testWidgets('text has enough contrast and labels '
+        '($mode${highContrast ? ', high contrast' : ''})', (tester) async {
       tester.view.physicalSize = const Size(400, 2600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final semantics = tester.ensureSemantics();
-      await pumpApp(tester, themeMode: mode);
+      await pumpApp(tester, themeMode: mode, highContrast: highContrast);
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

@@ -14,6 +14,7 @@
          privacy policy says. -->
     <application
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

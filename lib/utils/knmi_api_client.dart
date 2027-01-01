@@ -7,7 +7,7 @@ import '../constants/knmi_radar_constants.dart';
 
 /// Sealed result type for KNMI API responses.
 /// Callers never need to inspect status codes or catch exceptions.
-sealed class KnmiResult {}
+sealed class KnmiResult;
 
 class KnmiSuccess extends KnmiResult {
   final http.Response response;

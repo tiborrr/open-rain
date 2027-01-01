@@ -10,10 +10,9 @@ import 'opera_radar_service.dart';
 /// provider (EUMETNET OPERA, for the UK and Ireland including London).
 class CompositeRadarProvider extends RadarProvider {
   CompositeRadarProvider({
-    required RadarProvider primary,
-    required RadarProvider fallback,
-  }) : _primary = primary,
-       _fallback = fallback;
+    required this._primary,
+    required this._fallback,
+  });
 
   final RadarProvider _primary;
   final RadarProvider _fallback;

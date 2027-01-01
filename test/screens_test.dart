@@ -42,6 +42,7 @@ void main() {
     ({double lat, double lon}) place = utrecht,
     String placeName = 'Utrecht',
     bool opensDay = false,
+    bool highContrast = false,
     DateTime? at,
   }) {
     Future<void> show(WidgetTester tester) async {
@@ -51,6 +52,8 @@ void main() {
       tester.platformDispatcher.localesTestValue = [locale];
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
       tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(highContrast: highContrast);
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
 
@@ -132,6 +135,15 @@ void main() {
     until: radar,
     brightness: Brightness.dark,
   );
+  for (final brightness in Brightness.values) {
+    screen(
+      'rain_high_contrast_${brightness.name}',
+      CannedWeather.rain,
+      until: radar,
+      brightness: brightness,
+      highContrast: true,
+    );
+  }
   // Every other kind of weather, so a new one gets its screen by itself.
   for (final weather in CannedWeather.values) {
     if (weather == CannedWeather.rain || weather == CannedWeather.offline) {

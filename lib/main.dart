@@ -114,6 +114,8 @@ class MyApp extends StatelessWidget {
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
+        highContrastTheme: AppTheme.highContrastLightTheme,
+        highContrastDarkTheme: AppTheme.highContrastDarkTheme,
         builder: (context, child) => ColoredBox(
           color: Theme.of(context).colorScheme.surface,
           child: Center(

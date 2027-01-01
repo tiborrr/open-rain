@@ -76,4 +76,8 @@ jobs:
 
       - run: flutter pub get
 
-      - run: flutter build ${{ matrix.target }} --release
+      - if: matrix.target == 'linux'
+        run: flutter build linux --release
+
+      - if: matrix.target == 'web'
+        run: tool/build_web.sh

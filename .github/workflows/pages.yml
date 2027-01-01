@@ -27,7 +27,7 @@ jobs:
       - run: flutter pub get
 
       - name: Build web
-        run: flutter build web --release --base-href /open-rain/
+        run: tool/build_web.sh /open-rain/
 
       - name: Install pandoc (for Markdown → HTML)
         run: sudo apt-get update && sudo apt-get install -y pandoc

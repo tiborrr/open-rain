@@ -15,7 +15,7 @@ enum KnmiWarningLevel {
   /// Code red (awareness level 4 / Extreme).
   red(4);
 
-  const KnmiWarningLevel(this.rank);
+  KnmiWarningLevel(this.rank);
 
   /// Numeric MeteoAlarm awareness level (higher is more severe).
   final int rank;

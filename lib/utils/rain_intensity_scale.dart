@@ -8,7 +8,7 @@ enum RainIntensity {
   moderate(2.5),
   heavy(10.0);
 
-  const RainIntensity(this.minMmPerHour);
+  RainIntensity(this.minMmPerHour);
 
   /// Lowest intensity (mm/h) that counts as this level.
   final double minMmPerHour;

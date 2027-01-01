@@ -59,18 +59,13 @@ class KnmiKeyRejected implements Exception {
 ///   * [searchCities]   — `Command1<List<LocationResult>, String>`
 class HomeViewModel extends ChangeNotifier {
   HomeViewModel({
-    required PrecipitationNowcastService nowcastService,
-    required LocationProvider locationProvider,
+    required this._nowcastService,
+    required this._locationProvider,
     SettingsRepository? settingsRepository,
-    RadarProvider? radarProvider,
-    PlaceListener? onLocationResolved,
-    Future<void> Function(WeatherData weather)? onWeather,
-  })  : _nowcastService = nowcastService,
-        _locationProvider = locationProvider,
-        _settingsRepository = settingsRepository ?? SharedPreferencesSettingsRepository(),
-        _radarProvider = radarProvider,
-        _onLocationResolved = onLocationResolved,
-        _onWeather = onWeather {
+    this._radarProvider,
+    this._onLocationResolved,
+    this._onWeather,
+  })  : _settingsRepository = settingsRepository ?? SharedPreferencesSettingsRepository() {
     // Both use the newest call: picking a city must not be ignored because
     // the previous one still loads.
     loadDashboard = Command1<void, LocationSelection?>(
