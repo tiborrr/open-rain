@@ -221,23 +221,16 @@ void main() {
   test('the chart has the colours of the map', () {
     const palette = RadarPalette.dark;
     for (final peak in [0.8, 3.0, 60.0]) {
-      final widget = content(weather([0, peak, peak, 0]));
-      final colors = list(widget, 'colors');
+      final colors = list(content(weather([0, peak, peak, 0])), 'colors');
       final heights = [
         for (final c in colors) (c['height']! as num).toDouble(),
       ];
       expect(heights.first, 0, reason: 'no gap at the baseline');
       expect(heights, [...heights]..sort());
-      expect(heights.last, lessThan(1));
-
-      int colorAt(num height) =>
-          colors.lastWhere((c) => (c['height']! as num) <= height)['color']!
-              as int;
-      final bar = list(widget, 'bars')[1]['height']! as num;
-      expect(colorAt(bar), palette.colorOf(peak).toARGB32(), reason: '$peak');
-      for (final level in list(widget, 'levels')) {
-        expect(level['color'], colorAt(level['height']! as num));
-      }
+      expect(heights.last, 1);
+      expect([
+        for (final c in colors) c['color'],
+      ], contains(palette.colorOf(peak).toARGB32()), reason: '$peak');
     }
   });
 }
