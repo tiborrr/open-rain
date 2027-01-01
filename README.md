@@ -74,9 +74,9 @@ Run the **Play Listings** workflow (`gh workflow run listings.yml`) to upload th
 
 ## Releasing
 
-Merge a new `version:` in `pubspec.yaml` to `main`. `release.yml` then runs CI, publishes the signed bundle to Google Play (the open and internal testing tracks, and 20% of the production users), and creates the tag and GitHub release. The build number after `+` is ignored; CI assigns it.
+Merge a new `version:` in `pubspec.yaml` to `main`. `release.yml` then runs CI, publishes the signed bundle to Google Play (the open and internal testing tracks, and all production users), and creates the tag and GitHub release. The build number after `+` is ignored; CI assigns it.
 
-The **Rollout** workflow gives a production release to 50% of the users from the first morning that it is a day old, and to everybody from the first morning that it is three days old. Run it by hand to `halt` a bad release, `resume` it, or `complete` an urgent fix at once. Halting stops new downloads; it takes the update away from nobody. A release that everybody has can only be halted in Play Console. The steps are in `tool/play.py`.
+Everybody gets a release at once, as the app has few users. To start small again, set `STEPS` in `tool/play.py` to `GRADUAL`: a release then starts with 20% of the production users. The **Rollout** workflow then gives it to 50% of the users from the first morning that it is a day old, and to everybody from the first morning that it is three days old. Run it by hand to `halt` a bad release, `resume` it, or `complete` an urgent fix at once. Halting stops new downloads; it takes the update away from nobody. A release that everybody has can only be halted in Play Console. The steps are in `tool/play.py`.
 
 macOS and iOS are built on a Mac, not in GitHub Actions. Once the GitHub release exists, run `tool/release_macos.sh` on a Mac to build the macOS app from the release tag and attach `open-rain-<version>-macos.zip` to the release.
 

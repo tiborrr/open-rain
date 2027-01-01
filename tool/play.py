@@ -40,7 +40,12 @@ LISTING_IMAGES = {
 
 # How old a release must be for each share of the users. A new one starts with
 # the first; the daily run of rollout.yml does the rest.
-STEPS = [(timedelta(0), 0.2), (timedelta(days=1), 0.5), (timedelta(days=3), 1.0)]
+GRADUAL = [(timedelta(0), 0.2), (timedelta(days=1), 0.5), (timedelta(days=3), 1.0)]
+AT_ONCE = [(timedelta(0), 1.0)]
+
+# With few users, a small share of them finds no problems and only keeps the
+# rest on an old version. Change it to GRADUAL when there are enough.
+STEPS = AT_ONCE
 
 
 def share_at(age):
@@ -57,9 +62,11 @@ def with_share(release, share):
 
 def staged(current, new):
     """Production's releases when [new] starts: the version that everybody has
-    stays for the others. One that was still rolling out is replaced."""
-    completed = [r for r in current if r["status"] == "completed"][:1]
-    return [with_share(new, STEPS[0][1]), *completed]
+    stays for the others, if any. One that was still rolling out is replaced."""
+    new = with_share(new, STEPS[0][1])
+    if new["status"] == "completed":
+        return [new]
+    return [new, *[r for r in current if r["status"] == "completed"][:1]]
 
 
 def is_rolling(release):
