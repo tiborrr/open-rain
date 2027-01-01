@@ -13,15 +13,17 @@ REGENMELDING VOORDAT JE NAT WORDT
 
 WIDGET OP JE STARTSCHERM
 • Zie zonder de app te openen wanneer de regen begint of stopt
-• Met de temperatuur, en een grafiek zodra er de komende twee uur regen aankomt
+• Met de temperatuur, en een grafiek in de kleuren van de radar zodra er de komende twee uur regen aankomt
 • Zonder achtergrond: de regen valt gewoon over je eigen achtergrondfoto
 
 WEERBERICHT VOOR UREN EN DAGEN
 • Het weer per uur voor de komende 24 uur
 • Weersverwachting voor 14 dagen, met kans op regen en hoeveelheid neerslag
-• Tik op een dag voor wind, luchtvochtigheid, UV-index, zonsopkomst en zonsondergang
+• Tik op een dag voor de nacht, ochtend, middag en avond, met wind, luchtvochtigheid, UV-index, zonsopkomst en zonsondergang
 • Voor nu: temperatuur, gevoelstemperatuur, wind, windstoten en UV-index. Want soms heb je zonnebrand nodig in plaats van een paraplu
 • Luchtkwaliteit op jouw plek
+• De maan van vandaag, en wanneer het nieuwe, halve en volle maan is
+• Je eigen pagina: verberg wat je niet nodig hebt en kies zelf de volgorde
 
 RUSTIG EN PRIVÉ
 • Geen reclame, geen account, geen tracking

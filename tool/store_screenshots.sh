@@ -5,6 +5,7 @@
 #
 #   tool/store_screenshots.sh [emulator name]      # default: Pixel_10
 #   LANGUAGES=nl-NL tool/store_screenshots.sh      # only some of them
+#   SLOW=2 tool/store_screenshots.sh               # longer pauses, on a busy computer
 #
 # The taps are for a 1080 x 2424 screen. Look at every picture afterwards: the
 # background map comes from the internet and can be late.
@@ -17,6 +18,7 @@ app=com.casteleijn.openrain
 out=build/store/shots
 mkdir -p "$out"
 
+sleep() { command sleep $(($1 * ${SLOW:-1})); }
 a() { "$sdk/platform-tools/adb" -s "emulator-$port" "$@" </dev/null; }
 
 nc -z localhost "$port" 2>/dev/null && { echo "Port $port is in use by another emulator." >&2; exit 1; }
@@ -147,7 +149,10 @@ for language in ${LANGUAGES:-nl-NL en-GB de-DE fr-FR}; do
   retry add_widget
   set_clock
   start; shot "$l-main"
-  retry tap "$enlarge"; sleep 10; shot "$l-map"
+  retry tap "$enlarge"; sleep 2
+  # The chart at the top, with the map that it moves under it. Slowly, or it
+  # would scroll on, and beside the cards: on the chart it would move the radar.
+  a shell input swipe 21 1500 21 490 6000; sleep 10; shot "$l-map"
   retry open_tomorrow; sleep 2; shot "$l-forecast"
   # The widget is on the last page.
   a shell input keyevent HOME; sleep 3; a shell input swipe 900 1100 150 1100 250; sleep 6; shot "$l-widget"

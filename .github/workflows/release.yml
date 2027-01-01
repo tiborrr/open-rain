@@ -2,8 +2,8 @@ name: Release
 
 # Every push to main whose pubspec.yaml version has no GitHub release yet is
 # released: CI → builds → Google Play (production, open and internal testing) →
-# tag + GitHub release. On production it starts with a part of the users, and
-# rollout.yml gives it to the rest in the days after.
+# tag + GitHub release. Everybody on production gets it at once, unless
+# STEPS in tool/play.py says to start with a part of the users.
 # To ship, merge a version bump. The macOS zip is the one manual step: it is
 # built on the owner's MacBook, never on a GitHub runner, and attached to the
 # release afterwards with tool/release_macos.sh.

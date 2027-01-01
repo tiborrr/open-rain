@@ -5,7 +5,9 @@ import tempfile
 import unittest
 from datetime import timedelta
 from pathlib import Path
+from unittest.mock import patch
 
+import play
 from play import changed, changed_listings, load_images, load_listings, same_images, staged
 
 OLD = {"name": "1.0.0", "versionCodes": ["1"], "status": "completed"}
@@ -14,6 +16,14 @@ ROLLING = {**NEW, "status": "inProgress", "userFraction": 0.2}
 HALTED = {**ROLLING, "status": "halted"}
 
 
+class AtOnceTest(unittest.TestCase):
+    def test_everybody_gets_a_release_at_once(self):
+        done = {**NEW, "status": "completed"}
+        self.assertEqual(staged([OLD], NEW), [done])
+        self.assertEqual(staged([{**ROLLING, "name": "1.0.5"}, OLD], NEW), [done])
+
+
+@patch.object(play, "STEPS", play.GRADUAL)
 class PlayTest(unittest.TestCase):
     def advance(self, release, **age):
         return changed([release, OLD], "advance", lambda _: timedelta(**age))

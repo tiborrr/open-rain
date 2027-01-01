@@ -13,15 +13,17 @@ UNE ALERTE PLUIE AVANT D’ÊTRE MOUILLÉ
 
 WIDGET POUR L’ÉCRAN D’ACCUEIL
 • Voyez quand la pluie commence ou s’arrête sans ouvrir l’application
-• Avec la température, et un graphique dès que la pluie s’annonce dans les deux prochaines heures
+• Avec la température, et un graphique aux couleurs du radar dès que la pluie s’annonce dans les deux prochaines heures
 • Sans arrière-plan : la pluie tombe directement sur votre fond d’écran
 
 PRÉVISIONS MÉTÉO PAR HEURE ET PAR JOUR
 • Heure par heure pour les prochaines 24 heures
 • Prévisions à 14 jours avec probabilité et quantité de pluie
-• Touchez un jour pour voir le vent, l’humidité, l’indice UV et les heures de lever et de coucher du soleil
+• Touchez un jour pour voir la nuit, le matin, l’après-midi et le soir, avec le vent, l’humidité, l’indice UV et les heures de lever et de coucher du soleil
 • En ce moment : température, température ressentie, vent, rafales et indice UV. Certains jours, il faut de la crème solaire, pas un parapluie
 • Qualité de l’air chez vous
+• La lune du jour et les dates des prochaines nouvelle lune, demi-lune et pleine lune
+• Votre propre page : masquez ce qui ne vous sert pas et choisissez l’ordre
 
 SIMPLE ET PRIVÉ
 • Sans publicité, sans compte, sans pistage

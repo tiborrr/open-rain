@@ -1,7 +1,7 @@
 name: Rollout
 
-# Gives a production release to more users every day (the steps are in
-# tool/play.py). Run it by hand to stop a bad release, or to give an urgent fix
+# Gives a production release to more users every day, if STEPS in tool/play.py
+# is GRADUAL. Now everybody gets a release at once, and this has nothing to do. Run it by hand to stop a bad release, or to give an urgent fix
 # to everybody at once.
 on:
   schedule:
