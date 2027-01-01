@@ -231,5 +231,16 @@
   "dewPoint": "Dauwpunt {temperature}°",
   "daylightLeft": "Nog {time} daglicht",
   "daylightTotal": "{time} daglicht",
-  "hoursAndMinutes": "{hours, plural, =0{} other{{hours} u }}{minutes} min"
+  "hoursAndMinutes": "{hours, plural, =0{} other{{hours} u }}{minutes} min",
+  "radarHeading": "REGENRADAR",
+  "settingsDashboardHeading": "WEERPAGINA",
+  "settingsDashboardNote": "Zet uit wat je niet nodig hebt, en sleep om de volgorde te veranderen. De regen in woorden en weerwaarschuwingen staan altijd bovenaan.",
+  "settingsDashboardReset": "Oorspronkelijke pagina herstellen",
+  "sectionRainChart": "Regengrafiek",
+  "sectionRadarMap": "Radarkaart",
+  "sectionHourly": "Komende 24 uur",
+  "sectionDaily": "14-daagse verwachting",
+  "sectionConditions": "Het weer op dit moment",
+  "sectionAirQuality": "Luchtkwaliteit",
+  "sectionSun": "Zonsopkomst en zonsondergang"
 }

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../controllers/rain_alerts_controller.dart';
+import '../domain/models/dashboard_layout.dart';
 import '../l10n/l10n.dart';
 import '../services/rain_check_runner.dart';
 import '../services/rain_widget_platform.dart';
@@ -95,20 +96,29 @@ class _SettingsDialogState extends State<SettingsDialog> {
             body: SafeArea(
               top: false,
               bottom: false,
-              child: ListView(
+              child: CustomScrollView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  8,
-                  16,
-                  24 + MediaQuery.paddingOf(context).bottom,
-                ),
-                children: [
-                  const _RainAlertsSection(),
-                  const _PreferencesSection(),
-                  const SizedBox(height: 24),
-                  _buildRadarSection(context),
+                slivers: [
+                  for (final (i, sliver) in [
+                    // Who comes for the key must not have to look for it.
+                    if (widget.showsKey)
+                      SliverToBoxAdapter(child: _buildRadarSection(context)),
+                    const SliverToBoxAdapter(child: _RainAlertsSection()),
+                    const SliverToBoxAdapter(child: _PreferencesSection()),
+                    const _DashboardSection(),
+                    if (!widget.showsKey)
+                      SliverToBoxAdapter(child: _buildRadarSection(context)),
+                  ].indexed)
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(16, i == 0 ? 8 : 0, 16, 0),
+                      sliver: sliver,
+                    ),
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: MediaQuery.paddingOf(context).bottom,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -258,14 +268,10 @@ class _SettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: SectionHeader(heading),
-        ),
+        _SettingsHeading(heading),
         Container(
           decoration: AppTheme.card(context),
           clipBehavior: Clip.antiAlias,
@@ -283,15 +289,140 @@ class _SettingsSection extends StatelessWidget {
           ),
         ),
         if (footer case final note?)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-            child: Text(
-              note,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          _SettingsNote(note),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+}
+
+class _SettingsHeading extends StatelessWidget {
+  const _SettingsHeading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 4, bottom: 8),
+    child: SectionHeader(text),
+  );
+}
+
+/// What else there is to say about a section, below its card.
+class _SettingsNote extends StatelessWidget {
+  const _SettingsNote(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+      child: Text(
+        text,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+/// The parts of the dashboard: a switch to hide each, and a handle to move it.
+///
+/// Slivers, so that dragging to the edge scrolls the settings along.
+class _DashboardSection extends StatelessWidget {
+  const _DashboardSection();
+
+  static String _nameOf(AppLocalizations l10n, DashboardSection section) =>
+      switch (section) {
+        DashboardSection.rainChart => l10n.sectionRainChart,
+        DashboardSection.radarMap => l10n.sectionRadarMap,
+        DashboardSection.hourly => l10n.sectionHourly,
+        DashboardSection.daily => l10n.sectionDaily,
+        DashboardSection.conditions => l10n.sectionConditions,
+        DashboardSection.airQuality => l10n.sectionAirQuality,
+        DashboardSection.sun => l10n.sectionSun,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final vm = context.watch<HomeViewModel>();
+    final layout = vm.dashboardLayout;
+
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: _SettingsHeading(l10n.settingsDashboardHeading),
+        ),
+        DecoratedSliver(
+          decoration: AppTheme.card(context),
+          sliver: SliverReorderableList(
+            itemCount: layout.order.length,
+            onReorderItem: (from, to) =>
+                vm.setDashboardLayout(layout.moved(from, to)),
+            proxyDecorator: (child, _, _) => Material(
+              color: colors.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+              elevation: 4,
+              child: child,
             ),
+            itemBuilder: (context, index) {
+              final section = layout.order[index];
+              return Material(
+                key: ValueKey(section),
+                type: MaterialType.transparency,
+                child: Row(
+                  children: [
+                    ReorderableDragStartListener(
+                      index: index,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.grab,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 8, 16),
+                          child: Icon(
+                            Icons.drag_handle,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: SwitchListTile(
+                        contentPadding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
+                        title: Text(_nameOf(l10n, section)),
+                        value: layout.shows(section),
+                        onChanged: (visible) => vm.setDashboardLayout(
+                          layout.withVisible(section, visible: visible),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
+        ),
+        SliverToBoxAdapter(child: _SettingsNote(l10n.settingsDashboardNote)),
+        SliverToBoxAdapter(
+          child: layout.isDefault
+              ? const SizedBox(height: 24)
+              : Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 12),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () =>
+                          vm.setDashboardLayout(const DashboardLayout()),
+                      icon: const Icon(Icons.restore, size: 18),
+                      label: Text(l10n.settingsDashboardReset),
+                    ),
+                  ),
+                ),
+        ),
       ],
     );
   }
@@ -331,10 +462,8 @@ class _RainAlertsSection extends StatelessWidget {
       null => null,
     };
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
-      child: _SettingsSection(
-        heading: l10n.settingsAlertsHeading,
+    return _SettingsSection(
+      heading: l10n.settingsAlertsHeading,
       footer: isBlocked ? null : l10n.rainAlertsSetting,
       children: [
         SwitchListTile(
@@ -431,7 +560,6 @@ class _RainAlertsSection extends StatelessWidget {
             ),
         ],
       ],
-      ),
     );
   }
 }

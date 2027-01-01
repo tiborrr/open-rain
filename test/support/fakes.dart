@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter_weather/data/repositories/settings_repository.dart';
+import 'package:flutter_weather/domain/models/dashboard_layout.dart';
 import 'package:flutter_weather/domain/models/radar_frame.dart';
 import 'package:flutter_weather/domain/models/radar_layer_config.dart';
 import 'package:flutter_weather/domain/models/weather_models.dart';
@@ -167,6 +168,13 @@ class FakeSettings implements SettingsRepository {
   LocationResult? selected;
   List<LocationResult> recent = const [];
   bool imperial = false;
+  DashboardLayout layout = const DashboardLayout();
+
+  @override
+  Future<DashboardLayout> getDashboardLayout() async => layout;
+  @override
+  Future<void> saveDashboardLayout(DashboardLayout layout) async =>
+      this.layout = layout;
 
   @override
   Future<bool?> getUseImperialUnits() async => imperial;

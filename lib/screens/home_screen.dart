@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../constants/knmi_radar_constants.dart';
 import '../controllers/radar_controller.dart';
 import '../controllers/rain_alerts_controller.dart';
+import '../domain/models/dashboard_layout.dart';
 import '../domain/models/radar_frame.dart';
 import '../domain/models/radar_fusion.dart';
 import '../domain/models/weather_models.dart';
@@ -109,6 +110,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// keeping previous frames only while a reload is still in flight.
   void _syncRadarFrames() {
     final vm = _viewModel;
+    // Without the map there is no button to stop it.
+    if (vm?.dashboardLayout.shows(DashboardSection.radarMap) == false) {
+      _radarController.pause();
+    }
     final frames = vm?.radarFrames ?? const <RadarFrame>[];
     if (frames.isEmpty && vm?.weatherData != null && vm?.isRadarLoading == true) {
       return;
@@ -250,30 +255,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     HomeViewModel vm,
     WeatherData weather,
   ) {
-    final now = clock.now().toUtc();
-    final isWide = MediaQuery.sizeOf(context).width >= _wideWidth;
-    final today = weather.daily.detailsOn(now);
-    final conditions = CurrentConditionsCard(
-      current: weather.current,
-      heading: _conditionsHeading(context, weather),
-      units: vm.units,
-      today: today,
-      radarMmPerHour: weather.minutely.isRadar
-          ? weather.minutely.intensityAt(now)
-          : null,
-    );
-    final sun = switch (today.sunPath) {
-      final path? => SunTile(
-        path: path,
-        utcOffset: weather.utcOffset,
-        nowUtc: now,
-      ),
-      null => null,
-    };
-    final airQuality = switch (weather.airQuality) {
-      final airQuality? => AirQualityCard(airQuality: airQuality),
-      null => null,
-    };
     final refreshing = vm.loadDashboard.running || vm.isUserRefreshPending;
     final radarProvider = context.read<RadarProvider>();
     final hasPointNowcast = radarProvider.hasPointNowcast(
@@ -305,72 +286,164 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               units: vm.units,
               isRadarLoading: vm.isRadarLoading && hasPointNowcast,
             ),
-            const SizedBox(height: 12),
-            // One card: the chart, and under it the map that it moves.
-            PrecipitationChart(
-              forecast: weather.minutely,
-              units: vm.units,
-              controller: _radarController,
-              localNow: weather.localNow,
-              utcOffset: weather.utcOffset,
-              isRadarLoading: vm.isRadarLoading,
-              hasPointNowcast: hasPointNowcast,
-              outlookTitle: weatherOutlookTitle(context, weather),
+            ..._buildSections(
+              context,
+              vm,
+              weather,
+              alertsOffer: _buildAlertsOffer(context, vm),
             ),
-            RadarMap(
-              lat: weather.current.lat,
-              lon: weather.current.lon,
-              controller: _radarController,
-              provider: radarProvider,
-              isLoading: vm.isRadarLoading && vm.radarFrames.isEmpty,
-              utcOffset: weather.utcOffset,
-              units: vm.units,
-              onUseOwnKey: () => _showSettings(showsKey: true),
-              isTall: isWide,
-            ),
-            if (_buildAlertsOffer(context, vm) case final offer?) ...[
-              const SizedBox(height: 12),
-              offer,
-            ],
-            const SizedBox(height: 24),
-            // From what people open the app for to what is nice to know: the
-            // rain, the forecast, and then the rest.
-            HourlyForecastList(
-              forecast: weather.hourlyFrom(now),
-              utcOffset: weather.utcOffset,
-              localNow: weather.localNow,
-              units: vm.units,
-            ),
-            const SizedBox(height: 24),
-            DailyForecastList(
-              forecast: weather.dailyFrom(now),
-              utcOffset: weather.utcOffset,
-              units: vm.units,
-            ),
-            const SizedBox(height: 24),
-            conditions,
-            if (isWide && airQuality != null && sun != null) ...[
-              const SizedBox(height: 12),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 12,
-                  children: [
-                    Expanded(child: airQuality),
-                    Expanded(child: sun),
-                  ],
-                ),
-              ),
-            ] else
-              for (final card in [?airQuality, ?sun]) ...[
-                const SizedBox(height: 12),
-                card,
-              ],
             const AttributionFooter(),
           ],
         ),
       ),
     );
+  }
+
+  /// The parts that the user wants to see, in their order, with the space above
+  /// each. The [alertsOffer] comes after the rain at the top.
+  List<Widget> _buildSections(
+    BuildContext context,
+    HomeViewModel vm,
+    WeatherData weather, {
+    required Widget? alertsOffer,
+  }) {
+    final now = clock.now().toUtc();
+    final isWide = MediaQuery.sizeOf(context).width >= _wideWidth;
+    final today = weather.daily.detailsOn(now);
+    final sections = [
+      for (final section in vm.dashboardLayout.visible)
+        if (switch (section) {
+          DashboardSection.airQuality => weather.airQuality != null,
+          DashboardSection.sun => today.sunPath != null,
+          _ => true,
+        })
+          section,
+    ];
+    final map = sections.indexOf(DashboardSection.radarMap);
+    // One card: the chart, and under it the map that it moves.
+    final isMapBelowChart =
+        map > 0 && sections[map - 1] == DashboardSection.rainChart;
+    final radarProvider = context.read<RadarProvider>();
+
+    Widget partOf(DashboardSection section) => switch (section) {
+      DashboardSection.rainChart => PrecipitationChart(
+        forecast: weather.minutely,
+        units: vm.units,
+        controller: _radarController,
+        localNow: weather.localNow,
+        utcOffset: weather.utcOffset,
+        isRadarLoading: vm.isRadarLoading,
+        hasPointNowcast: radarProvider.hasPointNowcast(
+          weather.current.lat,
+          weather.current.lon,
+        ),
+        outlookTitle: weatherOutlookTitle(context, weather),
+        movesRadar: isMapBelowChart,
+      ),
+      DashboardSection.radarMap => RadarMap(
+        lat: weather.current.lat,
+        lon: weather.current.lon,
+        controller: _radarController,
+        provider: radarProvider,
+        isLoading: vm.isRadarLoading && vm.radarFrames.isEmpty,
+        utcOffset: weather.utcOffset,
+        units: vm.units,
+        onUseOwnKey: () => _showSettings(showsKey: true),
+        isTall: isWide,
+        isBelowChart: isMapBelowChart,
+      ),
+      DashboardSection.hourly => HourlyForecastList(
+        forecast: weather.hourlyFrom(now),
+        utcOffset: weather.utcOffset,
+        localNow: weather.localNow,
+        units: vm.units,
+      ),
+      DashboardSection.daily => DailyForecastList(
+        forecast: weather.dailyFrom(now),
+        utcOffset: weather.utcOffset,
+        units: vm.units,
+      ),
+      DashboardSection.conditions => CurrentConditionsCard(
+        current: weather.current,
+        heading: _conditionsHeading(context, weather),
+        units: vm.units,
+        today: today,
+        radarMmPerHour: weather.minutely.isRadar
+            ? weather.minutely.intensityAt(now)
+            : null,
+      ),
+      DashboardSection.airQuality => AirQualityCard(
+        airQuality: weather.airQuality!,
+      ),
+      DashboardSection.sun => SunTile(
+        path: today.sunPath!,
+        utcOffset: weather.utcOffset,
+        nowUtc: now,
+      ),
+    };
+
+    /// Small enough to stand next to each other on a wide screen.
+    bool isSmall(DashboardSection? section) =>
+        section == DashboardSection.airQuality ||
+        section == DashboardSection.sun;
+
+    final widgets = <Widget>[];
+    var offer = alertsOffer;
+    void addOffer() {
+      if (offer case final card?) {
+        widgets.addAll([const SizedBox(height: 12), card]);
+      }
+      offer = null;
+    }
+
+    DashboardSection? above;
+    for (var i = 0; i < sections.length; i++) {
+      final section = sections[i];
+      final isRain =
+          section == DashboardSection.rainChart ||
+          section == DashboardSection.radarMap;
+      if (!isRain) addOffer();
+      if (section != DashboardSection.radarMap || !isMapBelowChart) {
+        widgets.add(SizedBox(height: _spaceBetween(above, section)));
+      }
+      final next = sections.elementAtOrNull(i + 1);
+      // The key keeps what is open, and the radar images, when parts move.
+      if (isWide && isSmall(section) && isSmall(next)) {
+        widgets.add(
+          IntrinsicHeight(
+            key: ValueKey(section),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Expanded(child: partOf(section)),
+                Expanded(child: partOf(next!)),
+              ],
+            ),
+          ),
+        );
+        above = next;
+        i++;
+      } else {
+        widgets.add(
+          KeyedSubtree(key: ValueKey(section), child: partOf(section)),
+        );
+        above = section;
+      }
+    }
+    addOffer();
+    return widgets;
+  }
+
+  /// Less between cards than around a part with its heading above the card.
+  static double _spaceBetween(DashboardSection? above, DashboardSection below) {
+    bool isForecast(DashboardSection? section) =>
+        section == DashboardSection.hourly || section == DashboardSection.daily;
+    return isForecast(above) ||
+            isForecast(below) ||
+            below == DashboardSection.conditions
+        ? 24
+        : 12;
   }
 
   Widget _buildHeader(

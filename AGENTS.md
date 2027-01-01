@@ -39,7 +39,7 @@ Before marking any task complete or notifying the user:
 - **Task Boundaries**: Avoid calling `task_boundary` on single-step or trivial 1–2 line fixes.
 
 ## Architecture & Layout Invariants
-- **Single Page View**: Keep weather, radar, precipitation chart, and forecast controls on the primary dashboard. Do not introduce multi-screen routing or bottom navigation bars. The order is the rain (the headline, the chart, then the radar map), the forecast (24 hours, 14 days), and then the rest.
+- **Single Page View**: Keep weather, radar, precipitation chart, and forecast controls on the primary dashboard. Do not introduce multi-screen routing or bottom navigation bars. The order is the rain (the headline, the chart, then the radar map), the forecast (24 hours, 14 days), and then the rest. That is the order everybody starts with: the user can hide and move each part in the settings (`DashboardLayout`), but not the headline and the warnings. A new part gets a `DashboardSection`; its name is saved on the device, so never rename one. `RadarControls` are on the card that the map is on: the chart's when the map is right below it, or else the map's own.
 - **Web Constraints**: Preserve the centered `maxWidth: 1000` layout constraint on web targets (`main.dart`).
 - **Web Build**: `tool/build_web.sh` is how the web version ships: WebAssembly with JavaScript as fallback, hashed file names, and Flutter's own files from our server instead of Google's (the privacy policy names who gets a request; only a script that Roboto lacks still loads a font from Google). Conditional imports for the web test `dart.library.js_interop`; `dart.library.html` is false in WebAssembly.
 - **Apple Plugins**: Only Swift Package Manager, no CocoaPods. A new plugin must support it.
