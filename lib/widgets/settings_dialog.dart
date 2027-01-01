@@ -1,4 +1,5 @@
 import 'package:clock/clock.dart';
+import 'package:flutter/semantics.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -97,6 +98,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
               top: false,
               bottom: false,
               child: CustomScrollView(
+                // Everything: a part that moves must not land where there is no
+                // row yet, as it would lose the focus.
+                scrollCacheExtent: const ScrollCacheExtent.pixels(5000),
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 slivers: [
@@ -330,10 +334,22 @@ class _SettingsNote extends StatelessWidget {
 }
 
 /// The parts of the dashboard: a switch to hide each, and a handle to move it.
+/// The handle can be dragged, or opens a menu for who cannot drag.
 ///
 /// Slivers, so that dragging to the edge scrolls the settings along.
-class _DashboardSection extends StatelessWidget {
+class _DashboardSection extends StatefulWidget {
   const _DashboardSection();
+
+  @override
+  State<_DashboardSection> createState() => _DashboardSectionState();
+}
+
+class _DashboardSectionState extends State<_DashboardSection> {
+  /// The list makes a new item for every new place. With a global key the row
+  /// itself moves along, and keeps the keyboard focus.
+  final _rowKeys = {
+    for (final section in DashboardSection.values) section: GlobalKey(),
+  };
 
   static String _nameOf(AppLocalizations l10n, DashboardSection section) =>
       switch (section) {
@@ -345,6 +361,22 @@ class _DashboardSection extends StatelessWidget {
         DashboardSection.airQuality => l10n.sectionAirQuality,
         DashboardSection.sun => l10n.sectionSun,
       };
+
+  /// By dragging, from the menu, or with the actions that the list itself gives
+  /// to screen readers.
+  void _move(int from, int to) {
+    final vm = context.read<HomeViewModel>();
+    final section = vm.dashboardLayout.order[from];
+    vm.setDashboardLayout(vm.dashboardLayout.moved(from, to));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = _rowKeys[section]!.currentContext?.findRenderObject();
+      if (row == null) return;
+      row.showOnScreen(duration: const Duration(milliseconds: 200));
+      // A screen reader loses the row when it moves. Back on it, it reads the
+      // new place.
+      row.sendSemanticsEvent(const FocusSemanticEvent());
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -362,8 +394,7 @@ class _DashboardSection extends StatelessWidget {
           decoration: AppTheme.card(context),
           sliver: SliverReorderableList(
             itemCount: layout.order.length,
-            onReorderItem: (from, to) =>
-                vm.setDashboardLayout(layout.moved(from, to)),
+            onReorderItem: _move,
             proxyDecorator: (child, _, _) => Material(
               color: colors.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(AppTheme.borderRadius),
@@ -373,26 +404,26 @@ class _DashboardSection extends StatelessWidget {
             itemBuilder: (context, index) {
               final section = layout.order[index];
               return Material(
-                key: ValueKey(section),
+                key: _rowKeys[section],
                 type: MaterialType.transparency,
                 child: Row(
                   children: [
                     ReorderableDragStartListener(
                       index: index,
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.grab,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 8, 16),
-                          child: Icon(
-                            Icons.drag_handle,
-                            color: colors.onSurfaceVariant,
-                          ),
+                      child: _MoveHandle(
+                        label: l10n.settingsDashboardPlace(
+                          _nameOf(l10n, section),
+                          index + 1,
+                          layout.order.length,
                         ),
+                        index: index,
+                        last: layout.order.length - 1,
+                        onMove: (to) => _move(index, to),
                       ),
                     ),
                     Expanded(
                       child: SwitchListTile(
-                        contentPadding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
+                        contentPadding: const EdgeInsets.fromLTRB(4, 0, 16, 0),
                         title: Text(_nameOf(l10n, section)),
                         value: layout.shows(section),
                         onChanged: (visible) => vm.setDashboardLayout(
@@ -424,6 +455,73 @@ class _DashboardSection extends StatelessWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// What to drag a part by, and a button for a menu that moves it.
+class _MoveHandle extends StatelessWidget {
+  const _MoveHandle({
+    required this.label,
+    required this.index,
+    required this.last,
+    required this.onMove,
+  });
+
+  /// For screen readers. It ends up on the same node as the move actions of the
+  /// list, which has no name of its own.
+  final String label;
+  final int index;
+  final int last;
+  final ValueChanged<int> onMove;
+
+  @override
+  Widget build(BuildContext context) {
+    // The words that the list uses for its actions for screen readers.
+    final words = WidgetsLocalizations.of(context);
+    return Semantics(
+      label: label,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 4),
+        // Showing the tooltip on a long press would end the drag of who holds
+        // the handle for a moment first.
+        child: TooltipTheme(
+          data: TooltipTheme.of(
+            context,
+          ).copyWith(triggerMode: TooltipTriggerMode.manual),
+          child: PopupMenuButton<int>(
+            tooltip: context.l10n.settingsDashboardMove,
+            position: PopupMenuPosition.under,
+            borderRadius: BorderRadius.circular(24),
+            onSelected: onMove,
+            itemBuilder: (context) => [
+              for (final (text, to, enabled) in [
+                (words.reorderItemToStart, 0, index > 0),
+                (words.reorderItemUp, index - 1, index > 0),
+                (words.reorderItemDown, index + 1, index < last),
+                (words.reorderItemToEnd, last, index < last),
+              ])
+                PopupMenuItem(
+                  value: to,
+                  enabled: enabled,
+                  // Room between texts of two lines, when they are large.
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Text(text),
+                ),
+            ],
+            child: MouseRegion(
+              cursor: SystemMouseCursors.grab,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Icon(Icons.drag_handle, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
