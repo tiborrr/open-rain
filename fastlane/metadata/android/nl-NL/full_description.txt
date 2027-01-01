@@ -1,4 +1,4 @@
-Gaat het zo regenen? Open Rain schrijft het antwoord gewoon op: ‘Matige regen vanaf 15:35, droog vanaf ongeveer 16:30.’ Geen wolkjes tellen, geen kleuren raden. Eronder staat de live regenradar van het KNMI, voor wie de bui liever zelf ziet aankomen.
+Gaat het zo regenen? Open Rain schrijft het antwoord gewoon op: ‘Matige regen vanaf 15:35, droog vanaf ongeveer 16:30.’ Geen wolkjes tellen, geen kleuren raden. Eronder staan een neerslaggrafiek en de live regenradar van het KNMI, voor wie de bui liever zelf ziet aankomen.
 
 REGENRADAR
 • In Nederland en omgeving: KNMI-radarkaart van een halfuur terug tot twee uur vooruit, gesynchroniseerd met de neerslaggrafiek

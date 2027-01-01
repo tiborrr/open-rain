@@ -1,4 +1,4 @@
-Regnet es gleich? Open Rain schreibt die Antwort einfach hin: „Mäßiger Regen ab 15:35, trocken ab etwa 16:30.“ Kein Wolkenzählen, kein Farbenraten. Darunter siehst du das Live-Regenradar des niederländischen Wetterdienstes KNMI, falls du den Schauer lieber selbst kommen siehst. Praktisch für alle, die in den Niederlanden wohnen, arbeiten oder Urlaub machen.
+Regnet es gleich? Open Rain schreibt die Antwort einfach hin: „Mäßiger Regen ab 15:35, trocken ab etwa 16:30.“ Kein Wolkenzählen, kein Farbenraten. Darunter siehst du ein Niederschlagsdiagramm und das Live-Regenradar des niederländischen Wetterdienstes KNMI, falls du den Schauer lieber selbst kommen siehst. Praktisch für alle, die in den Niederlanden wohnen, arbeiten oder Urlaub machen.
 
 REGENRADAR
 • In den Niederlanden und Umgebung: KNMI-Radarkarte von einer halben Stunde zurück bis zwei Stunden voraus, synchron zum Niederschlagsdiagramm

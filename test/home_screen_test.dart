@@ -130,8 +130,8 @@ void main() {
     final tops = [
       for (final part in [
         RainOutlookCard,
-        RadarMap,
         PrecipitationChart,
+        RadarMap,
         HourlyForecastList,
         DailyForecastList,
         CurrentConditionsCard,
