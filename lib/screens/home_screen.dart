@@ -306,6 +306,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               isRadarLoading: vm.isRadarLoading && hasPointNowcast,
             ),
             const SizedBox(height: 12),
+            // One card: the chart, and under it the map that it moves.
+            PrecipitationChart(
+              forecast: weather.minutely,
+              units: vm.units,
+              controller: _radarController,
+              localNow: weather.localNow,
+              utcOffset: weather.utcOffset,
+              isRadarLoading: vm.isRadarLoading,
+              hasPointNowcast: hasPointNowcast,
+              outlookTitle: weatherOutlookTitle(context, weather),
+            ),
             RadarMap(
               lat: weather.current.lat,
               lon: weather.current.lon,
@@ -316,16 +327,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               units: vm.units,
               onUseOwnKey: () => _showSettings(showsKey: true),
               isTall: isWide,
-            ),
-            PrecipitationChart(
-              forecast: weather.minutely,
-              units: vm.units,
-              controller: _radarController,
-              localNow: weather.localNow,
-              utcOffset: weather.utcOffset,
-              isRadarLoading: vm.isRadarLoading,
-              hasPointNowcast: hasPointNowcast,
-              outlookTitle: weatherOutlookTitle(context, weather),
             ),
             if (_buildAlertsOffer(context, vm) case final offer?) ...[
               const SizedBox(height: 12),

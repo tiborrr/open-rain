@@ -83,7 +83,7 @@ class PrecipitationChart extends StatelessWidget {
       decoration: AppTheme.card(
         context,
         borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(AppTheme.borderRadius),
+          top: Radius.circular(AppTheme.borderRadius),
         ),
       ),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),

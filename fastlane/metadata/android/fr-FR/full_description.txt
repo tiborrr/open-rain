@@ -1,4 +1,4 @@
-Va-t-il bientôt pleuvoir ? Open Rain écrit simplement la réponse : « Pluie modérée à partir de 15:35, sec vers 16:30. » Pas de nuages à compter, pas de couleurs à deviner. Juste en dessous, le radar de pluie en direct du KNMI, l’institut météo néerlandais, pour voir vous-même l’averse arriver.
+Va-t-il bientôt pleuvoir ? Open Rain écrit simplement la réponse : « Pluie modérée à partir de 15:35, sec vers 16:30. » Pas de nuages à compter, pas de couleurs à deviner. En dessous, un graphique des précipitations et le radar de pluie en direct du KNMI, l’institut météo néerlandais, pour voir vous-même l’averse arriver.
 
 RADAR DE PLUIE
 • Aux Pays-Bas et aux alentours : carte radar du KNMI d’une demi-heure en arrière à deux heures en avant, synchronisée avec le graphique

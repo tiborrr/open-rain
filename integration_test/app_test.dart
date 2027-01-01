@@ -150,7 +150,17 @@ void _testWeather(String weather, {required String folder}) {
         if (radar.currentFrame?.time.isAfter(ahead) ?? false) break;
         await tester.pump(const Duration(milliseconds: 250));
       }
+      // The map is under the chart: show both.
+      await Scrollable.ensureVisible(
+        tester.element(find.byType(RadarMap)),
+        alignment: 1,
+      );
       await screenshot(tester, '1_radar_later');
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(0);
+      await tester.pump();
     }
 
     await tester.tap(find.byIcon(Icons.search));

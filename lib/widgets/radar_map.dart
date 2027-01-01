@@ -246,15 +246,8 @@ class _RadarMapState extends State<RadarMap> {
       onPointerUp: (_) => _pointers--,
       onPointerCancel: (_) => _pointers--,
       onPointerMove: _onPointerMove,
-      child: Container(
+      child: SizedBox(
         height: _mapHeight(context),
-        decoration: const BoxDecoration(
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(AppTheme.borderRadius),
-            topRight: Radius.circular(AppTheme.borderRadius),
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
             Semantics(
@@ -390,9 +383,20 @@ class _RadarMapState extends State<RadarMap> {
         ),
       ),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [map, _buildLegend()],
+    // The lower half of the card that starts with the chart. Without a legend
+    // the map itself has the round corners.
+    return Container(
+      decoration: AppTheme.card(
+        context,
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(AppTheme.borderRadius),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [map, _buildLegend()],
+      ),
     );
   }
 
@@ -635,8 +639,8 @@ class _RadarLegend extends StatelessWidget {
     );
     return Container(
       color: theme.colorScheme.surfaceContainerLowest,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      // Colours: the chart below says the same in words and numbers.
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      // Colours: the chart above says the same in words and numbers.
       child: ExcludeSemantics(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

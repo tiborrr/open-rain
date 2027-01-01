@@ -1,4 +1,4 @@
-Is it about to rain? Open Rain simply writes down the answer: “Moderate rain from 15:35, dry from about 16:30.” No counting clouds, no guessing at colours. Right below it is the live rain radar of KNMI, the Dutch weather institute, for when you would rather see the shower coming yourself.
+Is it about to rain? Open Rain simply writes down the answer: “Moderate rain from 15:35, dry from about 16:30.” No counting clouds, no guessing at colours. Below it are a rain chart and the live rain radar of KNMI, the Dutch weather institute, for when you would rather see the shower coming yourself.
 
 RAIN RADAR
 • In the Netherlands and surroundings: KNMI radar map from half an hour back to two hours ahead, synced to the rain chart
