@@ -185,6 +185,11 @@ class CurrentWeather {
 class HourlyForecast {
   final List<DateTime> times;
   final List<double> temperatures;
+
+  /// What each of [temperatures] feels like, when known; may be shorter than
+  /// [times].
+  final List<double?> feelsLike;
+
   /// The weather in the hour that starts at each of [times].
   final List<int> weatherCodes;
 
@@ -203,6 +208,7 @@ class HourlyForecast {
     required this.times,
     required this.temperatures,
     required this.weatherCodes,
+    this.feelsLike = const [],
     this.rainChances = const [],
     this.precipitation = const [],
     this.daylight = const [],
@@ -236,6 +242,10 @@ class HourlyForecast {
       temperatures: (json['temperature_2m'] as List)
           .map((t) => (t as num).toDouble())
           .toList(),
+      feelsLike: [
+        for (final t in json['apparent_temperature'] as List? ?? const [])
+          (t as num?)?.toDouble(),
+      ],
       weatherCodes: [...codes.skip(1), if (codes.isNotEmpty) codes.last],
       rainChances: [
         for (final c
@@ -397,6 +407,10 @@ class DailyForecast {
   /// The rest about each day; may be shorter than [times].
   final List<DayDetails> details;
 
+  /// The parts of each day that are not over yet, in order; may be shorter than
+  /// [times].
+  final List<List<DayPart>> parts;
+
   DailyForecast({
     required this.times,
     required this.maxTemps,
@@ -406,6 +420,7 @@ class DailyForecast {
     this.precipitationSums = const [],
     this.rainChances = const [],
     this.details = const [],
+    this.parts = const [],
   });
 
   (int, int)? rainAndSnowAt(int index) =>
@@ -419,6 +434,9 @@ class DailyForecast {
 
   DayDetails detailsAt(int index) =>
       index < details.length ? details[index] : const DayDetails();
+
+  List<DayPart> partsAt(int index) =>
+      index < parts.length ? parts[index] : const [];
 
   /// The details of the day that [utc] is in.
   DayDetails detailsOn(DateTime utc) => switch (indexOn(utc)) {
@@ -440,6 +458,7 @@ class DailyForecast {
     List<(int, int)?>? rainAndSnow,
     List<double?>? precipitationSums,
     List<int?>? rainChances,
+    List<List<DayPart>>? parts,
   }) => DailyForecast(
     times: times,
     maxTemps: maxTemps,
@@ -449,6 +468,7 @@ class DailyForecast {
     precipitationSums: precipitationSums ?? this.precipitationSums,
     rainChances: rainChances ?? this.rainChances,
     details: details,
+    parts: parts ?? this.parts,
   );
 
   factory DailyForecast.fromJson(
@@ -483,6 +503,40 @@ class DailyForecast {
       ],
     );
   }
+}
+
+/// A quarter of a day, from midnight on.
+enum DayPartName { night, morning, afternoon, evening }
+
+/// The weather in one part of a day.
+class DayPart {
+  final DayPartName name;
+
+  /// The worst weather of its hours, like the code of a day.
+  final int weatherCode;
+
+  /// See [DailyForecast.rainAndSnow].
+  final (int, int)? rainAndSnow;
+
+  /// Whether the sun is up for at least half of it.
+  final bool isDay;
+
+  /// The averages of its hours (°C).
+  final double temperature;
+  final double? feelsLike;
+
+  /// The highest chance of precipitation (%) of its hours, when known.
+  final int? rainChance;
+
+  const DayPart({
+    required this.name,
+    required this.weatherCode,
+    required this.temperature,
+    this.rainAndSnow,
+    this.isDay = true,
+    this.feelsLike,
+    this.rainChance,
+  });
 }
 
 /// What the outlook shows about a day when it is opened. A value is `null`

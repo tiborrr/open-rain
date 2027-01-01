@@ -289,7 +289,6 @@ class CannedServer {
         'wind_gusts_10m' => weather.windGust,
         'wind_direction_10m' => 222,
         'uv_index' => _uvIndex(place, utc),
-        'apparent_temperature' => _round(_feelsLike(_temperature(place, utc))),
         _ => _step(variable, place, utc, const Duration(minutes: 15))!,
       };
 
@@ -298,6 +297,7 @@ class CannedServer {
   num? _step(String variable, _Place place, DateTime utc, Duration length) =>
       switch (variable) {
         'temperature_2m' => _round(_temperature(place, utc)),
+        'apparent_temperature' => _round(_feelsLike(_temperature(place, utc))),
         'precipitation' =>
           _isGap(utc) ? null : _round(_amount(place, utc, length), 2),
         // In cm, of which 7 are 10 mm of water.

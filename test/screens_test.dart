@@ -77,7 +77,7 @@ void main() {
               of: find.byType(DailyForecastList),
               matching: find.byType(InkWell),
             )
-            .first;
+            .at(1); // tomorrow: of today, the parts that are over are gone
         await tester.ensureVisible(day);
         await tester.tap(day);
         await tester.pump();

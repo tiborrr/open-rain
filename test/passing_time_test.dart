@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -204,6 +205,20 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
         _ => PrecipitationType.rain,
       }, reason: 'the sky shows what falls, $when');
     }
+  }
+
+  // The icon of a day is the worst of its parts.
+  final days = tester
+      .widget<DailyForecastList>(find.byType(DailyForecastList))
+      .forecast;
+  for (var i = 0; i < days.times.length; i++) {
+    final codes = days.partsAt(i).map((part) => part.weatherCode);
+    expect(codes, isNotEmpty, reason: 'day $i has parts, $when');
+    expect(
+      days.weatherCodes[i],
+      codes.reduce(math.max),
+      reason: 'day $i agrees with its parts $codes, $when',
+    );
   }
 
   // No expired KNMI warning is shown, and official KNMI warnings replace

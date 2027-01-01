@@ -118,6 +118,7 @@ extension RadarFusion on WeatherData {
     return HourlyForecast(
       times: hourly.times,
       temperatures: hourly.temperatures,
+      feelsLike: hourly.feelsLike,
       weatherCodes: codes,
       rainChances: chances,
       precipitation: amounts,
@@ -127,28 +128,42 @@ extension RadarFusion on WeatherData {
 
   /// [daily], with only the rest of the day in today's weather and rain: a
   /// shower of this morning is no reason to take an umbrella.
+  ///
+  /// The weather of a day is that of its hours, so a day never shows rain that
+  /// none of its [DailyForecast.parts] has.
   DailyForecast dailyFrom(DateTime nowUtc) {
     final hours = hourlyFrom(nowUtc);
-    final daily = _withChances(this.daily).copyWith(
-      rainAndSnow: [
-        for (final day in this.daily.times) _rainAndSnow(hours, day, nowUtc),
+    final today = this.daily.times.lastIndexWhere((t) => !t.isAfter(nowUtc));
+    // Of each day, the hours that are not over.
+    final left = [
+      for (final day in this.daily.times)
+        [
+          for (final (i, time) in hours.times.indexed)
+            if (!time.isBefore(day) &&
+                time.isBefore(day.add(const Duration(days: 1))) &&
+                time.add(const Duration(hours: 1)).isAfter(nowUtc))
+              i,
+        ],
+    ];
+    final withChances = _withChances(this.daily);
+    final daily = withChances.copyWith(
+      weatherCodes: [
+        for (final (day, code) in withChances.weatherCodes.indexed)
+          // A day that the hours do not fully cover keeps the model's code.
+          left[day].length == 24 || (day == today && left[day].isNotEmpty)
+              ? _worstCode(hours, left[day])
+              : code,
+      ],
+      rainAndSnow: [for (final day in left) _rainAndSnow(hours, day)],
+      parts: [
+        for (final (day, start) in this.daily.times.indexed)
+          _parts(hours, left[day], start),
       ],
     );
-    final today = daily.times.lastIndexWhere((t) => !t.isAfter(nowUtc));
-    if (today < 0) return daily;
-    final midnight = daily.times[today].add(const Duration(days: 1));
-    final rest = [
-      for (final (i, time) in hours.times.indexed)
-        if (time.add(const Duration(hours: 1)).isAfter(nowUtc) &&
-            time.isBefore(midnight))
-          i,
-    ];
-    if (rest.isEmpty) return daily;
+    if (today < 0 || left[today].isEmpty) return daily;
+    final rest = left[today];
     final hasAmounts = rest.last < hours.precipitation.length;
     return daily.copyWith(
-      weatherCodes: [...daily.weatherCodes]
-        // The codes go up with how bad the weather is.
-        ..[today] = rest.map((i) => hours.weatherCodes[i]).reduce(math.max),
       precipitationSums: [
         for (final (i, sum) in daily.precipitationSums.indexed)
           i == today && hasAmounts
@@ -164,20 +179,52 @@ extension RadarFusion on WeatherData {
     );
   }
 
-  /// The heaviest rain and the heaviest snow in what is left of [day], or `null`
-  /// without one of them.
-  static (int, int)? _rainAndSnow(
+  /// The codes go up with how bad the weather is.
+  static int _worstCode(HourlyForecast hours, List<int> indices) =>
+      indices.map((i) => hours.weatherCodes[i]).reduce(math.max);
+
+  /// The parts of the day from [midnight] that have any of the hours [indices].
+  static List<DayPart> _parts(
     HourlyForecast hours,
-    DateTime day,
-    DateTime nowUtc,
+    List<int> indices,
+    DateTime midnight,
   ) {
-    final end = day.add(const Duration(days: 1));
+    double average(List<double> values) =>
+        values.reduce((a, b) => a + b) / values.length;
+    final parts = <DayPart>[];
+    for (final name in DayPartName.values) {
+      final own = [
+        for (final i in indices)
+          if (hours.times[i].difference(midnight).inHours ~/ 6 == name.index) i,
+      ];
+      if (own.isEmpty) continue;
+      final feelsLike = [
+        for (final i in own) ?hours.feelsLike.elementAtOrNull(i),
+      ];
+      final chances = [for (final i in own) ?hours.rainChanceAt(i)];
+      parts.add(
+        DayPart(
+          name: name,
+          weatherCode: _worstCode(hours, own),
+          rainAndSnow: _rainAndSnow(hours, own),
+          isDay: own.where(hours.isDayAt).length * 2 >= own.length,
+          temperature: average([for (final i in own) hours.temperatures[i]]),
+          // Of the same hours as the temperature, or the two do not compare.
+          feelsLike: feelsLike.length == own.length ? average(feelsLike) : null,
+          rainChance: chances.isEmpty ? null : chances.reduce(math.max),
+        ),
+      );
+    }
+    return parts;
+  }
+
+  /// The heaviest rain and the heaviest snow in the hours [indices], or `null`
+  /// without one of them.
+  static (int, int)? _rainAndSnow(HourlyForecast hours, List<int> indices) {
     int? rain;
     int? snow;
     var isSnowFirst = false;
-    for (final (i, time) in hours.times.indexed) {
-      if (time.isBefore(day) || !time.isBefore(end)) continue;
-      if (!time.add(const Duration(hours: 1)).isAfter(nowUtc)) continue;
+    for (final i in indices) {
       final code = hours.weatherCodes[i];
       if (code < _firstWetCode) continue;
       switch (PrecipitationType.ofCode(code)) {

@@ -55,8 +55,8 @@ class OpenMeteoApiClient {
         'latitude': _coordinate(lat),
         'longitude': _coordinate(lon),
         'hourly':
-            'temperature_2m,precipitation,precipitation_probability,'
-            'weather_code,is_day',
+            'temperature_2m,apparent_temperature,precipitation,'
+            'precipitation_probability,weather_code,is_day',
         'timezone': 'auto',
         'forecast_days': '14',
       }),

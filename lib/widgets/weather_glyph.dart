@@ -117,6 +117,10 @@ class _GlyphPainter extends CustomPainter {
   final bool isDay;
   final _GlyphColors colors;
 
+  /// The cloud is in the same place in every icon, so that the clouds of icons
+  /// next to each other line up. The rest goes around it.
+  static const _cloudBox = Rect.fromLTWH(3, 3.9, 18, 10.6);
+
   @override
   void paint(Canvas canvas, Size size) {
     // Drawn on a grid of 24 by 24.
@@ -129,13 +133,13 @@ class _GlyphPainter extends CustomPainter {
       case 0:
         _light(canvas, const Offset(12, 12), 5.2);
       case 1 || 2:
-        _light(canvas, const Offset(15.5, 8.5), 4.2);
-        _cloud(canvas, Rect.fromLTWH(1.5 + 0.5 * _sway, 10, 17, 10.5));
+        _light(canvas, const Offset(16.8, 6.7), 3.5);
+        _cloud(canvas);
       case 45 || 48:
-        _cloud(canvas, const Rect.fromLTWH(3.5, 2.5, 17, 10.5));
+        _cloud(canvas);
         for (final (y, left, right, side) in const [
-          (16.5, 3.0, 17.0, 1),
-          (20.5, 7.0, 21.0, -1),
+          (17.7, 4.0, 17.0, 1),
+          (21.5, 7.0, 20.0, -1),
         ]) {
           canvas.drawLine(
             Offset(left + _sway * side, y),
@@ -150,10 +154,10 @@ class _GlyphPainter extends CustomPainter {
         _precipitation(canvas, code, null);
       default:
         canvas.drawPath(
-          WeatherShapes.cloud(Rect.fromLTWH(9 - 0.6 * _sway, 4, 13.5, 8.5)),
+          WeatherShapes.cloud(Rect.fromLTWH(10.2 - 0.6 * _sway, 0.9, 13, 8.2)),
           Paint()..color = colors.farCloud,
         );
-        _cloud(canvas, Rect.fromLTWH(1.5 + 0.4 * _sway, 8, 18, 11.5));
+        _cloud(canvas);
     }
   }
 
@@ -185,10 +189,10 @@ class _GlyphPainter extends CustomPainter {
     }
     // It comes from inside the cloud, and never shows above it.
     canvas.save();
-    canvas.clipRect(const Rect.fromLTRB(0, 10.5, 24, 24));
+    canvas.clipRect(const Rect.fromLTRB(0, 11.5, 24, 24));
     mesh.draw(canvas);
     canvas.restore();
-    _cloud(canvas, const Rect.fromLTWH(3, 1.8, 18, 11));
+    _cloud(canvas);
     if (math.max(code, other ?? 0) >= 95) {
       canvas.drawPath(
         WeatherShapes.bolt(FallingLanes.bolt),
@@ -197,7 +201,8 @@ class _GlyphPainter extends CustomPainter {
     }
   }
 
-  /// The sun, or the moon at night.
+  /// The sun, or the moon at night: lit on the right, the side that shows from
+  /// behind the cloud.
   void _light(Canvas canvas, Offset center, double radius) {
     if (!isDay) {
       final disc = Path()
@@ -205,7 +210,7 @@ class _GlyphPainter extends CustomPainter {
       final bite = Path()
         ..addOval(
           Rect.fromCircle(
-            center: center + Offset(radius * 0.75, -radius * 0.5),
+            center: center + Offset(-radius * 0.75, -radius * 0.5),
             radius: radius * 1.15,
           ),
         );
@@ -228,8 +233,11 @@ class _GlyphPainter extends CustomPainter {
     }
   }
 
-  void _cloud(Canvas canvas, Rect box) {
-    canvas.drawPath(WeatherShapes.cloud(box), Paint()..color = colors.cloud);
+  void _cloud(Canvas canvas) {
+    canvas.drawPath(
+      WeatherShapes.cloud(_cloudBox),
+      Paint()..color = colors.cloud,
+    );
   }
 
   static Paint _stroke(Color color, double width) => Paint()
