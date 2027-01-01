@@ -150,6 +150,8 @@
   "radarFrom": "Prévision radar de {time}",
   "radarImageMissing": "Pas d'image radar pour cette heure",
   "dryThen": "Sec {from}–{until}, puis {precipitation}",
+  "minimumShort": "min",
+  "maximumShort": "max",
   "highAndLow": "Maximum {high}, minimum {low}",
   "iceAlertTitle": "Alerte verglas",
   "iceAlertMessage": "La pluie verglaçante peut rendre les routes et les chemins glissants dans les 2 prochaines heures.",

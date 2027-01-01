@@ -150,6 +150,8 @@
   "radarFrom": "Radarverwachting van {time}",
   "radarImageMissing": "Geen radarbeeld voor deze tijd",
   "dryThen": "Droog {from}–{until}, daarna {precipitation}",
+  "minimumShort": "min",
+  "maximumShort": "max",
   "highAndLow": "Maximaal {high}, minimaal {low}",
   "iceAlertTitle": "Waarschuwing voor ijzel",
   "iceAlertMessage": "IJzel kan wegen en paden de komende 2 uur glad maken.",

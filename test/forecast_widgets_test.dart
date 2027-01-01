@@ -137,6 +137,34 @@ void main() {
     expect(find.text('9.9 mm'), findsNothing);
   });
 
+  testWidgets('min and max stand once, above the temperatures of each day', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        DailyForecastList(
+          forecast: DailyForecast(
+            times: [DateTime.utc(2026, 12, 21), DateTime.utc(2026, 12, 22)],
+            maxTemps: const [4, -2],
+            minTemps: const [1, -12],
+            weatherCodes: const [3, 3],
+          ),
+          utcOffset: Duration.zero,
+          nowUtc: DateTime.utc(2026, 12, 21, 9),
+        ),
+      ),
+    );
+    double right(String text) => tester.getTopRight(find.text(text)).dx;
+    for (final (label, values) in [
+      ('min', ['1°', '-12°']),
+      ('max', ['4°', '-2°']),
+    ]) {
+      for (final value in values) {
+        expect(right(value), right(label), reason: '$value under $label');
+      }
+    }
+  });
+
   testWidgets('a tap opens the details of a day, and closes them', (
     tester,
   ) async {
@@ -177,6 +205,7 @@ void main() {
     expect(find.text('21 km/h', findRichText: true), findsOneWidget);
     expect(find.text('Gusts 40 km/h'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Tomorrow'));
     await tester.tap(find.text('Tomorrow'));
     await tester.pump();
     expect(find.text('Sunrise'), findsNothing);
@@ -184,6 +213,7 @@ void main() {
     expect(forecast.detailsAt(2).sunset, isNull);
     expect(forecast.detailsAt(2).windDirection, WindDirection.n);
 
+    await tester.ensureVisible(find.text('Today'));
     await tester.tap(find.text('Today'));
     await tester.pump();
     await tester.tap(find.text('Today'));
