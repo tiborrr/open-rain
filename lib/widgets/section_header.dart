@@ -11,7 +11,8 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Semantics(
-      header: true,
+      // Not `header`: phones ignore that. On the web this becomes an <h2>.
+      headingLevel: 2,
       child: Text(
         text,
         style: theme.textTheme.labelMedium?.copyWith(

@@ -21,7 +21,7 @@ IFS=, read -r lat lon <<<"${SMOKE_LOCATION:-52.0907,5.1214}"
 # Before the build: a typing error would only show after minutes.
 weather="${SMOKE_WEATHER:-rain}"
 # Without `offline`: the test needs a dashboard.
-names=$(sed -nE '/^enum CannedWeather/,/const CannedWeather/s/^  ([a-zA-Z]+)\(.*/\1/p' \
+names=$(sed -nE '/^enum CannedWeather/,/^  CannedWeather\(/s/^  ([a-z][a-zA-Z]*)\(.*/\1/p' \
   test/support/canned_weather.dart | grep -vx offline)
 unknown=$(tr , '\n' <<<"$weather" | grep -vx -e live -e "$names" | sed 's/^$/(empty)/' || true)
 if [ -n "$unknown" ]; then

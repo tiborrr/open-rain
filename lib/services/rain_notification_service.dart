@@ -1,5 +1,5 @@
 import 'rain_notification_service_io.dart'
-    if (dart.library.html) 'rain_notification_service_web.dart';
+    if (dart.library.js_interop) 'rain_notification_service_web.dart';
 
 /// Cross-platform rain notification service.
 ///

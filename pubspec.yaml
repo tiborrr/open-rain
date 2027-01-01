@@ -4,10 +4,10 @@ publish_to: 'none'
 version: 1.21.0+24
 
 environment:
-  sdk: ^3.11.3
+  sdk: ^3.14.0
   # CI uses exactly this version, and tool/flutter does when the installed one is
   # older.
-  flutter: ">=3.50.3"
+  flutter: ">=3.50.4"
 
 dependencies:
   clock: ^1.1.2

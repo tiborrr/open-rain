@@ -198,7 +198,7 @@ jobs:
       - run: flutter pub get
 
       - name: Build web
-        run: flutter build web --release --base-href /
+        run: tool/build_web.sh
 
       - name: Archive web build
         run: |

@@ -16,6 +16,7 @@ void main() {
     WidgetTester tester, {
     double speed = 18,
     double above = 0,
+    bool noAnimations = false,
     bool lessMotion = false,
   }) async {
     await tester.pumpWidget(
@@ -25,7 +26,8 @@ void main() {
         home: MediaQuery(
           data: MediaQueryData(
             size: const Size(800, 600),
-            disableAnimations: lessMotion,
+            disableAnimations: noAnimations,
+            reduceMotion: lessMotion,
           ),
           child: SingleChildScrollView(
             child: Column(
@@ -75,8 +77,12 @@ void main() {
     expect(isMoving(tester), isFalse);
     await pump(tester);
     expect(isMoving(tester), isTrue);
+    await pump(tester, noAnimations: true);
+    expect(isMoving(tester), isFalse, reason: 'Android');
+    await pump(tester);
+    expect(isMoving(tester), isTrue);
     await pump(tester, lessMotion: true);
-    expect(isMoving(tester), isFalse);
+    expect(isMoving(tester), isFalse, reason: 'iOS');
   });
 
   testWidgets('text is readable on the wind, also on a streak', (tester) async {

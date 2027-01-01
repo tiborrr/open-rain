@@ -54,6 +54,20 @@ class AppTheme {
   static final ThemeData lightTheme = _theme(_light);
   static final ThemeData darkTheme = _theme(_dark);
 
+  /// For who asks the device for more contrast: no grey text, and clear lines.
+  static final ThemeData highContrastLightTheme = _theme(_highContrast(_light));
+  static final ThemeData highContrastDarkTheme = _theme(_highContrast(_dark));
+
+  static ColorScheme _highContrast(ColorScheme colors) => colors.copyWith(
+    onSurface: _strongest(colors),
+    onSurfaceVariant: _strongest(colors),
+    outline: _strongest(colors),
+    outlineVariant: colors.outline,
+  );
+
+  static Color _strongest(ColorScheme colors) =>
+      colors.brightness == Brightness.dark ? Colors.white : Colors.black;
+
   static ThemeData _theme(ColorScheme colors) => ThemeData(
     useMaterial3: true,
     colorScheme: colors,
@@ -74,6 +88,9 @@ class AppTheme {
   }) => BoxDecoration(
     color: Theme.of(context).colorScheme.surfaceContainerLowest,
     borderRadius: borderRadius,
+    border: MediaQuery.highContrastOf(context)
+        ? Border.all(color: Theme.of(context).colorScheme.outlineVariant)
+        : null,
     boxShadow: [
       BoxShadow(
         color: Colors.black.withValues(alpha: 0.04),

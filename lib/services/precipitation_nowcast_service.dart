@@ -20,12 +20,10 @@ import 'weather_alert_analyzer.dart';
 /// conditions.
 class PrecipitationNowcastService {
   PrecipitationNowcastService({
-    required RadarProvider radarProvider,
-    required WeatherRepository weatherProvider,
-    WeatherWarningsProvider? warningsProvider,
-  })  : _radarProvider = radarProvider,
-        _weatherProvider = weatherProvider,
-        _warningsProvider = warningsProvider;
+    required this._radarProvider,
+    required this._weatherProvider,
+    this._warningsProvider,
+  });
 
   final RadarProvider _radarProvider;
   final WeatherRepository _weatherProvider;

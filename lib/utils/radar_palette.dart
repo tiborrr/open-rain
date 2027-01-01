@@ -31,7 +31,7 @@ enum RadarPalette {
     Color(0xFF8F0014),
   ]);
 
-  const RadarPalette(this._colors);
+  RadarPalette(this._colors);
 
   static RadarPalette of(Brightness brightness) =>
       brightness == Brightness.dark ? dark : light;

@@ -25,12 +25,11 @@ import '../utils/result.dart';
 /// themes, with no API key required and no user coordinates sent.
 class OperaRadarService extends RadarProvider {
   OperaRadarService({
-    KnmiApiClient? apiClient,
+    this._apiClient,
     http.Client? httpClient,
     CacheStore? cacheStore,
     DateTime Function()? now,
   }) : _httpClient = httpClient ?? http.Client(),
-       _apiClient = apiClient,
        _cache = cacheStore ?? CacheStore(),
        _now = now ?? (() => clock.now());
 

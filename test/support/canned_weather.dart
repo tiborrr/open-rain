@@ -193,7 +193,7 @@ enum CannedWeather {
   /// Nothing answers.
   offline(fault: CannedFault.offline);
 
-  const CannedWeather({
+  CannedWeather({
     this.nearRain = const [],
     this.later = const [],
     this.fallsAs = CannedFall.rain,
@@ -303,7 +303,7 @@ enum CannedKnmiWarning {
     instructionNl: 'Blijf binnen en ga alleen de weg op als het echt moet.',
   );
 
-  const CannedKnmiWarning({
+  CannedKnmiWarning({
     required this.slug,
     required this.awarenessLevel,
     required this.severity,

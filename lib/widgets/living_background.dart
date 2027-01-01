@@ -39,7 +39,8 @@ class LivingBackground extends StatelessWidget {
 /// Counts the seconds for pictures that move.
 ///
 /// It only goes on while it is on the screen, and not at all when the user asks
-/// the device for less motion: then it stays at [still].
+/// the device for less motion: then it stays at [still]. Android has a setting for
+/// no animations, iOS one for less motion; both count.
 class LivingClock extends StatefulWidget {
   const LivingClock({
     super.key,
@@ -79,7 +80,7 @@ class LivingClockState extends State<LivingClock> {
     super.didChangeDependencies();
     _scroll?.removeListener(_startOrStop);
     _scroll = Scrollable.maybeOf(context)?.position?..addListener(_startOrStop);
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (_wantsStill()) {
       _seconds.value = LivingClock.still;
     }
     _checkAfterLayout();
@@ -100,6 +101,10 @@ class LivingClockState extends State<LivingClock> {
     super.dispose();
   }
 
+  bool _wantsStill() =>
+      MediaQuery.disableAnimationsOf(context) ||
+      MediaQuery.reduceMotionOf(context);
+
   void _checkAfterLayout() =>
       WidgetsBinding.instance.addPostFrameCallback((_) => _startOrStop());
 
@@ -107,7 +112,7 @@ class LivingClockState extends State<LivingClock> {
     if (!mounted) return;
     final moves =
         widget.moves &&
-        !MediaQuery.disableAnimationsOf(context) &&
+        !_wantsStill() &&
         TickerMode.valuesOf(context).enabled &&
         _isOnScreen();
     if (moves == _isMoving) return;
