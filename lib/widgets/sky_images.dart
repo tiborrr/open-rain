@@ -1,5 +1,7 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
+
 /// The clouds and the moon, made by `tool/sky_images.py`. The clouds have no
 /// colour of their own: black is their shade and white is where light falls.
 class SkyImages {
@@ -30,8 +32,10 @@ class SkyImages {
   static Future<SkyImages> load() async {
     if (loaded case final ready?) return ready;
     Future<ui.Image> image(String name) async {
-      final buffer = await ui.ImmutableBuffer.fromAsset(
-        'assets/images/sky/$name.webp',
+      // Not ImmutableBuffer.fromAsset: that does not work on the web.
+      final data = await rootBundle.load('assets/images/sky/$name.webp');
+      final buffer = await ui.ImmutableBuffer.fromUint8List(
+        Uint8List.sublistView(data),
       );
       final codec = await ui.instantiateImageCodecFromBuffer(buffer);
       return (await codec.getNextFrame()).image;

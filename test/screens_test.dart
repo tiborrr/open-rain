@@ -166,6 +166,7 @@ void main() {
     ('sky_clear_night', CannedWeather.dry, DateTime.utc(2026, 9, 22, 20)),
     ('sky_day_rain', CannedWeather.steadyRain, DateTime.utc(2026, 11, 3, 11)),
     ('sky_day_snow', CannedWeather.snow, DateTime.utc(2026, 1, 12, 9)),
+    ('sky_day_fog', CannedWeather.fog, DateTime.utc(2026, 11, 3, 11)),
   ]) {
     screen(name, weather, until: radar, at: at);
   }

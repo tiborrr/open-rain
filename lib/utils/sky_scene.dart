@@ -39,7 +39,7 @@ class SkyScene {
   }) {
     final code = weather.codeNow(nowUtc);
     final isRaining = outlook.kind == RainOutlookKind.rainNow;
-    final path = weather.daily.detailsOn(nowUtc).sunPath;
+    final path = _pathAt(nowUtc, weather.daily.detailsOn(nowUtc).sunPath);
     final isCurrent = weather.currentUntil?.isAfter(nowUtc) ?? true;
     return SkyScene(
       light: _light(path, nowUtc, isDay: weather.current.isDay),
@@ -72,10 +72,20 @@ class SkyScene {
         (current.windSpeed ?? current.windGust);
   }
 
+  static const _twilight = Duration(minutes: 40);
+
+  /// Far north the sun sets after midnight: then it is still on the path of the
+  /// day before.
+  static SunPath? _pathAt(DateTime now, SunPath? today) {
+    final before = today?.dayBefore;
+    return before != null && now.isBefore(before.sunset.add(_twilight))
+        ? before
+        : today;
+  }
+
   static SkyLight _light(SunPath? path, DateTime now, {required bool isDay}) {
     if (path == null) return isDay ? SkyLight.day : SkyLight.night;
-    const twilight = Duration(minutes: 40);
-    bool isNear(DateTime time) => now.difference(time).abs() < twilight;
+    bool isNear(DateTime time) => now.difference(time).abs() < _twilight;
     if (isNear(path.sunrise) || isNear(path.sunset)) return SkyLight.twilight;
     return path.isUpAt(now) ? SkyLight.day : SkyLight.night;
   }
@@ -106,6 +116,11 @@ class SkyScene {
   List<Color> get colors {
     final isGrey = cover == SkyCover.overcast || cover == SkyCover.fog;
     return switch (light) {
+      // Darker than under clouds: the fog itself is light, also behind the text.
+      SkyLight.day when cover == SkyCover.fog => const [
+        Color(0xFF38506C),
+        Color(0xFF445972),
+      ],
       SkyLight.day when isGrey => const [Color(0xFF3B536F), Color(0xFF546B82)],
       SkyLight.day => const [Color(0xFF12539F), Color(0xFF2A6DB4)],
       SkyLight.twilight when isGrey => const [

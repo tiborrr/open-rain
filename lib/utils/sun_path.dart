@@ -13,6 +13,12 @@ class SunPath {
 
   Duration get daylight => sunset.difference(sunrise);
 
+  /// About the path of a day earlier: it hardly changes from day to day.
+  SunPath get dayBefore => SunPath(
+    sunrise: sunrise.subtract(_day),
+    sunset: sunset.subtract(_day),
+  );
+
   bool isUpAt(DateTime utc) => !utc.isBefore(sunrise) && utc.isBefore(sunset);
 
   /// Where [utc] is between midnight (0) and midnight (1), by the sun: halfway

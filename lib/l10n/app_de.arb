@@ -121,7 +121,7 @@
   "windLabel": "Wind",
   "gustsLabel": "Böen",
   "currentRainLabel": "Niederschlag jetzt",
-  "rainChance": "{chance} % Niederschlagswahrscheinlichkeit",
+  "rainChance": "{chance} % Niederschlagsrisiko",
   "radarTimeControl": "Radarzeit",
   "radarTimeValue": "{time}, {intensity}",
   "chartSummary": "Regendiagramm. {outlook}. Höchstens {peak}.",
