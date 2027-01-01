@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_weather/controllers/rain_alerts_controller.dart';
@@ -468,6 +469,178 @@ void main() {
     expect(settings.layout, const DashboardLayout());
     expect(find.byType(AirQualityCard), findsOneWidget);
     expect(top(HourlyForecastList), lessThan(top(DailyForecastList)));
+  });
+
+  testWidgets('a part can be dragged after holding its handle', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 3000);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await settle(tester);
+
+    final drag = await tester.startGesture(
+      tester.getCenter(find.byIcon(Icons.drag_handle).first),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    for (var i = 0; i < 7; i++) {
+      await drag.moveBy(const Offset(0, 10));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await drag.up();
+    await settle(tester);
+    expect(settings.layout, const DashboardLayout().moved(0, 1));
+  });
+
+  testWidgets('a part can be moved with only the keyboard', (tester) async {
+    // A small phone, so the parts are not all on the screen.
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, locale: const Locale('de'), textScale: 2);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await settle(tester);
+
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await settle(tester);
+    }
+
+    Finder handle(String part) => find.descendant(
+      of: find.ancestor(
+        of: find.text(part, skipOffstage: false),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Material && widget.key is GlobalKey,
+          skipOffstage: false,
+        ),
+      ),
+      matching: find.byIcon(Icons.drag_handle, skipOffstage: false),
+      skipOffstage: false,
+    );
+    bool hasFocus(String part) =>
+        Focus.of(tester.element(handle(part))).hasPrimaryFocus;
+
+    Future<void> choose(String action) async {
+      await press(LogicalKeyboardKey.enter);
+      final item = find.text(action);
+      for (var i = 0; i < 4; i++) {
+        await press(LogicalKeyboardKey.arrowDown);
+        if (Focus.of(tester.element(item)).hasPrimaryFocus) break;
+      }
+      await press(LogicalKeyboardKey.enter);
+      expect(item, findsNothing);
+    }
+
+    void expectFocusOn(String part) {
+      expect(hasFocus(part), isTrue);
+      final rect = tester.getRect(handle(part));
+      expect(rect.top, greaterThanOrEqualTo(0));
+      expect(rect.bottom, lessThanOrEqualTo(568));
+    }
+
+    const part = 'Regendiagramm';
+    for (var i = 0; i < 30 && !hasFocus(part); i++) {
+      await press(LogicalKeyboardKey.tab);
+    }
+    expectFocusOn(part);
+
+    await choose('Nach unten verschieben');
+    expect(settings.layout, const DashboardLayout().moved(0, 1));
+    expectFocusOn(part);
+    await choose('Nach unten verschieben');
+    expect(settings.layout, const DashboardLayout().moved(0, 2));
+    expectFocusOn(part);
+    await choose('Nach oben verschieben');
+    expect(settings.layout, const DashboardLayout().moved(0, 1));
+    expectFocusOn(part);
+    await choose('An das Ende verschieben');
+    expect(settings.layout, const DashboardLayout().moved(0, 6));
+    expectFocusOn(part);
+    await choose('An den Anfang verschieben');
+    expect(settings.layout, const DashboardLayout());
+    expectFocusOn(part);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the first part cannot go up and the last cannot go down', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 3000);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await settle(tester);
+
+    for (final (handle, disabled) in [
+      (0, ['Move to the start', 'Move up']),
+      (3, <String>[]),
+      (6, ['Move down', 'Move to the end']),
+    ]) {
+      await tester.tap(find.byIcon(Icons.drag_handle).at(handle));
+      await settle(tester);
+      expect([
+        for (final item in tester.widgetList<PopupMenuItem<int>>(
+          find.byType(PopupMenuItem<int>),
+        ))
+          if (!item.enabled) (item.child! as Text).data,
+      ], disabled);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+    }
+  });
+
+  testWidgets('a screen reader stays on the part that it moves', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 3000);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await settle(tester);
+
+    // One node with the name, the place, the menu and the list's own actions.
+    const up = CustomSemanticsAction(label: 'Move up');
+    const down = CustomSemanticsAction(label: 'Move down');
+    const toStart = CustomSemanticsAction(label: 'Move to the start');
+    const toEnd = CustomSemanticsAction(label: 'Move to the end');
+    SemanticsFinder row(String label) => find.semantics.byLabel(label);
+    expect(
+      row('Rain chart, 1 of 7'),
+      isSemantics(
+        isButton: true,
+        hasTapAction: true,
+        customActions: [down, toEnd],
+      ),
+    );
+
+    final focused = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
+      SystemChannels.accessibility,
+      (message) async {
+        if (message case {'type': 'focus', 'nodeId': final id}) focused.add(id);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger
+          .setMockDecodedMessageHandler<Object?>(
+            SystemChannels.accessibility,
+            null,
+          ),
+    );
+    tester.semantics.customAction(row('Rain chart, 1 of 7'), down);
+    await settle(tester);
+    expect(settings.layout, const DashboardLayout().moved(0, 1));
+    final moved = row('Rain chart, 2 of 7');
+    expect(
+      moved,
+      isSemantics(customActions: [toStart, up, down, toEnd]),
+    );
+    expect(focused, [moved.evaluate().single.id]);
+    semantics.dispose();
   });
 
   testWidgets('with every part hidden, the rain in words is still there', (

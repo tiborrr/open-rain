@@ -25,7 +25,7 @@ A Flutter weather app focused on precipitation, featuring an animated radar map 
 - **Hourly and 14-day forecast** with the chance and amount of rain. Tap a day for its night, morning, afternoon and evening, wind, humidity, UV index, sunrise and sunset
 - **Air quality index** (European AQI, PM2.5, ozone)
 - **Your location or any city**, with recent places
-- **Your own page**: hide the parts you do not need and drag the rest into your own order, in the settings
+- **Your own page**: hide the parts you do not need and put the rest in your own order, in the settings
 - Metric or US units; light and dark theme; English, Dutch, German and French
 - Works without an API key via anonymous KNMI access
 

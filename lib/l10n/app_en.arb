@@ -1288,9 +1288,28 @@
   "@settingsDashboardHeading": {
     "description": "Settings: uppercase heading above the parts of the page that the user can hide and move."
   },
-  "settingsDashboardNote": "Turn off what you don't need, and drag to change the order. The rain in words and weather warnings are always at the top.",
+  "settingsDashboardNote": "Turn off what you don't need, and drag or tap the handles to change the order. The rain in words and weather warnings are always at the top.",
   "@settingsDashboardNote": {
     "description": "Settings: short note below the parts of the page that the user can hide and move."
+  },
+  "settingsDashboardMove": "Move",
+  "@settingsDashboardMove": {
+    "description": "Settings: what the handle beside a part of the page does, on hover and for screen readers. It opens a menu with move up, move down and so on."
+  },
+  "settingsDashboardPlace": "{part}, {place} of {total}",
+  "@settingsDashboardPlace": {
+    "description": "Settings: a part of the page and its place in the order, for screen readers, such as 'Rain chart, 1 of 7'.",
+    "placeholders": {
+      "part": {
+        "type": "String"
+      },
+      "place": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   },
   "settingsDashboardReset": "Restore the original page",
   "@settingsDashboardReset": {
