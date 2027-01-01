@@ -65,20 +65,29 @@ class HourlyForecastList extends StatelessWidget {
         const SizedBox(height: 12),
         // One card around the strip, like the 14-day outlook. Separate tinted
         // tiles per hour looked like buttons.
-        Container(
-          width: double.infinity,
-          decoration: AppTheme.card(context),
-          clipBehavior: Clip.antiAlias,
-          // Not a ListView: that needs a fixed height, which large text
-          // would not fit.
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
-            child: Row(
-              children: [
-                for (var i = 0; i < temperatures.length; i++)
-                  _buildHour(context, start + i, nowHour, temperatures, i),
-              ],
+        LivingClock(
+          builder: (context, seconds) => Container(
+            width: double.infinity,
+            decoration: AppTheme.card(context),
+            clipBehavior: Clip.antiAlias,
+            // Not a ListView: that needs a fixed height, which large text
+            // would not fit.
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+              child: Row(
+                children: [
+                  for (var i = 0; i < temperatures.length; i++)
+                    _buildHour(
+                      context,
+                      start + i,
+                      nowHour,
+                      temperatures,
+                      i,
+                      seconds,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -92,6 +101,7 @@ class HourlyForecastList extends StatelessWidget {
     DateTime nowHour,
     List<double> temperatures,
     int column,
+    ValueListenable<double> seconds,
   ) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
@@ -120,6 +130,9 @@ class HourlyForecastList extends StatelessWidget {
             WeatherGlyph(
               code,
               isDay: isDay,
+              seconds: seconds,
+              // Or the same rain falls in every hour of a row.
+              ahead: time.hour * 7.3,
               size: 32,
               semanticLabel: WeatherUtils.getWeatherDescription(l10n, code),
             ),
