@@ -87,6 +87,33 @@ void main() {
     });
   }
 
+  testWidgets('the page stays right when a new day starts', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 4000);
+    addTearDown(tester.view.reset);
+    final testClock = clock;
+    // 23:50 in Utrecht.
+    final shift = DateTime.utc(2027, 1, 1, 22, 50).difference(testClock.now());
+    await withClock(Clock(() => testClock.now().add(shift)), () async {
+      await tester.pumpWidget(
+        CannedApp(
+          CannedWeather.rain,
+          rainNotifications: RainNotificationService(),
+        ),
+      );
+      await runFor(tester, const Duration(seconds: 5));
+      for (var minutes = 0; minutes <= 20; minutes++) {
+        _expectSoundPage(tester, CannedWeather.rain, '$minutes minutes on');
+        await runFor(
+          tester,
+          const Duration(minutes: 1),
+          step: const Duration(seconds: 15),
+        );
+      }
+      await closeWholeApp(tester);
+    });
+  });
+
   testWidgets('the page stays right for an hour in London', (tester) async {
     setUpWholeApp(place: london, name: 'London');
     tester.view.devicePixelRatio = 1;
@@ -233,7 +260,21 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
   final days = tester
       .widget<DailyForecastList>(find.byType(DailyForecastList))
       .forecast;
-  for (var i = 0; i < days.times.length; i++) {
+  // Just after midnight the data can still start with yesterday. The list does
+  // not show a day that is over.
+  final firstDay = days.times.indexWhere(
+    (day) => day.add(const Duration(days: 1)).isAfter(clock.now()),
+  );
+  expect(firstDay, isNonNegative, reason: 'there is a today, $when');
+  expect(
+    find.descendant(
+      of: find.byType(DailyForecastList),
+      matching: find.text(l10n.today),
+    ),
+    findsOne,
+    reason: 'the list starts with today, $when',
+  );
+  for (var i = firstDay; i < days.times.length; i++) {
     final codes = days.partsAt(i).map((part) => part.weatherCode);
     expect(codes, isNotEmpty, reason: 'day $i has parts, $when');
     expect(
