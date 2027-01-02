@@ -502,7 +502,15 @@
   },
   "notNow": "Not now",
   "@notNow": {
-    "description": "Button that dismisses the offer of rain notifications."
+    "description": "Button that dismisses an offer: of rain notifications, or of a new version of the app."
+  },
+  "appUpdateAvailable": "Update available",
+  "@appUpdateAvailable": {
+    "description": "Notice at the bottom of the screen when Google Play has a newer version. Short: it is on one line with the button."
+  },
+  "appUpdateOpen": "Update",
+  "@appUpdateOpen": {
+    "description": "Button in that notice that opens the app in Google Play, to update it."
   },
   "rainAlertsSetting": "Uses KNMI radar or Open-Meteo. Timing depends on your device.",
   "@rainAlertsSetting": {

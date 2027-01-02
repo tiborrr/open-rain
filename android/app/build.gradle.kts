@@ -81,6 +81,8 @@ android {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // Tells whether Google Play has a newer version (MainActivity.kt).
+    implementation("com.google.android.play:app-update:2.1.0")
 }
 
 kotlin {

@@ -109,6 +109,8 @@
   "rainAlertsOffer": "Erhalte eine Mitteilung, kurz bevor es hier regnet. Dein Gerät bestimmt, wann die App nachsehen darf, daher kommt sie manchmal zu spät.",
   "rainAlertsTurnOn": "Einschalten",
   "notNow": "Nicht jetzt",
+  "appUpdateAvailable": "Update verfügbar",
+  "appUpdateOpen": "Aktualisieren",
   "rainAlertsSetting": "Über das KNMI-Radar oder Open-Meteo. Der Zeitpunkt hängt von deinem Gerät ab.",
   "rainAlertsBlocked": "Benachrichtigungen sind für diese App in den Systemeinstellungen deaktiviert.",
   "openSystemSettings": "Systemeinstellungen öffnen",

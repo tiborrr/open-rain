@@ -109,6 +109,8 @@
   "rainAlertsOffer": "Krijg een melding kort voordat het hier gaat regenen. Je apparaat bepaalt wanneer de app mag kijken, dus soms komt die te laat.",
   "rainAlertsTurnOn": "Aanzetten",
   "notNow": "Niet nu",
+  "appUpdateAvailable": "Update beschikbaar",
+  "appUpdateOpen": "Bijwerken",
   "rainAlertsSetting": "Via de KNMI-radar of Open-Meteo. Het moment hangt af van je apparaat.",
   "rainAlertsBlocked": "Meldingen staan uit voor deze app in de systeeminstellingen.",
   "openSystemSettings": "Systeeminstellingen openen",
