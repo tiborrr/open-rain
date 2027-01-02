@@ -44,7 +44,7 @@
   ],
   "scaleTitle": "Hoe hard regent het? Lees het af aan de kleur",
   "scaleText": "De radar geeft regen aan in millimeter per uur. In de app hebben die getallen een naam: licht, matig of zwaar.",
-  "scale": [["0,1", "Een paar druppels"], ["0,3", "Motregen"], ["1", "Lichte regen, jas aan"], ["3", "Matige regen, je wordt nat"], ["10", "Zware regen, even schuilen"], ["30", "Wolkbreuk"]],
+  "scale": [["0,1", "Lichte motregen"], ["0,3", "Motregen"], ["1", "Lichte regen, jas aan"], ["3", "Matige regen, je wordt nat"], ["10", "Zware regen, even schuilen"], ["30", "Wolkbreuk"]],
   "scaleLink": ["/regenradar-uitleg/", "Zo lees je een regenradar"],
   "privacyTitle": "Je locatie is van jou",
   "privacy": [

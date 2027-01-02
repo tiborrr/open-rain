@@ -43,7 +43,7 @@
   ],
   "scaleTitle": "Wie stark regnet es? Lies es an der Farbe ab",
   "scaleText": "Das Radar misst Regen in Millimetern pro Stunde. Die App gibt diesen Zahlen einen Namen: leicht, mäßig oder stark.",
-  "scale": [["0,1", "Ein paar Tropfen"], ["0,3", "Nieselregen"], ["1", "Leichter Regen, Jacke an"], ["3", "Mäßiger Regen, du wirst nass"], ["10", "Starker Regen, stell dich unter"], ["30", "Wolkenbruch"]],
+  "scale": [["0,1", "Leichter Nieselregen"], ["0,3", "Nieselregen"], ["1", "Leichter Regen, Jacke an"], ["3", "Mäßiger Regen, du wirst nass"], ["10", "Starker Regen, stell dich unter"], ["30", "Wolkenbruch"]],
   "scaleLink": ["/de/regenradar-lesen/", "So liest du ein Regenradar"],
   "privacyTitle": "Dein Standort gehört dir",
   "privacy": [

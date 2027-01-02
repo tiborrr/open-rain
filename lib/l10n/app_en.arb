@@ -632,13 +632,13 @@
       }
     }
   },
-  "dropsNow": "A few drops possible",
+  "dropsNow": "Drizzle possible",
   "@dropsNow": {
     "description": "Headline: too little rain to call it rain."
   },
-  "dropsFrom": "A few drops possible from {time}",
+  "dropsFrom": "Drizzle possible from {time}",
   "@dropsFrom": {
-    "description": "Headline: a few drops later.",
+    "description": "Headline: drizzle later.",
     "placeholders": {
       "time": {
         "type": "String"
@@ -647,7 +647,7 @@
   },
   "dropsDetail": "No real rain until at least {time}",
   "@dropsDetail": {
-    "description": "Below the headline about a few drops: no real rain before this time.",
+    "description": "Below the headline about drizzle: no real rain before this time.",
     "placeholders": {
       "time": {
         "type": "String"
@@ -800,11 +800,11 @@
   "@iceAlertMessage": {
     "description": "Text of the warning for freezing rain"
   },
-  "dropsBefore": "A few drops already",
+  "dropsBefore": "Drizzle already",
   "@dropsBefore": {
     "description": "Under the headline \"Light rain from 11:35\", when a little already falls. Another fact follows after a dot."
   },
-  "untilThenDrops": "Until about {time}, then a few drops",
+  "untilThenDrops": "Until about {time}, then drizzle",
   "@untilThenDrops": {
     "description": "Under the headline: when the rain ends, after which it stays a little wet",
     "placeholders": {
@@ -813,9 +813,9 @@
       }
     }
   },
-  "dropsThen": "A few drops {from}–{until}, then {precipitation}",
+  "dropsThen": "Drizzle {from}–{until}, then {precipitation}",
   "@dropsThen": {
-    "description": "Under the headline: a break with a few drops, and the next rain, such as \"heavy rain\"",
+    "description": "Under the headline: a break with drizzle, and the next rain, such as \"heavy rain\"",
     "placeholders": {
       "from": {
         "type": "String"
@@ -836,9 +836,9 @@
   "@stormAlertMessage": {
     "description": "Text of the warning for thunderstorms"
   },
-  "dropsBeforeFrom": "A few drops from {time}",
+  "dropsBeforeFrom": "Drizzle from {time}",
   "@dropsBeforeFrom": {
-    "description": "Under the headline \"Light rain from 13:25\", when a few drops fall earlier. Another fact follows after a dot.",
+    "description": "Under the headline \"Light rain from 13:25\", when drizzle falls earlier. Another fact follows after a dot.",
     "placeholders": {
       "time": {
         "type": "String"
@@ -968,9 +968,9 @@
   "@chosenCity": {
     "description": "Screen readers: the icon before the name of a city the user picked."
   },
-  "dropsOnRadar": "A few drops now",
+  "dropsOnRadar": "Drizzle now",
   "@dropsOnRadar": {
-    "description": "Headline: the radar sees a few drops now, too little to call it rain."
+    "description": "Headline: the radar sees drizzle now, too little to call it rain."
   },
   "rainLikelyAfter": "{type, select, snow{Snow likely after {time} ({chance}%)} other{Rain likely after {time} ({chance}%)}}",
   "@rainLikelyAfter": {
@@ -1204,9 +1204,9 @@
       }
     }
   },
-  "dropsBeforeAndThen": "A few drops before that and {from}–{until}, then {precipitation}",
+  "dropsBeforeAndThen": "Drizzle before that and {from}–{until}, then {precipitation}",
   "@dropsBeforeAndThen": {
-    "description": "Like dropsThen, when a few drops also fall before the rain in the headline",
+    "description": "Like dropsThen, when drizzle also falls before the rain in the headline",
     "placeholders": {
       "from": {
         "type": "String"

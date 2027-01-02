@@ -148,7 +148,7 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
       .widget<Text>(find.byKey(RainOutlookCard.titleKey))
       .data!;
 
-  // "A few drops already, then a few drops" reads as a mistake.
+  // "Drizzle already, then drizzle" reads as a mistake.
   final outlookTexts = tester
       .widgetList<Text>(
         find.descendant(
@@ -159,7 +159,7 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
       .map((text) => text.data ?? '')
       .join(' ');
   expect(
-    'drops'.allMatches(outlookTexts).length,
+    'drizzle'.allMatches(outlookTexts.toLowerCase()).length,
     lessThan(2),
     reason: '"$outlookTexts" repeats itself, $when',
   );
@@ -193,7 +193,7 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
 
   expect(
     sky.falling != null && !sky.hasOnlyDrops,
-    headline.endsWith(' now') && !headline.contains('drops'),
+    headline.endsWith(' now') && !headline.contains('Drizzle'),
     reason: 'rain or snow in the sky, but "$headline", $when',
   );
 
@@ -214,7 +214,7 @@ void _expectSoundPage(WidgetTester tester, CannedWeather weather, String when) {
   }
   // Without the radar, "Currently" is about the last 15 minutes.
   if (conditions.radarMmPerHour case final mmPerHour?) {
-    final isRainNow = headline.endsWith(' now') && !headline.contains('drops');
+    final isRainNow = headline.endsWith(' now') && !headline.contains('Drizzle');
     expect(
       isRainNow,
       RainIntensity.isRain(mmPerHour),

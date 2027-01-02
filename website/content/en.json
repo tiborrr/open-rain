@@ -44,7 +44,7 @@
   ],
   "scaleTitle": "How hard is it raining? Read it from the colour",
   "scaleText": "The radar measures rain in millimetres per hour. The app gives those numbers a name: light, moderate or heavy.",
-  "scale": [["0.1", "A few drops"], ["0.3", "Drizzle"], ["1", "Light rain, take a coat"], ["3", "Moderate rain, you get wet"], ["10", "Heavy rain, find shelter"], ["30", "Cloudburst"]],
+  "scale": [["0.1", "Light drizzle"], ["0.3", "Drizzle"], ["1", "Light rain, take a coat"], ["3", "Moderate rain, you get wet"], ["10", "Heavy rain, find shelter"], ["30", "Cloudburst"]],
   "scaleLink": ["/en/how-to-read-rain-radar/", "How to read a rain radar"],
   "privacyTitle": "Your location is yours",
   "privacy": [
