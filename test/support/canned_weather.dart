@@ -78,7 +78,6 @@ enum CannedWeather {
   /// A few drops now, and light rain from 40 minutes from now.
   dropsThenRain(
     nearRain: [(-30, 40, 0.24), (40, 80, 1.2)],
-    temperature: 2,
     humidity: 94,
   ),
 
