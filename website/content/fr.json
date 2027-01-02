@@ -43,7 +43,7 @@
   ],
   "scaleTitle": "Quelle intensité ? Lisez-la à la couleur",
   "scaleText": "Le radar mesure la pluie en millimètres par heure. L’application donne un nom à ces chiffres : faible, modérée ou forte.",
-  "scale": [["0,1", "Quelques gouttes"], ["0,3", "Bruine"], ["1", "Pluie faible, prenez une veste"], ["3", "Pluie modérée, vous serez mouillé"], ["10", "Pluie forte, abritez-vous"], ["30", "Pluie torrentielle"]],
+  "scale": [["0,1", "Bruine légère"], ["0,3", "Bruine"], ["1", "Pluie faible, prenez une veste"], ["3", "Pluie modérée, vous serez mouillé"], ["10", "Pluie forte, abritez-vous"], ["30", "Pluie torrentielle"]],
   "scaleLink": ["/fr/lire-radar-de-pluie/", "Lire un radar de pluie"],
   "privacyTitle": "Votre position vous appartient",
   "privacy": [

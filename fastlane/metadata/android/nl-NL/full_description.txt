@@ -4,7 +4,7 @@ REGENRADAR
 • In Nederland en omgeving: KNMI-radarkaart van een halfuur terug tot twee uur vooruit, gesynchroniseerd met de neerslaggrafiek
 • In het Verenigd Koninkrijk en Ierland (zoals Londen): live regenradar met twee uur verwachting
 • Officiële weerwaarschuwingen in Nederland (KNMI) en het Verenigd Koninkrijk (Met Office)
-• Kleuren per intensiteit: van een paar druppels tot een wolkbreuk, in millimeter per uur
+• Kleuren per intensiteit: van motregen tot een wolkbreuk, in millimeter per uur
 
 REGENMELDING VOORDAT JE NAT WORDT
 • Een melding kort voordat het gaat regenen, meestal 15 tot 30 minuten van tevoren. Net genoeg om de was binnen te halen

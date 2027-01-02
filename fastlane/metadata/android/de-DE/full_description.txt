@@ -4,7 +4,7 @@ REGENRADAR
 • In den Niederlanden und Umgebung: KNMI-Radarkarte von einer halben Stunde zurück bis zwei Stunden voraus, synchron zum Niederschlagsdiagramm
 • In Großbritannien und Irland (z. B. London): Live-Regenradar mit zwei Stunden Vorhersage
 • Offizielle Wetterwarnungen in den Niederlanden (KNMI) und Großbritannien (Met Office)
-• Farben nach Stärke, von ein paar Tropfen bis zum Wolkenbruch, in Millimetern pro Stunde
+• Farben nach Stärke, von Nieselregen bis zum Wolkenbruch, in Millimetern pro Stunde
 
 REGENWARNUNG, BEVOR DU NASS WIRST
 • Eine Benachrichtigung kurz vor dem Regen, meist 15 bis 30 Minuten vorher. Gerade genug, um die Wäsche zu retten

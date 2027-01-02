@@ -4,7 +4,7 @@ RADAR DE PLUIE
 • Aux Pays-Bas et aux alentours : carte radar du KNMI d’une demi-heure en arrière à deux heures en avant, synchronisée avec le graphique
 • Au Royaume-Uni et en Irlande (dont Londres) : radar de pluie en direct avec deux heures de prévision
 • Alertes météo officielles aux Pays-Bas (KNMI) et au Royaume-Uni (Met Office)
-• Couleurs selon l’intensité, de quelques gouttes au déluge, en millimètres par heure
+• Couleurs selon l’intensité, de la bruine au déluge, en millimètres par heure
 
 UNE ALERTE PLUIE AVANT D’ÊTRE MOUILLÉ
 • Une notification peu avant la pluie, le plus souvent 15 à 30 minutes à l’avance. Juste le temps de rentrer le linge

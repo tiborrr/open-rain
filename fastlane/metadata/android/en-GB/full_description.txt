@@ -4,7 +4,7 @@ RAIN RADAR
 • In the Netherlands and surroundings: KNMI radar map from half an hour back to two hours ahead, synced to the rain chart
 • In the UK and Ireland (including London): live rain radar with two-hour forecast
 • Official weather warnings in the Netherlands (KNMI) and the UK (Met Office)
-• Colours by intensity, from a few drops to a cloudburst, in millimetres per hour
+• Colours by intensity, from drizzle to a cloudburst, in millimetres per hour
 
 A RAIN ALERT BEFORE YOU GET WET
 • A notification shortly before it rains, usually 15 to 30 minutes ahead. Just enough to rescue the washing

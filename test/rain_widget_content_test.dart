@@ -130,11 +130,11 @@ void main() {
 
     expect(
       detail([0.2, 0.2, 0.2, 0.2, 1, 0.2, 0.2, 0.2, 0.2]),
-      'A few drops already · Until about 15:25',
+      'Drizzle already · Until about 15:25',
     );
     expect(
       detail([0.2, 0.2, 0.2, 0.2, 1, 0.2, 0.2, 0.2, 0.2, 1, 0, 0, 0]),
-      'A few drops before that and 15:25–15:45, then light rain until 15:50',
+      'Drizzle before that and 15:25–15:45, then light rain until 15:50',
     );
   });
 

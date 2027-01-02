@@ -345,8 +345,8 @@ void main() {
     weather.respond = (lat, lon) async =>
         Result.ok(fakeWeather(rain: [0.2, 0.2, 0.2, 0, 0, 0, 0, 0, 0]));
     await pumpApp(tester);
-    expect(find.text('A few drops possible'), findsOneWidget);
-    expect(find.text('A few drops now'), findsNothing);
+    expect(find.text('Drizzle possible'), findsOneWidget);
+    expect(find.text('Drizzle now'), findsNothing);
   });
 
   for (final (mode, icons) in [
