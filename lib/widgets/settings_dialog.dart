@@ -408,18 +408,15 @@ class _DashboardSectionState extends State<_DashboardSection> {
                 type: MaterialType.transparency,
                 child: Row(
                   children: [
-                    ReorderableDragStartListener(
-                      index: index,
-                      child: _MoveHandle(
-                        label: l10n.settingsDashboardPlace(
-                          _nameOf(l10n, section),
-                          index + 1,
-                          layout.order.length,
-                        ),
-                        index: index,
-                        last: layout.order.length - 1,
-                        onMove: (to) => _move(index, to),
+                    _MoveHandle(
+                      label: l10n.settingsDashboardPlace(
+                        _nameOf(l10n, section),
+                        index + 1,
+                        layout.order.length,
                       ),
+                      index: index,
+                      last: layout.order.length - 1,
+                      onMove: (to) => _move(index, to),
                     ),
                     Expanded(
                       child: SwitchListTile(
@@ -460,7 +457,7 @@ class _DashboardSectionState extends State<_DashboardSection> {
 }
 
 /// What to drag a part by, and a button for a menu that moves it.
-class _MoveHandle extends StatelessWidget {
+class _MoveHandle extends StatefulWidget {
   const _MoveHandle({
     required this.label,
     required this.index,
@@ -476,47 +473,98 @@ class _MoveHandle extends StatelessWidget {
   final ValueChanged<int> onMove;
 
   @override
+  State<_MoveHandle> createState() => _MoveHandleState();
+}
+
+class _MoveHandleState extends State<_MoveHandle> {
+  final _menu = MenuController();
+  final _focusNode = FocusNode();
+  final _firstItemFocusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _firstItemFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    if (_menu.isOpen) return _menu.close();
+    _menu.open();
+    // The menu does not take the focus itself: the arrow keys would go on in
+    // the page.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _menu.isOpen) _firstItemFocusNode.requestFocus();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     // The words that the list uses for its actions for screen readers.
     final words = WidgetsLocalizations.of(context);
-    return Semantics(
-      label: label,
+    final _MoveHandle(:index, :last) = widget;
+    final firstEnabled = index > 0
+        ? words.reorderItemToStart
+        : words.reorderItemDown;
+    // Not a PopupMenuButton: that is a route, and when it closes, TalkBack goes
+    // to where the part was, or to the top of the settings.
+    return MenuAnchor(
+      controller: _menu,
+      childFocusNode: _focusNode,
+      crossAxisUnconstrained: false,
+      consumeOutsideTap: true,
+      menuChildren: [
+        for (final (text, to, enabled) in [
+          (words.reorderItemToStart, 0, index > 0),
+          (words.reorderItemUp, index - 1, index > 0),
+          (words.reorderItemDown, index + 1, index < last),
+          (words.reorderItemToEnd, last, index < last),
+        ])
+          MenuItemButton(
+            focusNode: text == firstEnabled ? _firstItemFocusNode : null,
+            onPressed: enabled ? () => widget.onMove(to) : null,
+            // Room between texts of two lines, when they are large.
+            style: MenuItemButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
+            child: Text(text),
+          ),
+      ],
+      // Back closes only the menu, not the settings.
+      builder: (context, menu, child) => PopScope(
+        canPop: !menu.isOpen,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) menu.close();
+        },
+        child: ReorderableDragStartListener(
+          index: index,
+          // An open menu would move along.
+          enabled: !menu.isOpen,
+          child: Semantics(
+            button: true,
+            expanded: menu.isOpen,
+            label: widget.label,
+            child: child,
+          ),
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.only(left: 4),
-        // Showing the tooltip on a long press would end the drag of who holds
-        // the handle for a moment first.
-        child: TooltipTheme(
-          data: TooltipTheme.of(
-            context,
-          ).copyWith(triggerMode: TooltipTriggerMode.manual),
-          child: PopupMenuButton<int>(
-            tooltip: context.l10n.settingsDashboardMove,
-            position: PopupMenuPosition.under,
+        child: Tooltip(
+          message: context.l10n.settingsDashboardMove,
+          // On a long press it would end the drag of who holds the handle for a
+          // moment first.
+          triggerMode: TooltipTriggerMode.manual,
+          child: InkWell(
+            focusNode: _focusNode,
             borderRadius: BorderRadius.circular(24),
-            onSelected: onMove,
-            itemBuilder: (context) => [
-              for (final (text, to, enabled) in [
-                (words.reorderItemToStart, 0, index > 0),
-                (words.reorderItemUp, index - 1, index > 0),
-                (words.reorderItemDown, index + 1, index < last),
-                (words.reorderItemToEnd, last, index < last),
-              ])
-                PopupMenuItem(
-                  value: to,
-                  enabled: enabled,
-                  // Room between texts of two lines, when they are large.
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  child: Text(text),
-                ),
-            ],
-            child: MouseRegion(
-              cursor: SystemMouseCursors.grab,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Icon(Icons.drag_handle, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            mouseCursor: SystemMouseCursors.grab,
+            onTap: _toggle,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Icon(
+                Icons.drag_handle,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ),

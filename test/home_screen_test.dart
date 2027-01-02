@@ -25,6 +25,7 @@ import 'package:flutter_weather/widgets/radar_controls.dart';
 import 'package:flutter_weather/widgets/radar_map.dart';
 import 'package:flutter_weather/widgets/rain_outlook_card.dart';
 import 'package:flutter_weather/widgets/section_header.dart';
+import 'package:flutter_weather/widgets/settings_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -524,8 +525,8 @@ void main() {
       await press(LogicalKeyboardKey.enter);
       final item = find.text(action);
       for (var i = 0; i < 4; i++) {
-        await press(LogicalKeyboardKey.arrowDown);
         if (Focus.of(tester.element(item)).hasPrimaryFocus) break;
+        await press(LogicalKeyboardKey.arrowDown);
       }
       await press(LogicalKeyboardKey.enter);
       expect(item, findsNothing);
@@ -580,13 +581,16 @@ void main() {
       await tester.tap(find.byIcon(Icons.drag_handle).at(handle));
       await settle(tester);
       expect([
-        for (final item in tester.widgetList<PopupMenuItem<int>>(
-          find.byType(PopupMenuItem<int>),
+        for (final item in tester.widgetList<MenuItemButton>(
+          find.byType(MenuItemButton),
         ))
           if (!item.enabled) (item.child! as Text).data,
       ], disabled);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      // Back closes only the menu.
+      await tester.binding.handlePopRoute();
       await settle(tester);
+      expect(find.byType(MenuItemButton), findsNothing);
+      expect(find.byType(SettingsDialog), findsOneWidget);
     }
   });
 
@@ -640,6 +644,17 @@ void main() {
       isSemantics(customActions: [toStart, up, down, toEnd]),
     );
     expect(focused, [moved.evaluate().single.id]);
+
+    // The same from the menu. As a route it would hide the page from the screen
+    // reader until it is gone, and the request would come too early.
+    focused.clear();
+    tester.semantics.tap(moved);
+    await settle(tester);
+    expect(row('Rain chart, 2 of 7'), findsOne);
+    tester.semantics.tap(row('Move down'));
+    await settle(tester);
+    expect(settings.layout, const DashboardLayout().moved(0, 2));
+    expect(focused, [row('Rain chart, 3 of 7').evaluate().single.id]);
     semantics.dispose();
   });
 
