@@ -6,6 +6,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/controllers/app_update_controller.dart';
 import 'package:flutter_weather/domain/models/dashboard_layout.dart';
 import 'package:flutter_weather/services/rain_notification_service.dart';
 import 'package:flutter_weather/widgets/forecast_widgets.dart';
@@ -48,9 +49,16 @@ void main() {
     DashboardLayout layout = const DashboardLayout(),
     bool highContrast = false,
     DateTime? at,
+    bool hasUpdate = false,
   }) {
     Future<void> show(WidgetTester tester) async {
       setUpWholeApp(place: place, name: placeName, layout: layout);
+      if (hasUpdate) {
+        final messenger = tester.binding.defaultBinaryMessenger;
+        const channel = AppUpdateController.channel;
+        messenger.setMockMethodCallHandler(channel, (_) async => 1060);
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      }
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(width, 844);
       tester.platformDispatcher.localesTestValue = [locale];
@@ -242,6 +250,16 @@ void main() {
       layout: const DashboardLayout(hidden: {DashboardSection.sun}),
     );
   }
+  screen('update', CannedWeather.rain, until: radar, hasUpdate: true);
+  screen(
+    'update_german_large_text_dark',
+    CannedWeather.rain,
+    until: radar,
+    locale: const Locale('de'),
+    textScale: 2,
+    brightness: Brightness.dark,
+    hasUpdate: true,
+  );
   screen(
     'london_rain',
     CannedWeather.rain,

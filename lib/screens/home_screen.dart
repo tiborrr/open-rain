@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../constants/knmi_radar_constants.dart';
+import '../controllers/app_update_controller.dart';
 import '../controllers/radar_controller.dart';
 import '../controllers/rain_alerts_controller.dart';
 import '../domain/models/dashboard_layout.dart';
@@ -19,6 +20,7 @@ import '../providers/radar_provider.dart';
 import '../utils/clock_format.dart';
 import '../view_models/home_view_model.dart';
 import '../widgets/air_quality_card.dart';
+import '../widgets/app_update_notice.dart';
 import '../widgets/attribution_footer.dart';
 import '../widgets/current_conditions_card.dart';
 import '../widgets/forecast_widgets.dart';
@@ -92,6 +94,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _radarController.followNow(clock.now());
       // The user may come back from the system's notification settings.
       context.read<RainAlertsController>().load();
+      context.read<AppUpdateController>().check();
     }
   }
 
@@ -135,6 +138,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             systemNavigationBarColor: Colors.transparent,
           ),
       child: Scaffold(
+        // The dashboard scrolls on under the notice, and its end stays above it.
+        extendBody: true,
+        bottomNavigationBar: const AppUpdateNotice(),
         body: SafeArea(
           // The dashboard scrolls under the home indicator.
           bottom: false,

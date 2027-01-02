@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_weather/controllers/app_update_controller.dart';
 import 'package:flutter_weather/controllers/rain_alerts_controller.dart';
 import 'package:flutter_weather/domain/models/dashboard_layout.dart';
 import 'package:flutter_weather/domain/models/weather_models.dart';
@@ -16,6 +17,8 @@ import 'package:flutter_weather/theme.dart';
 import 'package:flutter_weather/utils/result.dart';
 import 'package:flutter_weather/view_models/home_view_model.dart';
 import 'package:flutter_weather/widgets/air_quality_card.dart';
+import 'package:flutter_weather/widgets/app_update_notice.dart';
+import 'package:flutter_weather/widgets/attribution_footer.dart';
 import 'package:flutter_weather/widgets/basemap_layer.dart';
 import 'package:flutter_weather/widgets/current_conditions_card.dart';
 import 'package:flutter_weather/widgets/forecast_widgets.dart';
@@ -65,6 +68,9 @@ void main() {
           Provider<RadarProvider>.value(value: radar),
           Provider<RainWidgetPlatform>.value(value: homeWidget),
           ChangeNotifierProvider(
+            create: (_) => AppUpdateController()..check(),
+          ),
+          ChangeNotifierProvider(
             create: (_) => RainAlertsController(alerts)..load(),
           ),
           ChangeNotifierProvider(
@@ -113,6 +119,40 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
   }
+
+  testWidgets('offers a newer version until the user says not now', (
+    tester,
+  ) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      AppUpdateController.channel,
+      (_) async => 1060,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        AppUpdateController.channel,
+        null,
+      ),
+    );
+    await pumpApp(tester);
+    await settle(tester);
+    final notice = find.byType(AppUpdateNotice);
+    expect(find.text('Update'), findsOneWidget);
+
+    // The end of the page can be read above it.
+    final page = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    page.position.jumpTo(page.position.maxScrollExtent);
+    await tester.pump();
+    expect(
+      tester.getBottomLeft(find.byType(AttributionFooter)).dy,
+      lessThanOrEqualTo(tester.getTopLeft(notice).dy),
+    );
+
+    await tester.tap(
+      find.descendant(of: notice, matching: find.byTooltip('Not now')),
+    );
+    await settle(tester);
+    expect(find.text('Update'), findsNothing);
+  });
 
   testWidgets('says in words when it rains, and that the radar is missing', (
     tester,

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'controllers/app_update_controller.dart';
 import 'controllers/rain_alerts_controller.dart';
 import 'data/repositories/settings_repository.dart';
 import 'domain/repositories/weather_repository.dart';
@@ -91,6 +92,9 @@ class MyApp extends StatelessWidget {
         Provider<LocationProvider>.value(value: locationService),
         Provider<SettingsRepository>.value(value: settingsRepository),
         Provider<RainWidgetPlatform>.value(value: rainWidget),
+        ChangeNotifierProvider<AppUpdateController>(
+          create: (_) => AppUpdateController()..check(),
+        ),
         ChangeNotifierProvider<RainAlertsController>(
           create: (_) => RainAlertsController(
             rainNotifications,
